@@ -101,8 +101,15 @@ public final class OracleActivity extends Activity {
         android.content.SharedPreferences prefs = getSharedPreferences("oracle", MODE_PRIVATE);
         String device = prefs.getString("device", null);
         if (device == null) {
-            device = UUID.randomUUID().toString();
-            prefs.edit().putString("device",device).apply();
+            // Preserve existing UUIDs. A fresh install uses the OS's
+            // app-signing-key-scoped Android ID, stable across reinstall with
+            // the same signer/device/user on Android 8+.
+            String stable=android.provider.Settings.Secure.getString(getContentResolver(),android.provider.Settings.Secure.ANDROID_ID);
+            device=(stable!=null&&!stable.isEmpty()&&!stable.equals("9774d56d682e549c"))
+                ?"android-"+stable:UUID.randomUUID().toString();
+            if(!prefs.edit().putString("device",device).commit()){
+                connecting=false;notifyUser("Could not save account identity.");return;
+            }
         }
         final String id = device;
         deviceId=id;

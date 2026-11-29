@@ -13,6 +13,20 @@ android {
         versionName '1.0'
         ndk { abiFilters 'arm64-v8a' }
     }
+    // CI supplies one persistent private keystore. Local debug builds can
+    // still use the SDK default, but are not published as upgradeable APKs.
+    def signingPath = System.getenv("IORACLE_KEYSTORE")
+    if (signingPath) {
+        signingConfigs {
+            stable {
+                storeFile file(signingPath)
+                storePassword System.getenv("IORACLE_KEYSTORE_PASSWORD")
+                keyAlias "ioracle"
+                keyPassword System.getenv("IORACLE_KEYSTORE_PASSWORD")
+            }
+        }
+        buildTypes { debug { signingConfig signingConfigs.stable } }
+    }
     sourceSets {
         main {
             java.srcDirs += ['../../../HydraLegacy/mobile/android/shared']

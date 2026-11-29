@@ -27,3 +27,7 @@ See [binary findings](docs/REVERSE_ENGINEERING.md), [build instructions](docs/BU
 - `tests/`: behavior checks.
 
 The repository's supplied assets.zip is used for build packaging. The original IPA executable and provisioning profile are not required. This is not the original source or an official release.
+
+### Stable Android signing (required once)
+
+CI previously generated a new debug certificate on every runner. Create a private PKCS12 keystore with alias `ioracle`, use the same password for the store and key, and configure repository Actions secrets `IORACLE_KEYSTORE_B64` (base64 of the file) and `IORACLE_KEYSTORE_PASSWORD`. Keep a backup of the keystore and password outside Git. The workflow will not publish a new root APK without these secrets, and pins the first stable certificate SHA-256 in `apk-signing-sha256.txt` to reject accidental key changes. Test artifacts without secrets are not upgrade-compatible. The first stable APK cannot upgrade older randomly signed builds unless their original key is available. Do not uninstall before backing up local data. Existing stored device UUIDs are retained; fresh installs use the Android ID scoped to device/user/signing key on Android 8+. A signer change may change that ID; missing old UUIDs cannot automatically be recovered.

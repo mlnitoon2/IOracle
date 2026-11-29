@@ -102,8 +102,27 @@ jobs:
           grep -F 'sys::gfx::GfxManager::RenderScreen(' out/hydra-symbols.txt
           mkdir -p build/android-stage/jniLibs/arm64-v8a
           cp build/android/libioracle.so build/android-stage/jniLibs/arm64-v8a/
+      - name: Configure persistent APK signing
+        env:
+          KEYSTORE_B64: ${{ secrets.IORACLE_KEYSTORE_B64 }}
+          IORACLE_KEYSTORE_PASSWORD: ${{ secrets.IORACLE_KEYSTORE_PASSWORD }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          if [[ -z "$KEYSTORE_B64" || -z "$IORACLE_KEYSTORE_PASSWORD" ]]; then
+            echo "::warning::Stable signing secrets not configured. Test APK will be an artifact only; root APK will not be replaced."
+            echo "IORACLE_STABLE_SIGNING=false" >> "$GITHUB_ENV"
+            exit 0
+          fi
+          umask 077
+          printf '%s' "$KEYSTORE_B64" | base64 --decode > "$RUNNER_TEMP/ioracle-signing.p12"
+          keytool -list -keystore "$RUNNER_TEMP/ioracle-signing.p12" -storepass:env IORACLE_KEYSTORE_PASSWORD -alias ioracle >/dev/null
+          echo "IORACLE_KEYSTORE=$RUNNER_TEMP/ioracle-signing.p12" >> "$GITHUB_ENV"
+          echo "IORACLE_STABLE_SIGNING=true" >> "$GITHUB_ENV"
       - name: Build installable debug APK
         working-directory: IOracle/android
+        env:
+          IORACLE_KEYSTORE_PASSWORD: ${{ secrets.IORACLE_KEYSTORE_PASSWORD }}
         run: gradle --no-daemon :app:assembleDebug
       - name: Verify APK
         working-directory: IOracle
@@ -112,7 +131,15 @@ jobs:
           set -euo pipefail
           mkdir -p out
           cp android/app/build/outputs/apk/debug/app-debug.apk out/IOracle.apk
-          "$ANDROID_HOME/build-tools/35.0.0/apksigner" verify --verbose out/IOracle.apk
+          "$ANDROID_HOME/build-tools/35.0.0/apksigner" verify --verbose --print-certs out/IOracle.apk | tee out/signing.txt
+          if [[ "${IORACLE_STABLE_SIGNING:-false}" == true ]]; then
+            fingerprint="$(sed -n 's/^Signer #1 certificate SHA-256 digest: //p' out/signing.txt)"
+            test -n "$fingerprint"
+            if [[ -f apk-signing-sha256.txt ]]; then
+              test "$fingerprint" = "$(cat apk-signing-sha256.txt)" || { echo "::error::APK signing certificate changed; refusing publication"; exit 1; }
+            fi
+            printf '%s\n' "$fingerprint" > out/apk-signing-sha256.txt
+          fi
           "$ANDROID_HOME/build-tools/35.0.0/aapt" dump badging out/IOracle.apk | tee out/manifest.txt
           grep -F "package: name='com.bigbluebubble.ioracle' versionCode='1' versionName='1.0'" out/manifest.txt
           grep -F "launchable-activity: name='com.bigbluebubble.ioracle.OracleActivity'" out/manifest.txt
@@ -149,6 +176,12 @@ jobs:
             echo "Main moved; verified artifact retained, root APK not overwritten."
             exit 0
           fi
+          if [[ "${IORACLE_STABLE_SIGNING:-false}" != true ]]; then
+            echo "Stable signing secrets required for root APK publication."
+            exit 0
+          fi
+          cp out/apk-signing-sha256.txt apk-signing-sha256.txt
+          git add apk-signing-sha256.txt
           cp out/IOracle.apk IOracle.apk
           git add --force IOracle.apk
           if ! git diff --cached --quiet; then
