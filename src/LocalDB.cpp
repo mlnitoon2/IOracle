@@ -119,40 +119,63 @@ namespace game {
         check(db_, rc);
         return ids;
     }
-    void LocalDB::setActiveQuestion(int question) { activeQuestion_=question; }
+    void LocalDB::setActiveQuestion(int question) { activeQuestion_ = question; }
     int LocalDB::activeQuestionID() const { return activeQuestion_; }
     int LocalDB::questionWager(int question) {
-        Statement q(db_,"SELECT Wager FROM Predictions WHERE QuestionID=? LIMIT 1");
-        q.integer(1,question);
-        int rc=sqlite3_step(q.stmt);check(db_,rc);
-        return rc==SQLITE_ROW?sqlite3_column_int(q.stmt,0):0;
+        Statement q(db_, "SELECT Wager FROM Predictions WHERE QuestionID=? LIMIT 1");
+        q.integer(1, question);
+        int rc = sqlite3_step(q.stmt);
+        check(db_, rc);
+        return rc == SQLITE_ROW ? sqlite3_column_int(q.stmt, 0) : 0;
     }
     void LocalDB::setWager(int wager) {
-        if(wager<1 || wager>5 || activeQuestion_<0)throw std::invalid_argument("Invalid follower wager");
-        Statement q(db_,"UPDATE Predictions SET Wager=? WHERE QuestionID=?");
-        q.integer(1,wager);q.integer(2,activeQuestion_);q.run();
+        if (wager < 1 || wager > 5 || activeQuestion_ < 0)
+            throw std::invalid_argument("Invalid follower wager");
+        Statement q(db_, "UPDATE Predictions SET Wager=? WHERE QuestionID=?");
+        q.integer(1, wager);
+        q.integer(2, activeQuestion_);
+        q.run();
     }
     bool LocalDB::questionHasAnswer(int question) {
-        Statement q(db_,"SELECT 1 FROM AnswerKey WHERE QuestionID=?");
-        q.integer(1,question);int rc=sqlite3_step(q.stmt);check(db_,rc);return rc==SQLITE_ROW;
+        Statement q(db_, "SELECT 1 FROM AnswerKey WHERE QuestionID=?");
+        q.integer(1, question);
+        int rc = sqlite3_step(q.stmt);
+        check(db_, rc);
+        return rc == SQLITE_ROW;
     }
     bool LocalDB::haveCorrectPrediction(int question) {
-        Statement q(db_,"SELECT 1 FROM Predictions P JOIN AnswerKey K ON P.QuestionID=K.QuestionID AND P.AnswerID=K.AnswerID WHERE P.Survey=0 AND P.QuestionID=?");
-        q.integer(1,question);int rc=sqlite3_step(q.stmt);check(db_,rc);return rc==SQLITE_ROW;
+        Statement q(db_,
+                    "SELECT 1 FROM Predictions P JOIN AnswerKey K ON P.QuestionID=K.QuestionID AND "
+                    "P.AnswerID=K.AnswerID WHERE P.Survey=0 AND P.QuestionID=?");
+        q.integer(1, question);
+        int rc = sqlite3_step(q.stmt);
+        check(db_, rc);
+        return rc == SQLITE_ROW;
     }
     int LocalDB::playerPrediction(int question) {
-        Statement q(db_,"SELECT AnswerID FROM Predictions WHERE Survey=0 AND QuestionID=?");
-        q.integer(1,question);int rc=sqlite3_step(q.stmt);check(db_,rc);
-        return rc==SQLITE_ROW?sqlite3_column_int(q.stmt,0):-1;
+        Statement q(db_, "SELECT AnswerID FROM Predictions WHERE Survey=0 AND QuestionID=?");
+        q.integer(1, question);
+        int rc = sqlite3_step(q.stmt);
+        check(db_, rc);
+        return rc == SQLITE_ROW ? sqlite3_column_int(q.stmt, 0) : -1;
     }
     int LocalDB::correctAnswer(int question) {
-        Statement q(db_,"SELECT AnswerID FROM AnswerKey WHERE QuestionID=?");
-        q.integer(1,question);int rc=sqlite3_step(q.stmt);check(db_,rc);
-        return rc==SQLITE_ROW?sqlite3_column_int(q.stmt,0):-1;
+        Statement q(db_, "SELECT AnswerID FROM AnswerKey WHERE QuestionID=?");
+        q.integer(1, question);
+        int rc = sqlite3_step(q.stmt);
+        check(db_, rc);
+        return rc == SQLITE_ROW ? sqlite3_column_int(q.stmt, 0) : -1;
     }
-    void LocalDB::postPrediction(int question,int answer,int survey,std::int64_t time) {
-        if(survey!=0 && survey!=1)throw std::invalid_argument("Invalid survey flag");
-        Statement q(db_,"INSERT OR IGNORE INTO Predictions(QuestionID,Survey,AnswerID,DateAnswered,Wager) VALUES(?,?,?,?,0)");
-        q.integer(1,question);q.integer(2,survey);q.integer(3,answer);q.integer(4,time);q.run();
+    void LocalDB::postPrediction(int question, int answer, int survey, std::int64_t time) {
+        if (survey != 0 && survey != 1)
+            throw std::invalid_argument("Invalid survey flag");
+        Statement q(db_,
+                    "INSERT OR IGNORE INTO "
+                    "Predictions(QuestionID,Survey,AnswerID,DateAnswered,Wager) VALUES(?,?,?,?,0)");
+        q.integer(1, question);
+        q.integer(2, survey);
+        q.integer(3, answer);
+        q.integer(4, time);
+        q.run();
     }
 } // namespace game

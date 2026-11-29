@@ -31,18 +31,25 @@ int main() {
         !db.unansweredQuestions().empty())
         return 5;
     db.setActiveQuestion(1);
-    if(db.activeQuestionID()!=1 || db.questionWager(1)!=0 || db.playerPrediction(1)!=-1)return 11;
-    db.postPrediction(1,3,0,100);
+    if (db.activeQuestionID() != 1 || db.questionWager(1) != 0 || db.playerPrediction(1) != -1)
+        return 11;
+    db.postPrediction(1, 3, 0, 100);
     db.setWager(5);
-    if(db.questionWager(1)!=5 || !db.questionHasAnswer(1) || !db.haveCorrectPrediction(1) ||
-       db.playerPrediction(1)!=3 || db.correctAnswer(1)!=3)return 12;
-    db.postPrediction(1,4,0,101);
-    if(db.playerPrediction(1)!=3 || db.questionWager(1)!=5)return 13;
-    db.postPrediction(2,3,0,100);
-    db.setActiveQuestion(2);db.setWager(1);
-    if(db.questionHasAnswer(2) || db.haveCorrectPrediction(2) || db.unansweredQuestions()!=std::vector<int>{2})return 14;
-    db.insertAnswers({{2,4,120,"test"}});
-    if(!db.questionHasAnswer(2) || db.haveCorrectPrediction(2) || db.correctAnswer(2)!=4)return 15;
+    if (db.questionWager(1) != 5 || !db.questionHasAnswer(1) || !db.haveCorrectPrediction(1) ||
+        db.playerPrediction(1) != 3 || db.correctAnswer(1) != 3)
+        return 12;
+    db.postPrediction(1, 4, 0, 101);
+    if (db.playerPrediction(1) != 3 || db.questionWager(1) != 5)
+        return 13;
+    db.postPrediction(2, 3, 0, 100);
+    db.setActiveQuestion(2);
+    db.setWager(1);
+    if (db.questionHasAnswer(2) || db.haveCorrectPrediction(2) ||
+        db.unansweredQuestions() != std::vector<int>{2})
+        return 14;
+    db.insertAnswers({{2, 4, 120, "test"}});
+    if (!db.questionHasAnswer(2) || db.haveCorrectPrediction(2) || db.correctAnswer(2) != 4)
+        return 15;
 #endif
     auto settings = game::parseSettings("<s><d d='QuestionCost' v='10'/></s>");
     if (settings.at("QuestionCost") != 10)

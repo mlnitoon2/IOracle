@@ -24,8 +24,7 @@ namespace game {
         bool haveCorrectPrediction(int question);
         int playerPrediction(int question);
         int correctAnswer(int question);
-        void postPrediction(int question,int answer,int survey,std::int64_t time);
-
+        void postPrediction(int question, int answer, int survey, std::int64_t time);
 
       private:
         sqlite3* db_ = nullptr;

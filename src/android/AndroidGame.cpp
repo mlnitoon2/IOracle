@@ -26,7 +26,7 @@ namespace {
     sys::store::StoreData catalog;
     bool downloadedCatalog = false;
     std::optional<game::Question> selectedQuestion;
-    int selectedAnswer=-1;
+    int selectedAnswer = -1;
     std::mutex networkMutex;
     game::PreloadingContext preload;
     game::ActiveQuestionList activeQuestions;
@@ -112,7 +112,9 @@ extern "C" JNIEXPORT void JNICALL Java_com_bigbluebubble_ioracle_OracleActivity_
                     selectedQuestion.reset();
             }
             world->tick(dt);
-            presenter.present(world->frame(selectedQuestion ? &*selectedQuestion : nullptr,selectedAnswer), w, h);
+            presenter.present(
+                world->frame(selectedQuestion ? &*selectedQuestion : nullptr, selectedAnswer), w,
+                h);
         } else
             presenter.present(startup->frame(), w, h);
     } catch (const std::exception& e) {
@@ -343,12 +345,13 @@ Java_com_bigbluebubble_ioracle_OracleActivity_nativeAnswerRows(JNIEnv* env, jcla
 }
 
 extern "C" JNIEXPORT jboolean JNICALL
-Java_com_bigbluebubble_ioracle_OracleActivity_nativeShowQuestion(JNIEnv*, jclass, jint id, jint answer) {
+Java_com_bigbluebubble_ioracle_OracleActivity_nativeShowQuestion(JNIEnv*, jclass, jint id,
+                                                                 jint answer) {
     if (!world || !worldReady.load())
         return JNI_FALSE;
     if (id == 0) {
         selectedQuestion.reset();
-        selectedAnswer=-1;
+        selectedAnswer = -1;
         world->frame();
         return JNI_TRUE;
     }
@@ -357,9 +360,11 @@ Java_com_bigbluebubble_ioracle_OracleActivity_nativeShowQuestion(JNIEnv*, jclass
         if (q.id != id || q.expires <= gameWorld.toolBox().getServerTime())
             continue;
         try {
-            if(answer>=0 && std::none_of(q.answers.begin(),q.answers.end(),[&](const auto& a){return a.id==answer;}))return JNI_FALSE;
-            world->frame(&q,answer);
-            selectedAnswer=answer;
+            if (answer >= 0 && std::none_of(q.answers.begin(), q.answers.end(),
+                                            [&](const auto& a) { return a.id == answer; }))
+                return JNI_FALSE;
+            world->frame(&q, answer);
+            selectedAnswer = answer;
             selectedQuestion = q;
             return JNI_TRUE;
         } catch (const std::exception& e) {
