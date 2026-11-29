@@ -179,30 +179,52 @@ namespace game {
             // Draw the boundary on a dual grid: the four sample points
             // correspond to the top, right, bottom and left corners of
             // each atlas diamond. Partial cells must not replace entire grass tiles.
-            std::set<std::pair<int,int>> cells;
-            for(auto [x,y]:land_)for(int dx=-1;dx<=0;++dx)for(int dy=-1;dy<=0;++dy)
-                cells.emplace(x+dx,y+dy);
-            auto drawCell=[&](int col,int row,const std::string& name){
-                float x=baseLandX_+(col-row)*32*baseLandScale_;
-                float y=baseLandY_+((col+row)*16+16)*baseLandScale_;
-                ground_.submit(graphics_,name,(x-originX)*density,(y-originY)*density,
-                    .5f*density*baseLandScale_,float(col+row));
+            std::set<std::pair<int, int>> cells;
+            for (auto [x, y] : land_)
+                for (int dx = -1; dx <= 0; ++dx)
+                    for (int dy = -1; dy <= 0; ++dy)
+                        cells.emplace(x + dx, y + dy);
+            auto drawCell = [&](int col, int row, const std::string& name) {
+                float x = baseLandX_ + (col - row) * 32 * baseLandScale_;
+                float y = baseLandY_ + ((col + row) * 16 + 16) * baseLandScale_;
+                ground_.submit(graphics_, name, (x - originX) * density, (y - originY) * density,
+                               .5f * density * baseLandScale_, float(col + row));
             };
             // Bit order: north=1,east=2,south=4,west=8.
-            static const char* masks[16]={nullptr,"cliff_southcorner","cliff_westcorner",
-                "cliff_southwest","cliff_northcorner",nullptr,"cliff_northwest","cliff_westbend",
-                "cliff_eastcorner","cliff_southeast",nullptr,"cliff_southbend",
-                "cliff_northeast","cliff_eastbend","cliff_northbend",nullptr};
-            for(auto [col,row]:cells){
-                int mask=(land_.count({col,row})?1:0)|(land_.count({col+1,row})?2:0)|
-                         (land_.count({col+1,row+1})?4:0)|(land_.count({col,row+1})?8:0);
-                if(mask==15){
-                    drawCell(col,row,"grass_tile_0"+std::to_string(1+(unsigned(row)*2654435761u ^ unsigned(col)*2246822519u)%8));
-                }else if(mask==5){
-                    drawCell(col,row,"cliff_southcorner");drawCell(col,row,"cliff_northcorner");
-                }else if(mask==10){
-                    drawCell(col,row,"cliff_westcorner");drawCell(col,row,"cliff_eastcorner");
-                }else if(masks[mask])drawCell(col,row,masks[mask]);
+            static const char* masks[16] = {nullptr,
+                                            "cliff_southcorner",
+                                            "cliff_westcorner",
+                                            "cliff_southwest",
+                                            "cliff_northcorner",
+                                            nullptr,
+                                            "cliff_northwest",
+                                            "cliff_westbend",
+                                            "cliff_eastcorner",
+                                            "cliff_southeast",
+                                            nullptr,
+                                            "cliff_southbend",
+                                            "cliff_northeast",
+                                            "cliff_eastbend",
+                                            "cliff_northbend",
+                                            nullptr};
+            for (auto [col, row] : cells) {
+                int mask = (land_.count({col, row}) ? 1 : 0) |
+                           (land_.count({col + 1, row}) ? 2 : 0) |
+                           (land_.count({col + 1, row + 1}) ? 4 : 0) |
+                           (land_.count({col, row + 1}) ? 8 : 0);
+                if (mask == 15) {
+                    drawCell(col, row,
+                             "grass_tile_0" + std::to_string(1 + (unsigned(row) * 2654435761u ^
+                                                                  unsigned(col) * 2246822519u) %
+                                                                     8));
+                } else if (mask == 5) {
+                    drawCell(col, row, "cliff_southcorner");
+                    drawCell(col, row, "cliff_northcorner");
+                } else if (mask == 10) {
+                    drawCell(col, row, "cliff_westcorner");
+                    drawCell(col, row, "cliff_eastcorner");
+                } else if (masks[mask])
+                    drawCell(col, row, masks[mask]);
             }
             graphics_.RenderScreen(islandLayer_);
             for (auto [col, row] : land_)

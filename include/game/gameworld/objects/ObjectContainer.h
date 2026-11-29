@@ -67,7 +67,7 @@ namespace game::objects {
         std::vector<std::unique_ptr<PlantObject>> plants_;
         std::unique_ptr<PlantObject> tempPlant_;
         std::set<std::pair<int, int>> land_;
-        std::vector<std::pair<int,int>> edges_;
+        std::vector<std::pair<int, int>> edges_;
         std::vector<NewPPLStruct> pending_;
         Pathfinder2D::PathWorld movementGrid_{32, 32};
         std::vector<std::pair<int, int>> walkable_;

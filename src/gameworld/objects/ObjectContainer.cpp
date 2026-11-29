@@ -53,24 +53,31 @@ namespace game::objects {
         // Original inserts a type-3 empty cell once for each type-1 cardinal
         // neighbor (the original fine grid advances in steps of two).
         edges_.clear();
-        std::set<std::pair<int,int>> candidates;
-        for(auto [x,y]:land_)for(auto [dx,dy]:std::array<std::pair<int,int>,4>{{{1,0},{-1,0},{0,1},{0,-1}}}){
-            int nx=x+dx,ny=y+dy;
-            if(nx>=0&&ny>=0&&nx<32&&ny<32&&!land_.count({nx,ny}))
-                candidates.emplace(nx,ny);
-        }
-        for(auto [x,y]:candidates)for(auto [dx,dy]:std::array<std::pair<int,int>,4>{{{1,0},{-1,0},{0,1},{0,-1}}})
-            if(land_.count({x+dx,y+dy}))edges_.emplace_back(x,y);
+        std::set<std::pair<int, int>> candidates;
+        for (auto [x, y] : land_)
+            for (auto [dx, dy] :
+                 std::array<std::pair<int, int>, 4>{{{1, 0}, {-1, 0}, {0, 1}, {0, -1}}}) {
+                int nx = x + dx, ny = y + dy;
+                if (nx >= 0 && ny >= 0 && nx < 32 && ny < 32 && !land_.count({nx, ny}))
+                    candidates.emplace(nx, ny);
+            }
+        for (auto [x, y] : candidates)
+            for (auto [dx, dy] :
+                 std::array<std::pair<int, int>, 4>{{{1, 0}, {-1, 0}, {0, 1}, {0, -1}}})
+                if (land_.count({x + dx, y + dy}))
+                    edges_.emplace_back(x, y);
     }
     void ObjectContainer::expandWorld() {
-        const size_t target=25+12*plants_.size();
+        const size_t target = 25 + 12 * plants_.size();
         recalculateEdges();
-        while(land_.size()<target&&!edges_.empty()){
+        while (land_.size() < target && !edges_.empty()) {
             // Retain the prior deterministic selection so existing saves,
             // which persist plants rather than terrain, replay identically.
-            auto best=std::min_element(edges_.begin(),edges_.end(),[](auto a,auto b){
-                auto dist=[](auto p){return (p.first-2)*(p.first-2)+(p.second-2)*(p.second-2);};
-                return dist(a)<dist(b);
+            auto best = std::min_element(edges_.begin(), edges_.end(), [](auto a, auto b) {
+                auto dist = [](auto p) {
+                    return (p.first - 2) * (p.first - 2) + (p.second - 2) * (p.second - 2);
+                };
+                return dist(a) < dist(b);
             });
             land_.insert(*best);
             recalculateEdges();
