@@ -17,6 +17,9 @@ namespace game {
         bool acceptPlant(int price);
         void restorePlants(const std::vector<PersistentData::PlantState>& states, int rubies);
         void tickPlants(float delta);
+        void tick(float delta);
+        // Portable synchronization from HTTP catalog and local predictions.
+        void syncQuestioners(const std::vector<std::pair<int,int>>& active);
         void readHighScore(const std::string& xml, std::vector<std::pair<std::string, int>>& scores,
                            int& position);
         // Portable reconstruction from existing prediction rows, not an original export.
@@ -39,5 +42,7 @@ namespace game {
         PersistentData data_;
         tools::ToolBox toolBox_;
         bool questionsAvailable_ = false;
+        std::vector<std::pair<int,int>> activeQuestioners_;
+        float questionSpawnElapsed_=0;
     };
 } // namespace game

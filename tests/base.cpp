@@ -269,5 +269,21 @@ int main() {
     }
     if (loaded.objects().plants().size() != 1 || loaded.persistentData().rubies() != 15)
         return 62;
+    game::GameWorldContext questionWorld;
+    questionWorld.syncQuestioners({{900,2},{901,3}});
+    questionWorld.tick(1);
+    if(questionWorld.questionWaiting()!=0)return 63;
+    questionWorld.startSpawning();
+    questionWorld.tick(.25f);
+    if(questionWorld.questionWaiting()!=1 || !questionWorld.objects().findPersonByQID(900))return 64;
+    questionWorld.tick(.25f);
+    if(questionWorld.questionWaiting()!=2)return 65;
+    questionWorld.syncQuestioners({{901,3}});
+    questionWorld.tick(.25f);
+    if(questionWorld.questionWaiting()!=1 || questionWorld.objects().findPersonByQID(900))return 66;
+    questionWorld.restorePredictions({{901,3,1,0}});
+    questionWorld.syncQuestioners({});
+    questionWorld.tick(.25f);
+    if(questionWorld.questionWaiting()!=0 || !questionWorld.objects().findPersonByQID(901))return 67;
     return 0;
 }

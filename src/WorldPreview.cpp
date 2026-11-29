@@ -116,6 +116,17 @@ namespace game {
         viewX_ = (width - 320 * viewScale_) * .5f;
         viewY_ = (height - 480 * viewScale_) * .5f;
         terrain_ = Image(width, height, {143, 197, 220, 255});
+        // Original cliff atlas has 128x160 full front-face cells with the
+        // same 128x64 grass top. Render exposed south-facing edges first.
+        for(auto [col,row]:land_){
+            bool east=!land_.count({col+1,row}),west=!land_.count({col,row+1});
+            if(!east&&!west)continue;
+            const char* edge=east&&west?"cliff_southbend":east?"cliff_southeast":"cliff_southwest";
+            float x=landX_+(col-row)*32*landScale_,y=landY_+(col+row)*16*landScale_;
+            ground_.submit(graphics_,edge,viewX_+x*viewScale_,viewY_+y*viewScale_,
+                           .5f*viewScale_*landScale_,float(col+row));
+        }
+        graphics_.RenderScreen(terrain_);
         for (auto [col, row] : land_) {
             float x = landX_ + (col - row) * 32 * landScale_,
                   y = landY_ + (col + row) * 16 * landScale_;

@@ -20,6 +20,7 @@ namespace game::objects {
         void setDenomSize(int size);
         void Merge(int amount);
         void setQuestionMarkVisible(bool visible);
+        int getQuestionID() const { return questionID_; }
         void setExclamationMarkVisible(bool visible);
         void setRelationshipStatus(RELATIONSHIP_STATUS status);
         RELATIONSHIP_STATUS getRelationshipStatus() const { return relationshipStatus_; }
