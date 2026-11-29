@@ -97,8 +97,9 @@ namespace game {
                            "element'>select</event></touchComponent>";
             };
             panel("contents", 70, 180, "boxes/textbox_green.xml", false);
+            xml << "<spriteComponent name='speechhook' spriteName='gfx/box/textbox_green/speechhook' absoluteX='338' absoluteY='226' width='64' height='77' priority='10'/>";
             for (size_t i = 0; i < question->answers.size(); ++i)
-                panel("answer" + std::to_string(i), 280 + int(i) * 135, 124,
+                panel("answer" + std::to_string(i), 308 + int(i) * 126, 116,
                       "boxes/textbox_purple_oneline.xml", true);
             panel("back", 830, 100, "boxes/textbox_blue.xml", true);
             xml << "</menu>";
@@ -114,9 +115,16 @@ namespace game {
             for (const auto& a : question->answers)
                 ids.push_back(a.id);
             runtime->nativeEvent = [this, ids](auto& m, unsigned id, const std::string& event) {
-                if (event != "onTouchUp")
-                    return false;
                 const auto& name = m.node(id).name;
+                if (event=="onTouchDown" || event=="onTouchRelease") {
+                    if (name.rfind("answer",0)==0 && name.size()>6) {
+                        auto box=m.find(1,name.substr(0,name.size()-6)+"_box");
+                        if (box) m.node(box).set("boxName",std::string(event=="onTouchDown" ?
+                            "boxes/textbox_purple_down.xml":"boxes/textbox_purple_oneline.xml"));
+                    }
+                    return true;
+                }
+                if (event != "onTouchUp") return false;
                 if (name == "back_touch")
                     menuAction_ = -2;
                 else
@@ -152,6 +160,11 @@ namespace game {
             menu_->touchUp(x, y);
         else if (phase == 2)
             menu_->touchCancel();
+        if (menuImage_) {
+            std::fill(menuImage_->pixels.begin(),menuImage_->pixels.end(),Color{0,0,0,105});
+            menu_->submit(graphics_);
+            graphics_.RenderScreen(*menuImage_);
+        }
         return menuAction_;
     }
 } // namespace game

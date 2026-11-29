@@ -77,14 +77,26 @@ int main(int argc, char** argv) {
         game::Question question{
             123, 1, 0, 2000000000, "Will the original font render?", {{1, "Yes"}, {2, "No"}}};
         auto menuFrame = world.frame(&question).pixels;
+        auto font=sys::gfx::ResourceSpriteFont::Create(root,"iOracle_font");
+        auto title=sys::gfx::ResourceSpriteFont::Create(root,"title_berlin");
+        if(font.glyphCount()<140 || title.glyphCount()<140 || !font.glyph(U'A'))return 13;
         if (menuFrame.empty())
             return 10;
         world.touch(320, 340, 0);
+        const auto pressed=world.frame(&question).pixels;
+        bool pressChanged=false;
+        for(size_t i=0;i<pressed.size();++i)if(pressed[i].r!=menuFrame[i].r || pressed[i].g!=menuFrame[i].g || pressed[i].b!=menuFrame[i].b){pressChanged=true;break;}
+        if(!pressChanged)return 14;
         if (world.touch(320, 340, 1) != 1)
             return 11;
         world.touch(320, 875, 0);
         if (world.touch(320, 875, 1) != -2)
             return 12;
+        world.frame();
+        game::Question four{124,1,0,2000000000,"Four answers?",{{1,"One"},{2,"Two"},{3,"Three"},{4,"Four"}}};
+        world.frame(&four);
+        world.touch(320,735,0);
+        if(world.touch(320,735,1)!=4)return 15;
         world.frame();
         std::cout << "Original bitmap-font question panel and native hit testing passed\n";
         return 0;

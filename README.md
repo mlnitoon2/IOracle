@@ -4,9 +4,9 @@ An unofficial reconstruction of Big Blue Bubble's I, Oracle, based on the surviv
 
 ## Current progress
 
-![Estimated reimplementation](https://img.shields.io/badge/reimplemented-20%25-blue)
+![Estimated reimplementation](https://img.shields.io/badge/reimplemented-21%25-blue)
 
-**Estimated game reconstruction: 20%.** Provisional estimate, not measured symbol coverage. Pass 8 restores early Hydra box rendering and adds an original-asset question panel with native hit testing; question selection, confirmation and results still use temporary Android dialogs. Original Lua menu execution and full world behavior remain incomplete. Build and rendering verification are tracked by CI.
+**Estimated game reconstruction: 21%.** Provisional estimate, not measured coverage. Pass 9 fixes original bitmap font loading, connects question expiry to the world queue, and extends original-asset question button behavior. Android publication now requires the original asset rendering probe. Full Lua menus, follower simulation, wagers and rewards remain incomplete.
 
 `LOCALSERVER` defaults to ON: `http://192.168.1.207:9060/`. Run `python server/server.py` on your LAN host. [Server instructions](server/README.md).
 

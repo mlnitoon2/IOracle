@@ -49,7 +49,7 @@ jobs:
       - uses: actions/checkout@v4
         with:
           repository: mlnitoon2/HydraLegacy
-          ref: 297f24ef1a06d336fef1d5113eec6a6d18f3feda
+          ref: 774854d1b3be9fcb465e65fde1a99a134682ba2b
           token: ${{ secrets.HYDRA_REPO_TOKEN || github.token }}
           path: HydraLegacy
           persist-credentials: false
@@ -73,6 +73,13 @@ jobs:
       - name: Stage original assets
         working-directory: IOracle
         run: python3 tools/stage_apk_assets.py assets.zip build/android-stage/assets
+      - name: Verify original assets and UI before APK publication
+        working-directory: IOracle
+        run: |
+          sudo apt-get install -y ninja-build zlib1g-dev libexpat1-dev libpng-dev liblua5.1-0-dev libfreetype6-dev libsqlite3-dev
+          cmake -S . -B build/asset-check -G Ninja -DIORACLE_USE_HYDRA=ON -DHYDRA_TOOLS=OFF -DCMAKE_BUILD_TYPE=Release
+          cmake --build build/asset-check --target ioracle_asset_probe --parallel 4
+          build/asset-check/ioracle_asset_probe build/android-stage/assets/data
       - name: Compile native game and Hydra
         working-directory: IOracle
         shell: bash
