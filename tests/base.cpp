@@ -1,5 +1,8 @@
 #include "game/ServerPoller.h"
 #include "game/GameWorldContext.h"
+#include "game/gameworld/objects/PlantObject.h"
+#include "game/gameworld/tools/pathworld.h"
+#include <list>
 #include <vector>
 #include <stdexcept>
 int main() {
@@ -177,5 +180,42 @@ int main() {
     }
     if (replay.objects().population() != 5)
         return 38;
+    using namespace Pathfinder2D;
+    PathWorld path(5,5);
+    if(!path.movablePosition(0,0,false)||!path.placeablePosition(0,0,false))return 39;
+    path.setArea(static_cast<TILE_TYPE>(3),2,0,1,4);
+    std::list<Pos> route;
+    if(!path.getPath(0,0,4,0,route,false)||route.size()!=12)return 40;
+    for(auto pos:route)if(!path.movablePosition(int(pos.x),int(pos.y),false))return 41;
+    path.setArea(static_cast<TILE_TYPE>(3),2,4,1,1);
+    route.clear();
+    if(path.getPath(0,0,4,0,route,false)||!route.empty())return 42;
+    if(!path.getPath(0,0,4,0,route,true)||route.size()!=4)return 43;
+    if(path.moveValid(1,0,2,1,false)||!path.moveValid(1,0,2,1,true))return 44;
+    path.ChangeSize(6,6);
+    if(path.movablePosition(5,5,false)||path.placeablePosition(2,0,false)||!path.placeablePosition(2,0,true))return 45;
+    PersistentData plantData;
+    plantData.pushPlantStoreInfo({0,0,10,3,60,1,0});
+    std::int64_t plantTime=100;
+    game::tools::ToolBox plantClock([&]{return plantTime;});
+    PlantObject plant("plant1.xml",0,0,0,0,plantData,plantClock);
+    plant.setNextRubySpawn(99);
+    if(plant.nextRubySpawn()!=105)return 47;
+    plantTime=105;plant.tick(.1f);
+    if(plant.ruby().enabled())return 48;
+    plantTime=106;plant.tick(.1f);
+    if(!plant.ruby().enabled())return 49;
+    plant.tick(.2f);
+    if(plant.nextRubySpawn()!=166 || plant.ruby().alpha()==127)return 50;
+    plant.ruby().touchDown();plant.ruby().touchDown();
+    if(plant.ruby().enabled()||plantData.rubies()!=3)return 51;
+    plantTime=166;plant.tick(.1f);
+    if(plant.ruby().enabled())return 52;
+    plantTime=167;plant.tick(.1f);
+    if(!plant.ruby().enabled())return 53;
+    plant.setTempObject(true);plant.touchDown();plant.tick(.51f);
+    if(!plant.dragging())return 54;
+    plant.touchCancel();
+    if(plant.dragging())return 55;
     return 0;
 }

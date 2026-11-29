@@ -4,9 +4,9 @@ An unofficial reconstruction of Big Blue Bubble's I, Oracle, based on the surviv
 
 ## Current progress
 
-![Estimated reimplementation](https://img.shields.io/badge/reimplemented-31%25-blue)
+![Estimated reimplementation](https://img.shields.io/badge/reimplemented-34%25-blue)
 
-**Estimated game reconstruction: 31%.** Provisional estimate, not measured coverage. Pass 13 implements every known server route, adds plant/settings and leaderboard decoding, original version metadata, aspect-ratio correction, and Android leaderboard/reward/submission adapters. Original plant balance, ranking policies, menu execution, world pathfinding and save serialization remain incomplete.
+**Estimated game reconstruction: 34%.** Provisional estimate, not measured coverage. Pass 14 supports responsive screen ratios, standalone server assets, original PathWorld tile/movement rules and path search, and the PlantObject/RubyObject timer/collection foundation. The preview uses paths around a test obstacle. Full original plant placement, terrain generation, save format and Lua menu execution remain incomplete.
 
 `LOCALSERVER` defaults to ON: `http://192.168.1.207:9060/`. Copy the self-contained `server/` folder to your LAN host and run `python server.py` from it (or `start.bat`). A Git checkout supports `server/start.bat update`. See the server README before migrating an existing root database. [Server instructions](server/README.md).
 

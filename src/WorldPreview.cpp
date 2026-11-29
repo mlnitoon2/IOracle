@@ -37,7 +37,13 @@ namespace game {
         buttons_.load(root, "sprite_sheets/buttons.xml");
         animations_ = sys::res::LegacySpriteAnimationList::load(
             root, root / "sprite_sheet_anim/animlist.xml");
-        terrain_ = Image();
+        Pathfinder2D::PathWorld path(5,5);
+        path.setArea(static_cast<Pathfinder2D::TILE_TYPE>(3),2,2,1,1);
+        std::list<Pathfinder2D::Pos> route;
+        if(!path.getPath(0,1,4,3,route,false))throw std::runtime_error("Preview path unavailable");
+        walkingPath_.assign(1,{0,1});
+        walkingPath_.insert(walkingPath_.end(),route.begin(),route.end());
+        terrain_=Image();
         resize(320, 480);
         time_ = 0;
     }
@@ -78,20 +84,25 @@ namespace game {
         frame_ = terrain_;
         plants_.submit(graphics_, "plant01", viewX_ + 138 * viewScale_, viewY_ + 145 * viewScale_,
                        .5f * viewScale_, 1);
-        // Existing preview paths, staggered to represent the native container.
-        // Actual pathfinding/terrain and denomination-specific animations remain pending.
+        // Stagger followers on a path through the temporary world grid.
         for (int i = 0; i < std::clamp(followerSprites, 0, 24); ++i) {
-            float walk = std::fmod(time_ + i * 1.17f, 16.f);
-            bool right = walk < 8;
-            const auto& a = animations_.animations.at(right ? "WALK_DOWNRIGHT" : "WALK_UPLEFT");
-            const auto* frame = a.at(walk);
-            if (frame) {
-                float travel = right ? walk / 8.f : (16.f - walk) / 8.f;
-                people_.submit(
-                    graphics_, frame->sprite,
-                    viewX_ + (72 + travel * 112 + frame->xOffset * .5f + (i % 4) * 5) * viewScale_,
-                    viewY_ + (145 + travel * 56 + frame->yOffset * .5f + (i % 6) * 6) * viewScale_,
-                    .5f * viewScale_, 2.f + travel, frame->hFlip, frame->vFlip);
+            if(walkingPath_.size()<2)break;
+            float walk=std::fmod(time_+i*1.17f,16.f);
+            bool forward=walk<8;
+            float travel=(forward?walk/8.f:(16.f-walk)/8.f)*(walkingPath_.size()-1);
+            size_t segment=std::min(size_t(travel),walkingPath_.size()-2);
+            float part=travel-segment;
+            auto start=walkingPath_[segment],end=walkingPath_[segment+1];
+            float dx=end.x-start.x,dy=end.y-start.y;
+            float px=start.x+dx*part,py=start.y+dy*part;
+            if(!forward){dx=-dx;dy=-dy;}
+            const char* animation=dx>0?"WALK_DOWNRIGHT":dx<0?"WALK_UPLEFT":dy>0?"WALK_DOWNLEFT":"WALK_UPRIGHT";
+            const auto* sprite=animations_.animations.at(animation).at(walk);
+            if(sprite){
+                float x=144+(px-py)*32+sprite->xOffset*.5f;
+                float y=135+(px+py)*16+sprite->yOffset*.5f;
+                people_.submit(graphics_,sprite->sprite,viewX_+x*viewScale_,viewY_+y*viewScale_,
+                    .5f*viewScale_,2.f+(px+py)*.1f,sprite->hFlip,sprite->vFlip);
             }
         }
         buttons_.submit(graphics_, "menubutton_idle", viewX_ + 138 * viewScale_,

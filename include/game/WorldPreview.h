@@ -3,6 +3,7 @@
 #include "sys/res/LegacySpriteAnimation.h"
 #include "sys/menu_redux/MenuRuntime.h"
 #include "game/XMLToSQL.h"
+#include "game/gameworld/tools/pathworld.h"
 #include <filesystem>
 
 namespace game {
@@ -28,6 +29,7 @@ namespace game {
         sys::res::LegacySpriteAnimationList animations_;
         sys::gfx::Image frame_, terrain_;
         sys::gfx::GfxManager graphics_;
+        std::vector<Pathfinder2D::Pos> walkingPath_;
         float time_ = 0;
         float viewScale_ = 1, viewX_ = 0, viewY_ = 0;
         std::filesystem::path root_;
