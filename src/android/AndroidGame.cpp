@@ -130,9 +130,9 @@ Java_com_bigbluebubble_ioracle_OracleActivity_nativeLoginRequest(JNIEnv* env, jc
 extern "C" JNIEXPORT jint JNICALL Java_com_bigbluebubble_ioracle_OracleActivity_nativeLoginReply(
     JNIEnv* env, jclass, jboolean ok, jstring xml) {
     std::lock_guard<std::mutex> lock(networkMutex);
-    preload.gotLogin(ok,fromJava(env,xml));
-    if(preload.state()==game::PreloadingContext::State::Ready &&
-       preload.serverTime()>=0 && preload.serverTime()<=std::numeric_limits<int>::max())
+    preload.gotLogin(ok, fromJava(env, xml));
+    if (preload.state() == game::PreloadingContext::State::Ready && preload.serverTime() >= 0 &&
+        preload.serverTime() <= std::numeric_limits<int>::max())
         gameWorld.toolBox().calibrateTime(static_cast<int>(preload.serverTime()));
     using State = game::PreloadingContext::State;
     return preload.state() == State::Ready ? 1 : preload.state() == State::UpdateRequired ? 2 : 0;
@@ -149,12 +149,14 @@ Java_com_bigbluebubble_ioracle_OracleActivity_nativeQuestionsReply(JNIEnv* env, 
         auto questions = game::XMLToSQL::insertNewQuestions(fromJava(env, xml));
         game::ActiveQuestionList next;
         for (const auto& q : questions)
-            next.pushNewQuestion(q.id, float(double(q.expires) - double(gameWorld.toolBox().getServerTime())));
-        activeQuestions=std::move(next);
-        downloadedQuestions=questions;
-        gameWorld.persistentData()=PersistentData{};
-        for(const auto& q:questions)
-            if(q.expires>gameWorld.toolBox().getServerTime())gameWorld.persistentData().pushQuestion(q.id);
+            next.pushNewQuestion(
+                q.id, float(double(q.expires) - double(gameWorld.toolBox().getServerTime())));
+        activeQuestions = std::move(next);
+        downloadedQuestions = questions;
+        gameWorld.persistentData() = PersistentData{};
+        for (const auto& q : questions)
+            if (q.expires > gameWorld.toolBox().getServerTime())
+                gameWorld.persistentData().pushQuestion(q.id);
         gameWorld.checkForNewQuestions();
         worldReady.store(true);
         return static_cast<jint>(questions.size());
@@ -194,86 +196,114 @@ Java_com_bigbluebubble_ioracle_OracleActivity_nativeStoreReply(JNIEnv* env, jcla
 }
 
 namespace {
-    jstring utf8(JNIEnv* env,const std::string& value) {
-        auto bytes=env->NewByteArray(static_cast<jsize>(value.size()));
-        if(!bytes)return nullptr;
-        env->SetByteArrayRegion(bytes,0,static_cast<jsize>(value.size()),reinterpret_cast<const jbyte*>(value.data()));
-        auto cls=env->FindClass("java/lang/String");
-        auto constructor=env->GetMethodID(cls,"<init>","([BLjava/lang/String;)V");
-        auto encoding=env->NewStringUTF("UTF-8");
-        auto result=static_cast<jstring>(env->NewObject(cls,constructor,bytes,encoding));
-        env->DeleteLocalRef(bytes);env->DeleteLocalRef(cls);env->DeleteLocalRef(encoding);
+    jstring utf8(JNIEnv* env, const std::string& value) {
+        auto bytes = env->NewByteArray(static_cast<jsize>(value.size()));
+        if (!bytes)
+            return nullptr;
+        env->SetByteArrayRegion(bytes, 0, static_cast<jsize>(value.size()),
+                                reinterpret_cast<const jbyte*>(value.data()));
+        auto cls = env->FindClass("java/lang/String");
+        auto constructor = env->GetMethodID(cls, "<init>", "([BLjava/lang/String;)V");
+        auto encoding = env->NewStringUTF("UTF-8");
+        auto result = static_cast<jstring>(env->NewObject(cls, constructor, bytes, encoding));
+        env->DeleteLocalRef(bytes);
+        env->DeleteLocalRef(cls);
+        env->DeleteLocalRef(encoding);
         return result;
     }
-    jobjectArray stringRow(JNIEnv* env,const std::vector<std::string>& fields) {
-        auto cls=env->FindClass("java/lang/String");
-        auto row=env->NewObjectArray(static_cast<jsize>(fields.size()),cls,nullptr);
+    jobjectArray stringRow(JNIEnv* env, const std::vector<std::string>& fields) {
+        auto cls = env->FindClass("java/lang/String");
+        auto row = env->NewObjectArray(static_cast<jsize>(fields.size()), cls, nullptr);
         env->DeleteLocalRef(cls);
-        if(!row)return nullptr;
-        for(size_t i=0;i<fields.size();++i) {
-            auto text=utf8(env,fields[i]);
-            if(env->ExceptionCheck())return nullptr;
-            env->SetObjectArrayElement(row,static_cast<jsize>(i),text);
+        if (!row)
+            return nullptr;
+        for (size_t i = 0; i < fields.size(); ++i) {
+            auto text = utf8(env, fields[i]);
+            if (env->ExceptionCheck())
+                return nullptr;
+            env->SetObjectArrayElement(row, static_cast<jsize>(i), text);
             env->DeleteLocalRef(text);
         }
         return row;
     }
-    jobjectArray rows(JNIEnv* env,const std::vector<std::vector<std::string>>& values) {
-        auto cls=env->FindClass("[Ljava/lang/String;");
-        auto result=env->NewObjectArray(static_cast<jsize>(values.size()),cls,nullptr);
+    jobjectArray rows(JNIEnv* env, const std::vector<std::vector<std::string>>& values) {
+        auto cls = env->FindClass("[Ljava/lang/String;");
+        auto result = env->NewObjectArray(static_cast<jsize>(values.size()), cls, nullptr);
         env->DeleteLocalRef(cls);
-        if(!result)return nullptr;
-        for(size_t i=0;i<values.size();++i) {
-            auto row=stringRow(env,values[i]);
-            if(env->ExceptionCheck())return nullptr;
-            env->SetObjectArrayElement(result,static_cast<jsize>(i),row);
+        if (!result)
+            return nullptr;
+        for (size_t i = 0; i < values.size(); ++i) {
+            auto row = stringRow(env, values[i]);
+            if (env->ExceptionCheck())
+                return nullptr;
+            env->SetObjectArrayElement(result, static_cast<jsize>(i), row);
             env->DeleteLocalRef(row);
         }
         return result;
     }
-}
+} // namespace
 extern "C" JNIEXPORT jobjectArray JNICALL
-Java_com_bigbluebubble_ioracle_OracleActivity_nativeQuestionRows(JNIEnv* env,jclass) {
+Java_com_bigbluebubble_ioracle_OracleActivity_nativeQuestionRows(JNIEnv* env, jclass) {
     std::lock_guard<std::mutex> lock(networkMutex);
     std::vector<std::vector<std::string>> result;
-    const auto now=gameWorld.toolBox().getServerTime();
-    for(const auto& q:downloadedQuestions) {
-        if(q.expires<=now || q.answers.empty())continue;
-        std::vector<std::string> row={std::to_string(q.id),q.text,std::to_string(q.expires),std::to_string(q.category),std::to_string(q.type)};
-        for(const auto& a:q.answers){row.push_back(std::to_string(a.id));row.push_back(a.text);}
+    const auto now = gameWorld.toolBox().getServerTime();
+    for (const auto& q : downloadedQuestions) {
+        if (q.expires <= now || q.answers.empty())
+            continue;
+        std::vector<std::string> row = {std::to_string(q.id), q.text, std::to_string(q.expires),
+                                        std::to_string(q.category), std::to_string(q.type)};
+        for (const auto& a : q.answers) {
+            row.push_back(std::to_string(a.id));
+            row.push_back(a.text);
+        }
         result.push_back(std::move(row));
     }
-    return rows(env,result);
+    return rows(env, result);
 }
 extern "C" JNIEXPORT jobjectArray JNICALL
-Java_com_bigbluebubble_ioracle_OracleActivity_nativePredictionRequest(JNIEnv* env,jclass,jint question,jint answer,jstring device,jint survey) {
+Java_com_bigbluebubble_ioracle_OracleActivity_nativePredictionRequest(JNIEnv* env, jclass,
+                                                                      jint question, jint answer,
+                                                                      jstring device, jint survey) {
     std::lock_guard<std::mutex> lock(networkMutex);
-    for(const auto& q:downloadedQuestions)
-        if(q.id==question && q.expires>gameWorld.toolBox().getServerTime())
-            for(const auto& a:q.answers)
-                if(a.id==answer && (survey==0 || survey==1))
-                    return requestArray(env,game::protocol::prediction(answer,question,fromJava(env,device),survey));
+    for (const auto& q : downloadedQuestions)
+        if (q.id == question && q.expires > gameWorld.toolBox().getServerTime())
+            for (const auto& a : q.answers)
+                if (a.id == answer && (survey == 0 || survey == 1))
+                    return requestArray(env, game::protocol::prediction(
+                                                 answer, question, fromJava(env, device), survey));
     return nullptr;
 }
 extern "C" JNIEXPORT jobjectArray JNICALL
-Java_com_bigbluebubble_ioracle_OracleActivity_nativeAnswersRequest(JNIEnv* env,jclass,jintArray questions) {
-    if(!questions)return nullptr;
-    const auto count=env->GetArrayLength(questions);
+Java_com_bigbluebubble_ioracle_OracleActivity_nativeAnswersRequest(JNIEnv* env, jclass,
+                                                                   jintArray questions) {
+    if (!questions)
+        return nullptr;
+    const auto count = env->GetArrayLength(questions);
     std::vector<jint> values(count);
-    if(count)env->GetIntArrayRegion(questions,0,count,values.data());
-    return requestArray(env,game::protocol::answers(std::vector<int>(values.begin(),values.end())));
+    if (count)
+        env->GetIntArrayRegion(questions, 0, count, values.data());
+    return requestArray(env,
+                        game::protocol::answers(std::vector<int>(values.begin(), values.end())));
 }
 extern "C" JNIEXPORT jobjectArray JNICALL
-Java_com_bigbluebubble_ioracle_OracleActivity_nativeAnswerRows(JNIEnv* env,jclass,jbyteArray xml) {
-    if(!xml)return nullptr;
+Java_com_bigbluebubble_ioracle_OracleActivity_nativeAnswerRows(JNIEnv* env, jclass,
+                                                               jbyteArray xml) {
+    if (!xml)
+        return nullptr;
     try {
-        const auto size=env->GetArrayLength(xml);
-        std::string text(size,'\0');
-        if(size)env->GetByteArrayRegion(xml,0,size,reinterpret_cast<jbyte*>(text.data()));
-        if(env->ExceptionCheck())return nullptr;
-        auto answers=game::XMLToSQL::insertNewAnswers(text);
+        const auto size = env->GetArrayLength(xml);
+        std::string text(size, '\0');
+        if (size)
+            env->GetByteArrayRegion(xml, 0, size, reinterpret_cast<jbyte*>(text.data()));
+        if (env->ExceptionCheck())
+            return nullptr;
+        auto answers = game::XMLToSQL::insertNewAnswers(text);
         std::vector<std::vector<std::string>> result;
-        for(const auto& a:answers)result.push_back({std::to_string(a.questionId),std::to_string(a.answerId),std::to_string(a.activationDate),a.source});
-        return rows(env,result);
-    }catch(const std::exception&){return nullptr;}
+        for (const auto& a : answers)
+            result.push_back({std::to_string(a.questionId), std::to_string(a.answerId),
+                              std::to_string(a.activationDate), a.source});
+        return rows(env, result);
+    } catch (const std::exception&) {
+        return nullptr;
+    }
 }
