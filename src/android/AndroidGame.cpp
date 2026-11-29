@@ -212,9 +212,10 @@ extern "C" JNIEXPORT void JNICALL Java_com_bigbluebubble_ioracle_OracleActivity_
                     try {
                         originalLua->syncQuestions(followers);
                         originalLua->syncFollowers(followers);
-                        for(auto& person:followers)
-                            if(person.question>=0)
-                                person.luaQuestionPose=originalLua->questionPose(person.runtimeID).value_or(0);
+                        for (auto& person : followers)
+                            if (person.question >= 0)
+                                person.luaQuestionPose =
+                                    originalLua->questionPose(person.runtimeID).value_or(0);
                     } catch (const std::exception& e) {
                         liveLuaEnabled = false;
                         __android_log_print(ANDROID_LOG_WARN, "IOracle",

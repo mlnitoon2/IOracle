@@ -645,9 +645,9 @@ namespace game {
                                    : p.denomination >= 10 ? level2_
                                                           : animations_;
                 const char* name = "STAND";
-                if (p.luaQuestionPose>=1 && p.luaQuestionPose<=4 && !p.storyPose) {
-                    static constexpr const char* poses[]={"SPROUT","WAVE","STAND","SIT"};
-                    name=poses[p.luaQuestionPose-1];
+                if (p.luaQuestionPose >= 1 && p.luaQuestionPose <= 4 && !p.storyPose) {
+                    static constexpr const char* poses[] = {"SPROUT", "WAVE", "STAND", "SIT"};
+                    name = poses[p.luaQuestionPose - 1];
                 } else if (ready)
                     name = "SIT";
                 else if (!question && p.newbornAge >= 0 &&
@@ -669,7 +669,9 @@ namespace game {
                     name = "WALK_UPRIGHT";
                 const auto& anim = list.animations.at(name);
                 bool sprout = std::string(name) == "SPROUT";
-                float t = sprout ? (question ? (p.luaQuestionPose? p.animationAge:questionAge_[p.question]) : p.newbornAge)
+                float t = sprout ? (question ? (p.luaQuestionPose ? p.animationAge
+                                                                  : questionAge_[p.question])
+                                             : p.newbornAge)
                                  : std::fmod(p.animationAge >= 0 ? p.animationAge : time_,
                                              std::max(.01f, anim.duration()));
                 auto* sprite = anim.at(t, !sprout);

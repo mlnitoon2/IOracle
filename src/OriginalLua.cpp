@@ -363,7 +363,11 @@ function _ioracleLiveDrop(id) live[id]=nil end
         std::map<int, std::string> editor;
         bool entityScriptsReady = false;
         std::map<std::uint64_t, bool> liveFollowers;
-        struct QuestionState { int qid, category, state; bool grown; int pose=0; };
+        struct QuestionState {
+            int qid, category, state;
+            bool grown;
+            int pose = 0;
+        };
         std::map<std::uint64_t, QuestionState> liveQuestions;
         std::array<float, 3> sproutDuration{0, 0, 0};
         std::vector<std::pair<std::string, std::string>> navigation;
@@ -548,37 +552,50 @@ function _ioracleLiveDrop(id) live[id]=nil end
         }
         void syncQuestions(const std::vector<objects::PersonObject::Visual>& followers) {
 #ifdef HYDRA_HAS_LUA
-            if (!entityScriptsReady) return;
+            if (!entityScriptsReady)
+                return;
             std::set<std::uint64_t> seen;
-            for (const auto& p:followers) {
-                if (!p.runtimeID || p.question<0 || (p.state!=1 && p.state!=2 && p.state!=4)) continue;
+            for (const auto& p : followers) {
+                if (!p.runtimeID || p.question < 0 ||
+                    (p.state != 1 && p.state != 2 && p.state != 4))
+                    continue;
                 seen.insert(p.runtimeID);
-                bool grown=p.state!=1 || p.animationAge>=sproutDuration[0];
-                auto id=std::to_string(p.runtimeID);
-                auto it=liveQuestions.find(p.runtimeID);
-                bool changed=false;
-                if(it==liveQuestions.end()) {
-                    lua.run("_ioracleCreateQuestion("+id+","+std::to_string(p.question)+","+
-                        std::to_string(p.category)+","+std::to_string(p.state)+(grown?",true)":",false)"));
-                    it=liveQuestions.emplace(p.runtimeID,QuestionState{p.question,p.category,p.state,grown}).first;
-                    changed=true;
-                } else if(it->second.state!=p.state || (!it->second.grown && grown)) {
-                    grown=grown||it->second.grown;
-                    lua.run("_ioracleQuestionUpdate("+id+","+std::to_string(p.state)+(grown?",true)":",false)"));
-                    it->second.state=p.state;it->second.grown=grown;
-                    changed=true;
+                bool grown = p.state != 1 || p.animationAge >= sproutDuration[0];
+                auto id = std::to_string(p.runtimeID);
+                auto it = liveQuestions.find(p.runtimeID);
+                bool changed = false;
+                if (it == liveQuestions.end()) {
+                    lua.run("_ioracleCreateQuestion(" + id + "," + std::to_string(p.question) +
+                            "," + std::to_string(p.category) + "," + std::to_string(p.state) +
+                            (grown ? ",true)" : ",false)"));
+                    it = liveQuestions
+                             .emplace(p.runtimeID,
+                                      QuestionState{p.question, p.category, p.state, grown})
+                             .first;
+                    changed = true;
+                } else if (it->second.state != p.state || (!it->second.grown && grown)) {
+                    grown = grown || it->second.grown;
+                    lua.run("_ioracleQuestionUpdate(" + id + "," + std::to_string(p.state) +
+                            (grown ? ",true)" : ",false)"));
+                    it->second.state = p.state;
+                    it->second.grown = grown;
+                    changed = true;
                 }
-                if(changed) {
-                    double pose=lua.evaluate("_ioracleQuestionPose("+id+")",menu.root());
-                    if(pose<1 || pose>4 || std::floor(pose)!=pose)
+                if (changed) {
+                    double pose = lua.evaluate("_ioracleQuestionPose(" + id + ")", menu.root());
+                    if (pose < 1 || pose > 4 || std::floor(pose) != pose)
                         throw std::runtime_error("Unknown original questioner pose");
-                    it->second.pose=int(pose);
+                    it->second.pose = int(pose);
                 }
             }
-            for(auto it=liveQuestions.begin();it!=liveQuestions.end();) {
-                if(seen.count(it->first)){++it;continue;}
-                lua.run("_ioracleQuestionDrop("+std::to_string(it->first)+(it->second.state==1?",true)":",false)"));
-                it=liveQuestions.erase(it);
+            for (auto it = liveQuestions.begin(); it != liveQuestions.end();) {
+                if (seen.count(it->first)) {
+                    ++it;
+                    continue;
+                }
+                lua.run("_ioracleQuestionDrop(" + std::to_string(it->first) +
+                        (it->second.state == 1 ? ",true)" : ",false)"));
+                it = liveQuestions.erase(it);
             }
 #else
             (void)followers;
@@ -609,8 +626,9 @@ function _ioracleLiveDrop(id) live[id]=nil end
             return std::nullopt;
         }
         std::optional<int> questionPose(std::uint64_t id) {
-            auto it=liveQuestions.find(id);
-            if(it!=liveQuestions.end() && it->second.pose>0)return it->second.pose;
+            auto it = liveQuestions.find(id);
+            if (it != liveQuestions.end() && it->second.pose > 0)
+                return it->second.pose;
             return std::nullopt;
         }
         std::optional<bool> liveFollowerStory(std::uint64_t id, bool coupled) {
