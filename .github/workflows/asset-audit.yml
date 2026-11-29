@@ -27,6 +27,16 @@ jobs:
               if path.exists():
                   print("\\n====",path.name,"====")
                   print(path.read_text(encoding="utf-8-sig",errors="replace")[:12000])
+          print("==== miracle and bounce asset references ====")
+          for path in sorted(root.rglob("*.xml")):
+              if path.is_file():
+                  lines=path.read_text(encoding="utf-8-sig",errors="replace").splitlines()
+                  for index,line in enumerate(lines,1):
+                      if any(word in line.lower() for word in ("miracle","bounceinit","bouncetick","scalebuttons","scalebox(","scaleelement(")):
+                          print(str(path.relative_to(root)),index,line[:400])
+          for path in sorted(root.rglob("*")):
+              if any(word in path.name.lower() for word in ("miracle","attachment","shower")):
+                  print("Asset:",path.relative_to(root))
           for path in sorted((root/"sprite_sheet_anim/Plants").glob("*.xml")):
               print(path.name,path.read_text(encoding="utf-8-sig",errors="replace")[:350])
           PY
