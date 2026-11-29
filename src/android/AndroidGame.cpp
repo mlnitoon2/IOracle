@@ -40,6 +40,16 @@ namespace {
     std::unique_ptr<game::OriginalLua> originalLua;
     bool liveLuaEnabled = true;
     std::uint64_t luaTouchedQuestion = 0;
+    constexpr std::uint64_t mainMenuBounceID=1;
+    bool mainMenuBouncing=false;
+    // All calls run under networkMutex, alongside the other Lua adapters.
+    void stopMainMenuBounce() {
+        if(originalLua && mainMenuBouncing) {
+            try{originalLua->forgetBounce(mainMenuBounceID);}
+            catch(const std::exception&) {}
+        }
+        mainMenuBouncing=false;
+    }
     // Called under networkMutex. Java remains authoritative for actual charges and UI navigation.
     void closeLuaQuestion() {
         if (originalLua && luaTouchedQuestion) {
@@ -112,6 +122,7 @@ Java_com_bigbluebubble_ioracle_OracleActivity_nativeStart(JNIEnv* env, jclass, j
         game->load(path);
         {
             std::lock_guard<std::mutex> lock(networkMutex);
+            stopMainMenuBounce();
             originalLua.reset();
             luaTouchedQuestion = 0;
             liveLuaEnabled = true;
@@ -234,6 +245,20 @@ extern "C" JNIEXPORT void JNICALL Java_com_bigbluebubble_ioracle_OracleActivity_
                         liveLuaEnabled = false;
                         __android_log_print(ANDROID_LOG_WARN, "IOracle",
                                             "Live follower Lua disabled: %s", e.what());
+                    }
+                }
+                if(mainMenuBouncing) {
+                    if(!world->mainMenuActive())stopMainMenuBounce();
+                    else {
+                        try{
+                            auto bounce=originalLua->bounceTick(mainMenuBounceID,std::min(dt,.1f));
+                            if(bounce)world->setMainMenuScale(bounce->active?float(bounce->scale):1.f);
+                            if(!bounce||!bounce->active)stopMainMenuBounce();
+                        }catch(const std::exception& e){
+                            stopMainMenuBounce();
+                            world->setMainMenuScale(1);
+                            __android_log_print(ANDROID_LOG_WARN,"IOracle","Main menu bounce: %s",e.what());
+                        }
                     }
                 }
                 followerSprites = std::min(24, followerSprites);
@@ -587,6 +612,17 @@ extern "C" JNIEXPORT jint JNICALL Java_com_bigbluebubble_ioracle_OracleActivity_
         return -1;
     try {
         int action = world->touch(x, y, phase, width, height, placing);
+        if(phase==1 && world->mainMenuActive() && action>=100) {
+            std::lock_guard<std::mutex> lock(networkMutex);
+            if(originalLua) {
+                try{
+                    if(auto original=originalLua->mainMenuCommand(action))action=*original;
+                }catch(const std::exception& e){
+                    __android_log_print(ANDROID_LOG_WARN,"IOracle","Main menu callback: %s",e.what());
+                }
+            }
+            stopMainMenuBounce();
+        }
         if (phase == 1 &&
             ((action <= -4000 && action >= -4011) || (action <= -5000 && action >= -5011))) {
             std::lock_guard<std::mutex> lock(networkMutex);
@@ -920,7 +956,7 @@ extern "C" JNIEXPORT jboolean JNICALL Java_com_bigbluebubble_ioracle_OracleActiv
     try {
         const auto count = env->GetArrayLength(ids);
         const auto requestedArt = fromJava(env, art);
-        if (count < 1 || count > (requestedArt == "store" ? 10 : 4) ||
+        if (count < 1 || count > (requestedArt == "store" ? 10 : requestedArt=="mainmenu"?5:4) ||
             env->GetArrayLength(labels) != count)
             return JNI_FALSE;
         std::vector<jint> values(count);
@@ -942,13 +978,26 @@ extern "C" JNIEXPORT jboolean JNICALL Java_com_bigbluebubble_ioracle_OracleActiv
                 plantArt = true;
         if (artwork != "gfx/menus/title" && artwork != "gfx/menus/help_screen_01" &&
             artwork != "gfx/menus/help_screen_03" && artwork != "store" && artwork != "story" &&
-            !plantArt)
+            artwork!="mainmenu" && !plantArt)
             artwork.clear();
         if (artwork != "story") {
             std::lock_guard<std::mutex> lock(networkMutex);
             gameWorld.objects().endFollowerStory();
         }
+        const bool mainMenu=artwork=="mainmenu";
         world->setPanelArt(std::move(artwork));
+        {
+            std::lock_guard<std::mutex> lock(networkMutex);
+            stopMainMenuBounce();
+            if(mainMenu&&originalLua) {
+                try{
+                    mainMenuBouncing=originalLua->bounceInit(mainMenuBounceID);
+                    if(mainMenuBouncing)world->setMainMenuScale(0);
+                }catch(const std::exception& e) {
+                    __android_log_print(ANDROID_LOG_WARN,"IOracle","Main menu init Lua: %s",e.what());
+                }
+            }
+        }
         world->frame(&panel);
         selectedQuestion = std::move(panel);
         selectedAnswer = -1;

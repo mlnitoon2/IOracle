@@ -39,7 +39,12 @@ namespace game {
             chartBars_ = std::move(bars);
             panelArt_ = "chart";
         }
-        void setPanelArt(std::string art) { panelArt_ = std::move(art); }
+        void setPanelArt(std::string art) {
+            panelArt_=std::move(art);
+            mainMenuScale_=1;
+        }
+        bool mainMenuActive() const {return panelArt_=="mainmenu";}
+        void setMainMenuScale(float scale);
         void updateWorld(const std::set<std::pair<int, int>>& land,
                          const std::vector<PersistentData::PlantState>& plants,
                          const std::set<std::pair<int, int>>& paths = {
@@ -122,6 +127,7 @@ namespace game {
         float viewScale_ = 1, viewX_ = 0, viewY_ = 0;
         std::filesystem::path root_;
         std::string panelArt_;
+        float mainMenuScale_=1;
         int lifelineState_ = 0;
         std::vector<std::pair<std::string, int>> chartBars_;
         std::unique_ptr<sys::menu_redux::MenuRuntime> menu_;

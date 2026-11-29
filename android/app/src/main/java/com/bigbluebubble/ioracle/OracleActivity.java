@@ -590,14 +590,20 @@ public final class OracleActivity extends Activity {
     }
 
     private void showGameMenu(){
-        panel("Menu",new String[]{"Active questions","My predictions","Refresh questions","More options"},new int[]{100,101,102,103});
+        selectedQuestion=null;
+        surface.queueEvent(()->{
+            if(!nativeShowPanel("Main Menu",new String[]{"Options","Store","Get Rubies","Level Edit","Back"},
+                new int[]{103,197,106,199,136},"mainmenu"))notifyUser("Unable to open menu.");
+        });
     }
     private void panelAction(int action){
         surface.queueEvent(()->nativeShowQuestion(0,-1));
         if(action==100)showQuestions();
         else if(action==101)refreshAnswers();
         else if(action==102)connect();
-        else if(action==103)panel("Options",new String[]{"Leaderboards","Claim rewards","Submit question","Settings"},new int[]{129,106,107,130});
+        else if(action==103)panel("Options",new String[]{"Leaderboards","Submit question","Settings","Questions"},new int[]{129,107,130,198});
+        else if(action==197)showPlants();
+        else if(action==198)panel("Questions",new String[]{"Active questions","My predictions","Refresh questions","Main Menu"},new int[]{100,101,102,126});
         else if(action==129)panel("Leaderboards",new String[]{"Weekly leaderboard","Monthly leaderboard"},new int[]{104,105});
         else if(action==130)panel("Settings",new String[]{"Music: "+(musicEnabled?"On":"Off"),"Sound: "+(soundEnabled?"On":"Off"),"Replay tutorial","Editor"},new int[]{131,132,133,199});
         else if(action==199)showEditor();

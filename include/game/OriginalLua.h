@@ -17,6 +17,7 @@ namespace game {
         bool tutorialStart();
         bool tutorialStop();
         std::optional<int> editorCommand(int mode);
+        std::optional<int> mainMenuCommand(int action);
         std::optional<int> wagerCount(int wager, bool correct);
         std::optional<bool> followerStory(bool coupled);
         // Keep original follower coroutines alive while their native entity exists.

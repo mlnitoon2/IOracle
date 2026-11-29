@@ -37,6 +37,9 @@ int main(int argc, char** argv) {
                 }
         if (recoveredEditor != 5 || recoveredWagers != 10)
             return 146;
+        for(int action:{103,197,106,199,136})
+            if(originalLua.mainMenuCommand(action)!=action)return 175;
+        std::cout<<"Original main menu navigation callbacks 5/5 passed\n";
         for (bool coupled : {false, true}) {
             auto story = originalLua.followerStory(coupled);
             if (!story || *story != coupled)
@@ -480,6 +483,20 @@ int main(int argc, char** argv) {
             return 42;
         std::cout << "First real questioner visibility verified\n";
         // Panning and pinching must reuse the static island raster.
+        world.dismissPanel();
+        world.resize(640,960);
+        game::Question mainMenu{-222,0,0,0,"Main Menu",{{103,"Options"},{197,"Store"},{106,"Get Rubies"},{199,"Level Edit"},{136,"Back"}}};
+        world.setPanelArt("mainmenu");
+        world.frame(&mainMenu);
+        for(int i=0;i<5;++i){
+            const int y=230+i*110+(i==4?10:0);
+            world.touch(320,y,0);
+            if(world.touch(320,y,1)!=mainMenu.answers[i].id)return 176;
+        }
+        world.setMainMenuScale(.5f);
+        world.frame(&mainMenu);
+        world.touch(320,355,0);
+        if(world.touch(320,355,1)!=103)return 177;
         world.dismissPanel();
         world.resize(640, 960);
         world.frame();

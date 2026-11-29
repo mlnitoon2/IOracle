@@ -536,7 +536,7 @@ function _ioracleForgetBounce(id) bounces[id]=nil end
         sys::script::LuaScript2 lua;
 #endif
         std::string start, stop;
-        std::map<int, std::string> editor;
+        std::map<int, std::string> editor,mainMenuCallbacks;
         bool entityScriptsReady = false;
         bool helpersReady = false;
         std::map<std::uint64_t, OriginalLua::MiraclePhase> miracles;
@@ -590,6 +590,23 @@ function _ioracleForgetBounce(id) bounces[id]=nil end
                     errors.emplace_back("tutorial.lua: stopSpawning callback not found");
             } catch (const std::exception& e) {
                 errors.emplace_back(std::string("tutorial.lua: ") + e.what());
+            }
+            try {
+                const auto original=sys::res::loadXML(root/"menus/mainmenu.xml");
+                const std::map<std::string,int> actions{{"options",103},{"store",197},{"rubies",106},{"leveledit",199},{"back",136}};
+                for(const auto& child:original.children) {
+                    auto action=actions.find(child.attr("name"));
+                    if(child.name!="template"||action==actions.end())continue;
+                    for(const auto& touch:child.children)
+                        if(touch.name=="touchComponent")
+                            for(const auto& event:touch.children)
+                                if(event.name=="event"&&event.attr("name")=="onTouchUp")
+                                    mainMenuCallbacks.emplace(action->second,event.text);
+                }
+                lua.run("function onTouchUp(component,element) end");
+                if(mainMenuCallbacks.size()!=5)errors.emplace_back("mainmenu.xml: missing navigation callbacks");
+            } catch(const std::exception& e){
+                errors.emplace_back(std::string("mainmenu.xml: ")+e.what());
             }
             try {
                 findEditorCalls(sys::res::loadXML(root / "menus/editor.xml"), editor);
@@ -660,6 +677,25 @@ function _ioracleForgetBounce(id) bounces[id]=nil end
             (void)root;
             errors.emplace_back("Hydra Lua runtime not built");
 #endif
+        }
+        std::optional<int> mainMenuCommand(int action) {
+#ifdef HYDRA_HAS_LUA
+            auto it=mainMenuCallbacks.find(action);
+            if(it==mainMenuCallbacks.end())return std::nullopt;
+            navigation.clear();
+            lua.run(it->second);
+            using Nav=std::pair<std::string,std::string>;
+            std::vector<Nav> expected;
+            if(action==103)expected={{"pushPopUp","options"}};
+            else if(action==197)expected={{"pushPopUp","store"}};
+            else if(action==106)expected={{"pushPopUp","rubies"}};
+            else if(action==199)expected={{"popMenu",""},{"pushMenu","editor"}};
+            else if(action==136)expected={{"popPopUp",""}};
+            if(navigation==expected)return action;
+#else
+            (void)action;
+#endif
+            return std::nullopt;
         }
         std::optional<int> editorCommand(int mode) {
 #ifdef HYDRA_HAS_LUA
@@ -1002,6 +1038,7 @@ function _ioracleForgetBounce(id) bounces[id]=nil end
     bool OriginalLua::tutorialStart() { return impl_->invoke(impl_->start, 1); }
     bool OriginalLua::tutorialStop() { return impl_->invoke(impl_->stop, -1); }
     std::optional<int> OriginalLua::editorCommand(int mode) { return impl_->editorCommand(mode); }
+    std::optional<int> OriginalLua::mainMenuCommand(int action){return impl_->mainMenuCommand(action);}
     std::optional<int> OriginalLua::wagerCount(int wager, bool correct) {
         return impl_->wagerCount(wager, correct);
     }
