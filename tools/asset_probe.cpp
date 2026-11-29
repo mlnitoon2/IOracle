@@ -400,6 +400,17 @@ int main(int argc, char** argv) {
         world.setPlacement(-1);
         world.frame();
         std::cout << "Original placement grid and confirm/cancel controls verified\n";
+        game::Question poll{991,1,0,2000000000,"Poll",{{0,"Yes"},{1,"No"}}};
+        world.dismissPanel();world.frame(&poll);
+        world.touch(130,880,0);
+        if(world.touch(130,880,1)!=-20)return 50;
+        world.touch(500,880,0);
+        if(world.touch(500,880,1)!=-21)return 51;
+        world.dismissPanel();world.setSurveyChart({{"Yes - 75%",750},{"No - 25%",250}});
+        game::Question chart{-991,0,0,0,"Survey results",{{145,"Continue"}}};
+        world.frame(&chart);world.touch(320,810,0);
+        if(world.touch(320,810,1)!=145)return 52;
+        world.dismissPanel();
         return 0;
     } catch (const std::exception& e) {
         std::cerr << e.what() << '\n';

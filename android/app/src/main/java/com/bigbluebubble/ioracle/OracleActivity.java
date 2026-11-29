@@ -31,6 +31,11 @@ public final class OracleActivity extends Activity {
     private static native String[][] nativeAnswerRows(byte[] xml);
     private static native boolean nativeShowQuestion(int id,int answer);
     private static native int nativeQuestionCost();
+    private static native int nativeLifelinePrice(int id);
+    private static native boolean nativeShowHintQuestion(int id,boolean survey,String[] labels);
+    private static native boolean nativeShowSurveyChart(String title,String[] labels,int[] percents);
+    private String[] lifelineQuestion;
+    private int lifelineID=-1,surveyChartID=-1;
     private static native String[][] nativeFollowerStory();
     private static native boolean nativeShowSurveyPrediction(int id);
     private static native int nativeMenuTouch(float x,float y,int phase,int width,int height,boolean placing);
@@ -323,6 +328,7 @@ public final class OracleActivity extends Activity {
                             selectedQuestion=null;showGameMenu();
                         }
                         else if(result==-2){selectedQuestion=null;resolutionID=-1;if(tutorialStage>0)finishTutorial();}
+                        else if((result==-20||result==-21)&&selectedQuestion!=null)confirmLifeline(result==-20?0:1);
                         else if(result>=100 && selectedQuestion==null)panelAction(result);
                         else if(result<=-11 && result>=-15 && selectedQuestion!=null && selectedAnswer>=0){
                             predict(Integer.parseInt(selectedQuestion[0]),selectedAnswer,-10-result);
@@ -396,8 +402,11 @@ public final class OracleActivity extends Activity {
         boolean correct="1".equals(row[5]);
         playSound(correct?"correct":"wrong");
         if(correct)playSound("cheering");
-        panel((correct?"Correct!":"Incorrect")+"\n"+row[0]+"\nYou chose: "+row[1]+"\nAnswer: "+row[2]+"\n"+row[3],
-              new String[]{correct?"Collect followers and 1 ruby":"Continue"},new int[]{127});
+        String title=(correct?"Correct!":"Incorrect")+"\n"+row[0]+"\nYou chose: "+row[1]+"\nAnswer: "+row[2]+"\n"+row[3];
+        String[] question=database.question(qid);
+        boolean survey=question!=null && Integer.parseInt(question[4])==1;
+        if(survey){surveyChartID=qid;panel(title,new String[]{correct?"Collect followers and 1 ruby":"Continue","Survey results"},new int[]{127,144});}
+        else panel(title,new String[]{correct?"Collect followers and 1 ruby":"Continue"},new int[]{127});
     }
     private void claimResolution(){
         if(connecting || resolutionID<0)return;
@@ -497,6 +506,10 @@ public final class OracleActivity extends Activity {
         else if(action==126){showGameMenu();}
         else if(action==136 || action==137){/* Continue closes the popup. */}
         else if(action==127){claimResolution();}
+        else if(action==146)purchaseLifeline();
+        else if(action==147 && lifelineQuestion!=null){String[] row=lifelineQuestion;lifelineQuestion=null;showQuestion(row);}
+        else if(action==144)showSurveyChart();
+        else if(action==145 && surveyChartID>=0){int id=surveyChartID;surveyChartID=-1;showResolution(id);}
         else if(action>=300 && action<303 && listedQuestions!=null){
             int index=questionPage*3+action-300;
             if(index<listedQuestions.length)showQuestion(listedQuestions[index]);
@@ -673,6 +686,99 @@ public final class OracleActivity extends Activity {
         final String title=text;
         selectedQuestion=null;
         surface.queueEvent(()->nativeShowPanel(title,new String[]{"Continue"},new int[]{137},"story"));
+    }
+    private void confirmLifeline(int choice){
+        if(connecting||selectedQuestion==null)return;
+        String[] row=selectedQuestion;
+        boolean survey=Integer.parseInt(row[4])==1;
+        if(survey&&database.prediction(Integer.parseInt(row[0]),1)==null)return;
+        int id=choice+(survey?2:0),price=nativeLifelinePrice(id);
+        if(price<0){notifyUser("Lifeline unavailable.");return;}
+        lifelineQuestion=row;lifelineID=id;
+        String name=id==0?"Ask Masters":id==1?"Ask Audience":id==2?"Remove Lowest 1":"Remove Lowest 2";
+        if(rubies<price)panel("You don't have enough rubies for this purchase.",new String[]{"Continue"},new int[]{147});
+        else panel(name+" — "+price+" rubies. Would you like to use Life Line?",
+            new String[]{"Yes","No"},new int[]{146,147});
+    }
+    private long[] pollCounts(String[] question,int kind) throws IOException {
+        String[][] rows=aux(kind,new String[]{question[0]});
+        int n=(question.length-5)/2;
+        if(n<2||n>4)throw new IOException("Invalid question answers");
+        long[] counts=new long[n];
+        java.util.HashSet<Integer> seen=new java.util.HashSet<>();
+        for(String[] row:rows){
+            int id=Integer.parseInt(row[0]);long count=Long.parseLong(row[1]);boolean found=false;
+            if(count<0||!seen.add(id))throw new IOException("Invalid poll count");
+            for(int i=0;i<n;i++)if(Integer.parseInt(question[5+i*2])==id){counts[i]=count;found=true;break;}
+            if(!found)throw new IOException("Unknown poll answer");
+        }
+        return counts;
+    }
+    private void purchaseLifeline(){
+        if(connecting||lifelineQuestion==null)return;
+        final String[] row=lifelineQuestion;final int id=lifelineID,price=nativeLifelinePrice(id);
+        lifelineQuestion=null;
+        if(price<0||rubies<price){showQuestion(row);return;}
+        connecting=true;
+        new Thread(()->{
+            try{
+                // Preserve original confirmLifeline.xml routing, even though
+                // the two prediction labels appear swapped in question.xml.
+                long[] counts=pollCounts(row,id==1?41:40);
+                long total=0;for(long count:counts)total+=count;
+                if(total==0)throw new IOException("No responses available");
+                String[] labels=new String[counts.length];
+                boolean[] low=new boolean[counts.length];
+                if(id>=2)for(int k=0;k<Math.min(id-1,counts.length-1);k++){
+                    int best=-1;for(int i=0;i<counts.length;i++)if(!low[i]&&(best<0||counts[i]<counts[best]))best=i;
+                    low[best]=true;
+                }
+                for(int i=0;i<labels.length;i++)labels[i]=(id<2?String.format(java.util.Locale.US,"(%.1f%%) - ",100.0*counts[i]/total):low[i]?"(Lowest) - ":"")+row[6+i*2];
+                runOnUiThread(()->{
+                    if(isFinishing()||isDestroyed()){connecting=false;return;}
+                    selectedQuestion=row;selectedAnswer=-1;inputPending=true;
+                    surface.queueEvent(()->{
+                        boolean opened=nativeShowHintQuestion(Integer.parseInt(row[0]),id>=2,labels);
+                        runOnUiThread(()->{
+                            inputPending=false;connecting=false;
+                            if(!opened){selectedQuestion=null;notifyUser("Question unavailable.");return;}
+                            android.content.SharedPreferences prefs=getSharedPreferences("oracle",MODE_PRIVATE);
+                            long balance=prefs.getLong("rubies",0);
+                            if(balance<price||!prefs.edit().putLong("rubies",balance-price).commit()){
+                                selectedQuestion=null;surface.queueEvent(()->nativeShowQuestion(0,-1));
+                                notifyUser("Could not save lifeline purchase.");return;
+                            }
+                            rubies=balance-price;nativeRubyBalance(rubies);
+                        });
+                    });
+                });
+            }catch(Exception e){runOnUiThread(()->{connecting=false;notifyUser(e.getMessage());showQuestion(row);});}
+        },"OracleLifeline").start();
+    }
+    private void showSurveyChart(){
+        if(connecting||surveyChartID<0)return;
+        int qid=surveyChartID;String[] question=database.question(qid);
+        if(question==null)return;
+        connecting=true;
+        new Thread(()->{
+            try{
+                long[] counts=pollCounts(question,42);
+                long total=0;for(long count:counts)total+=count;
+                String[] labels=new String[counts.length];int[] percents=new int[counts.length];
+                for(int i=0;i<counts.length;i++){
+                    percents[i]=total==0?0:(int)Math.round(1000.0*counts[i]/total);
+                    labels[i]=question[6+i*2]+String.format(java.util.Locale.US," — %.1f%%",percents[i]/10.0);
+                }
+                final String title=question[1]+"\n"+total+" survey responses";
+                runOnUiThread(()->{
+                    connecting=false;selectedQuestion=null;
+                    surface.queueEvent(()->{
+                        if(!nativeShowSurveyChart(title,labels,percents))
+                            runOnUiThread(()->showResolution(qid));
+                    });
+                });
+            }catch(Exception e){runOnUiThread(()->{connecting=false;notifyUser(e.getMessage());showResolution(qid);});}
+        },"OracleSurveyResults").start();
     }
     private void showQuestion(String[] row) {
         int qid=Integer.parseInt(row[0]);

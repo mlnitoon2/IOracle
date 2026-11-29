@@ -89,6 +89,18 @@ final class OracleDatabase extends SQLiteOpenHelper {
         for(int i=0;i<result.length;i++)result[i]=rows.get(i);
         return result;
     }
+    String[] question(int qid) {
+        ArrayList<String> result=new ArrayList<>();
+        String[] args={String.valueOf(qid)};
+        try(Cursor c=getReadableDatabase().rawQuery("SELECT QuestionID,Question,ExpiryDate,Category,Type FROM Questions WHERE QuestionID=?",args)){
+            if(!c.moveToFirst())return null;
+            for(int i=0;i<5;i++)result.add(c.getString(i));
+        }
+        try(Cursor c=getReadableDatabase().rawQuery("SELECT AnswerID,Answer FROM Answers WHERE QuestionID=? ORDER BY AnswerID",args)){
+            while(c.moveToNext()){result.add(c.getString(0));result.add(c.getString(1));}
+        }
+        return result.toArray(new String[0]);
+    }
     String[] resolution(int qid) {
         String sql="SELECT Q.Question,A.Answer,B.Answer,K.Source,P.Wager,P.AnswerID=K.AnswerID FROM Predictions P JOIN Questions Q ON Q.QuestionID=P.QuestionID JOIN AnswerKey K ON K.QuestionID=P.QuestionID JOIN Answers A ON A.QuestionID=P.QuestionID AND A.AnswerID=P.AnswerID JOIN Answers B ON B.QuestionID=P.QuestionID AND B.AnswerID=K.AnswerID LEFT JOIN ResolutionClaims C ON C.QuestionID=P.QuestionID WHERE P.Survey=0 AND P.QuestionID=? AND C.QuestionID IS NULL AND P.Wager BETWEEN 1 AND 5";
         try(Cursor c=getReadableDatabase().rawQuery(sql,new String[]{String.valueOf(qid)})){

@@ -471,6 +471,7 @@ Java_com_bigbluebubble_ioracle_OracleActivity_nativeShowQuestion(JNIEnv*, jclass
             if (answer >= 0 && std::none_of(q.answers.begin(), q.answers.end(),
                                             [&](const auto& a) { return a.id == answer; }))
                 return JNI_FALSE;
+            world->dismissPanel();
             world->frame(&q, answer);
             selectedAnswer = answer;
             selectedQuestion = q;
@@ -895,6 +896,7 @@ Java_com_bigbluebubble_ioracle_OracleActivity_nativeShowSurveyPrediction(JNIEnv*
             auto question = q;
             question.text = "What will be the most popular answer?";
             world->dismissPanel();
+            world->setLifelines(2);
             world->frame(&question, -1);
             selectedQuestion = std::move(question);
             selectedAnswer = -1;
