@@ -47,14 +47,15 @@ final class OracleDatabase extends SQLiteOpenHelper {
         }finally{db.endTransaction();}
     }
     void predict(int question,int answer,int survey,int wager) {
-        if(wager<1 || wager>5)throw new IllegalArgumentException("Invalid wager");
+        if((survey==0 && (wager<1 || wager>5)) || (survey==1 && wager!=0) || (survey!=0 && survey!=1))throw new IllegalArgumentException("Invalid wager or survey flag");
         ContentValues p=new ContentValues();
         p.put("QuestionID",question);p.put("AnswerID",answer);p.put("Survey",survey);
         p.put("DateAnswered",System.currentTimeMillis()/1000L);p.put("Wager",wager);
         getWritableDatabase().insertWithOnConflict("Predictions",null,p,SQLiteDatabase.CONFLICT_IGNORE);
     }
-    Integer prediction(int question) {
-        try(Cursor c=getReadableDatabase().rawQuery("SELECT AnswerID FROM Predictions WHERE QuestionID=? AND Survey=0",new String[]{String.valueOf(question)})){
+    Integer prediction(int question) { return prediction(question,0); }
+    Integer prediction(int question,int survey) {
+        try(Cursor c=getReadableDatabase().rawQuery("SELECT AnswerID FROM Predictions WHERE QuestionID=? AND Survey=?",new String[]{String.valueOf(question),String.valueOf(survey)})){
             return c.moveToFirst()?c.getInt(0):null;
         }
     }
