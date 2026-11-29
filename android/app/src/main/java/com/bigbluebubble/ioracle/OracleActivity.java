@@ -36,7 +36,10 @@ public final class OracleActivity extends Activity {
     private static native int nativeQuestionAt(int index);
     private static native void nativeRubyBalance(long amount);
     private static native boolean nativeShowPanel(String title,String[] labels,int[] ids);
-    private int shopPage;
+    private int shopPage,questionPage,resultPage,selectedCell;
+    private String[][] listedQuestions;
+    private String[] displayedResults;
+    private String resultTitle;
     private String[][] shopRows;
     private String[] selectedQuestion;
     private int selectedAnswer=-1;
@@ -201,16 +204,12 @@ public final class OracleActivity extends Activity {
                         else if(result<=-3000 && result>=-3063){if(plantToPlace<0)plantAction(-1,-3000-result,0);}
                         else if(result<=-1000 && result>=-2023 && plantToPlace>=0){
                             int cell=-1000-result,type=plantToPlace,price=plantPrice;
-                            new android.app.AlertDialog.Builder(this).setTitle("Place plant?")
-                                .setMessage("Plant "+(type+1)+" · "+price+" rubies")
-                                .setNegativeButton("Choose another tile",null)
-                                .setNeutralButton("Cancel placement",(d,i)->plantToPlace=-1)
-                                .setPositiveButton("Buy",(d,i)->{plantToPlace=-1;plantAction(type,cell/32,cell%32);}).show();
+                            selectedCell=cell;
+                            panel("Place plant "+(type+1)+" for "+price+" rubies?",new String[]{"Buy","Choose another tile","Cancel placement"},new int[]{121,122,123});
                         }else if(result==-3){
                             selectedQuestion=null;
                             if(plantToPlace>=0){
-                                new android.app.AlertDialog.Builder(this).setMessage("Tap an empty grass tile to place your plant.")
-                                    .setPositiveButton("Continue",null).setNegativeButton("Cancel placement",(d,i)->plantToPlace=-1).show();
+                                panel("Tap an empty grass tile",new String[]{"Continue","Cancel placement"},new int[]{122,123});
                             }else showGameMenu();
                         }
                         else if(result==-2)selectedQuestion=null;
@@ -258,6 +257,16 @@ public final class OracleActivity extends Activity {
         else if(action==106)showAux(2,null);
         else if(action==107)submitQuestion();
         else if(action==120){shopPage++;showPlantPage();}
+        else if(action==121 && plantToPlace>=0){int type=plantToPlace;plantToPlace=-1;plantAction(type,selectedCell/32,selectedCell%32);}
+        else if(action==122){notifyUser("Tap an empty grass tile.");}
+        else if(action==123){plantToPlace=-1;}
+        else if(action==124){questionPage++;showQuestionPage();}
+        else if(action==125){resultPage++;showResultPage();}
+        else if(action==126){showGameMenu();}
+        else if(action>=300 && action<303 && listedQuestions!=null){
+            int index=questionPage*3+action-300;
+            if(index<listedQuestions.length)showQuestion(listedQuestions[index]);
+        }
         else if(action>=200 && action<212 && shopRows!=null){
             for(String[] row:shopRows)if(Integer.parseInt(row[0])==action-200){
                 int price=Integer.parseInt(row[1]);
@@ -368,23 +377,39 @@ public final class OracleActivity extends Activity {
                 }
                 final String heading=title;
                 runOnUiThread(()->{
-                    if(!isFinishing()&&!isDestroyed())new android.app.AlertDialog.Builder(this).setTitle(heading)
-                        .setItems(lines.toArray(new String[0]),null).setPositiveButton("OK",null).show();
+                    if(!isFinishing()&&!isDestroyed())showResults(heading,lines.toArray(new String[0]));
                 });
             }catch(Exception e){notifyUser("Request failed: "+e.getMessage());}
             finally{runOnUiThread(()->connecting=false);}
         },"OracleAux").start();
     }
-    private void showQuestions() {
-        String[][] rows=nativeQuestionRows();
-        if(rows==null || rows.length==0) {
-            new android.app.AlertDialog.Builder(this).setMessage("No active questions. Refresh after publishing one on the server.").setPositiveButton("OK",null).show();
-            return;
+    private void showQuestions(){
+        listedQuestions=nativeQuestionRows();questionPage=0;
+        if(listedQuestions==null||listedQuestions.length==0){
+            panel("No active questions",new String[]{"Refresh questions","Menu"},new int[]{102,126});return;
         }
-        String[] labels=new String[rows.length];
-        for(int i=0;i<rows.length;i++)labels[i]=rows[i][1];
-        new android.app.AlertDialog.Builder(this).setTitle("Active questions")
-            .setItems(labels,(d,i)->showQuestion(rows[i])).show();
+        showQuestionPage();
+    }
+    private void showQuestionPage(){
+        int pages=(listedQuestions.length+2)/3;questionPage%=pages;
+        java.util.ArrayList<String> labels=new java.util.ArrayList<>();
+        java.util.ArrayList<Integer> ids=new java.util.ArrayList<>();
+        for(int i=questionPage*3;i<Math.min(listedQuestions.length,questionPage*3+3);i++){
+            labels.add(listedQuestions[i][1]);ids.add(300+i-questionPage*3);
+        }
+        if(pages>1){labels.add("Next page");ids.add(124);}
+        int[] codes=new int[ids.size()];for(int i=0;i<codes.length;++i)codes[i]=ids.get(i);
+        panel("Active questions ("+(questionPage+1)+"/"+pages+")",labels.toArray(new String[0]),codes);
+    }
+    private void showResults(String title,String[] results){
+        displayedResults=results;resultTitle=title;resultPage=0;showResultPage();
+    }
+    private void showResultPage(){
+        int count=displayedResults.length;
+        if(count==0){panel(resultTitle,new String[]{"Nothing to show yet","Menu"},new int[]{126,126});return;}
+        resultPage%=count;
+        panel(resultTitle+" ("+(resultPage+1)+"/"+count+")\n"+displayedResults[resultPage],
+            new String[]{count>1?"Next":"Done","Menu"},new int[]{count>1?125:126,126});
     }
     private void showQuestion(String[] row) {
         int qid=Integer.parseInt(row[0]);
@@ -448,9 +473,7 @@ public final class OracleActivity extends Activity {
                 String[] results=database.results();
                 runOnUiThread(()->{
                     if(isFinishing()||isDestroyed())return;
-                    android.app.AlertDialog.Builder builder=new android.app.AlertDialog.Builder(this) .setTitle("My predictions — "+Math.max(0,population)+" followers").setPositiveButton("OK",null);
-                    if(results.length==0)builder.setMessage("No predictions yet.");else builder.setItems(results,null);
-                    builder.show();
+                    showResults("My predictions",results);
                 });
             }catch(Exception e){notifyUser("Result refresh failed: "+e.getMessage());}
             finally{runOnUiThread(()->connecting=false);}
