@@ -467,6 +467,7 @@ namespace game {
                     .emplace_back(x, y - 25 * landScale_);
                 ++slot;
             }
+        storyHits_.clear();
         if (liveFollowers_) {
             // Render actual simulation positions and category colors. Question
             // marker hit arrays use the same ID ordering as the HUD.
@@ -515,6 +516,9 @@ namespace game {
                         (y - (cell->oy + cell->h) * scale + sprite->yOffset * scale) * viewScale_,
                     scale * viewScale_, priority, sprite->hFlip, sprite->vFlip, 255, p.color);
                 float top = y - cell->h * scale - 9 * landScale_;
+                if(!question&&!ready){
+                    storyHits_.push_back({p,x,y,std::max(7.f,cell->w*scale*.5f),std::max(15.f,cell->h*scale)});
+                }
                 if ((question || ready) && !sprout) {
                     people_.submit(graphics_, ready ? "exclamationmark" : "questionmark",
                                    viewX_ + (x - 5 * landScale_) * viewScale_,
@@ -720,6 +724,11 @@ namespace game {
                     ++slot;
                 }
                 panel("back", 830, 100, "boxes/textbox_blue.xml", true);
+            } else if(answer<0 && question->id<0 && panelArt_=="story"){
+                panel("contents",100,470,"boxes/textbox_green.xml",false);
+                xml<<"<spriteComponent name='speechhook' spriteName='gfx/box/textbox_green/speechhook' absoluteX='338' absoluteY='546' width='64' height='77' priority='10'/>";
+                panel("answer0",710,100,"boxes/textbox_purple_oneline.xml",true);
+                panel("back",830,100,"boxes/textbox_blue.xml",true);
             } else if (answer < 0 && question->id < 0 && !panelArt_.empty()) {
                 const bool title = panelArt_ == "gfx/menus/title";
                 panel("contents", 60, 170, "boxes/textbox_green.xml", false);
@@ -778,7 +787,7 @@ namespace game {
                 .set("text",
                      answer < 0 ? question->text : std::string("What would you like to wager?"));
             runtime->node(runtime->find(1, "back"))
-                .set("text", std::string(panelArt_.empty() || storePanel ? "Back" : "Skip"));
+                .set("text", std::string(panelArt_.empty() || storePanel || panelArt_=="story" ? "Back" : "Skip"));
             if (answer < 0) {
                 for (size_t i = 0; i < question->answers.size(); ++i)
                     runtime->node(runtime->find(1, "answer" + std::to_string(i)))
@@ -966,6 +975,18 @@ namespace game {
                             1.f)
                         return -1000 - col * 32 - row;
                 }
+            }
+            if(!placing){
+                // Frontmost visible follower wins. Capture the rendered
+                // snapshot, not a mutable ObjectContainer index.
+                const StoryHit* best=nullptr;
+                float distance=0;
+                for(const auto& hit:storyHits_){
+                    if(std::abs(wx-hit.x)>hit.w+4 || wy<hit.y-hit.h-4 || wy>hit.y+5)continue;
+                    float d=std::hypot(wx-hit.x,wy-(hit.y-hit.h*.5f));
+                    if(!best||d<distance){best=&hit;distance=d;}
+                }
+                if(best){selectedStory_=best->person;return -6;}
             }
             return placing ? -3 : -1;
         }

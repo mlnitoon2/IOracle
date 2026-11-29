@@ -547,6 +547,8 @@ Java_com_bigbluebubble_ioracle_OracleActivity_nativeAuxReply(JNIEnv* env, jclass
         switch (kind) {
         case 0: {
             auto settings = game::parseSettings(text);
+            if(auto it=settings.find("QuestionCost");it!=settings.end() && it->second>=0 && double(it->second)<=2147483647.0)
+                gameWorld.setQuestionCost(static_cast<int>(it->second));
             game::XMLToSQL::adjustSettings(text, data);
             if (auto it = settings.find("LoveFactorDenom"); it != settings.end())
                 gameWorld.objects().loveFactorDenom = it->second;
@@ -723,7 +725,7 @@ extern "C" JNIEXPORT jboolean JNICALL Java_com_bigbluebubble_ioracle_OracleActiv
             return JNI_FALSE;
         auto artwork = fromJava(env, art);
         if (artwork != "gfx/menus/title" && artwork != "gfx/menus/help_screen_01" &&
-            artwork != "gfx/menus/help_screen_03" && artwork != "store")
+            artwork != "gfx/menus/help_screen_03" && artwork != "store" && artwork!="story")
             artwork.clear();
         world->setPanelArt(std::move(artwork));
         world->frame(&panel);
@@ -821,4 +823,17 @@ Java_com_bigbluebubble_ioracle_OracleActivity_nativeShowSurveyPrediction(JNIEnv*
         __android_log_print(ANDROID_LOG_WARN, "IOracle", "Survey panel: %s", e.what());
     }
     return JNI_FALSE;
+}
+
+extern "C" JNIEXPORT jint JNICALL
+Java_com_bigbluebubble_ioracle_OracleActivity_nativeQuestionCost(JNIEnv*,jclass) {
+    std::lock_guard<std::mutex> lock(networkMutex);
+    return gameWorld.getQuestionCost();
+}
+extern "C" JNIEXPORT jobjectArray JNICALL
+Java_com_bigbluebubble_ioracle_OracleActivity_nativeFollowerStory(JNIEnv* env,jclass) {
+    if(!world||!world->selectedStory())return nullptr;
+    const auto& p=*world->selectedStory();
+    return rows(env,{{p.name,p.partner,std::to_string(p.birth),std::to_string(p.category),
+                      std::to_string(p.denomination),p.coupled?"1":"0",std::to_string(p.question)}});
 }

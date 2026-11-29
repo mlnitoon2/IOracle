@@ -358,6 +358,20 @@ int main(int argc, char** argv) {
         world.frame(&survey, 1);
         world.dismissPanel();
         std::cout << "Survey second-stage question and wager panel verified\n";
+        game::objects::PersonObject::Visual storyPerson;
+        storyPerson.x=2;storyPerson.y=2;storyPerson.name="Test follower";storyPerson.category=2;
+        world.updateHUD(1,100,{});world.updateFollowers({storyPerson});world.frame();
+        bool storyHit=false;
+        for(int y=80;y<850&&!storyHit;y+=5)for(int x=20;x<620;x+=5){
+            if(world.touch(float(x),float(y),1,640,960)==-6){storyHit=true;break;}
+        }
+        if(!storyHit||!world.selectedStory()||world.selectedStory()->name!="Test follower")return 46;
+        game::Question storyPanel{-220,0,0,0,"Name: Test follower\nCategory: Movies",{{137,"Continue"}}};
+        world.setPanelArt("story");world.frame(&storyPanel);
+        world.touch(320,760,0);
+        if(world.touch(320,760,1)!=137)return 47;
+        world.dismissPanel();
+        std::cout<<"Follower story hit and native story panel passed\n";
         return 0;
     } catch (const std::exception& e) {
         std::cerr << e.what() << '\n';

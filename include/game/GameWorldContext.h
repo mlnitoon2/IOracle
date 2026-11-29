@@ -33,11 +33,14 @@ namespace game {
         objects::ObjectContainer& objects() { return objects_; }
         int questionWaiting();
         int exclamationWaiting();
+        int getQuestionCost() const { return questionCost_; }
+        void setQuestionCost(int cost);
         bool spawning() const { return spawning_; }
         // Portable adapter for the PersonObject state field at original offset 0x1d8.
         void setPersonStates(std::vector<int> states);
 
       private:
+        int questionCost_=0;
         bool spawning_ = false;
         bool firstQuestionOnly_ = false;
         objects::ObjectContainer objects_;

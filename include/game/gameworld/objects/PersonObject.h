@@ -29,6 +29,8 @@ namespace game::objects {
             int category = 0, denomination = 1, question = -1, state = 0;
             bool coupled = false;
             std::array<unsigned char, 3> color{255, 255, 255};
+            std::string name,partner;
+            int birth=0,relationship=0;
         };
         Visual visual() const;
         bool deleted() const { return markedForDelete_; }

@@ -45,7 +45,7 @@ namespace game::objects {
                 questionID_,
                 int(followerState_),
                 soulMate_ != nullptr,
-                color_};
+                color_,name_,partnerName_,birthTime_,int(relationshipStatus_)};
     }
     void PersonObject::getMove() {
         dx_ = dy_ = 0;

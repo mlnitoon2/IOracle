@@ -30,6 +30,8 @@ public final class OracleActivity extends Activity {
     private static native String[] nativeAnswersRequest(int[] questions);
     private static native String[][] nativeAnswerRows(byte[] xml);
     private static native boolean nativeShowQuestion(int id,int answer);
+    private static native int nativeQuestionCost();
+    private static native String[][] nativeFollowerStory();
     private static native boolean nativeShowSurveyPrediction(int id);
     private static native int nativeMenuTouch(float x,float y,int phase,int width,int height,boolean placing);
     private static native String[][] nativePlantCatalog();
@@ -289,10 +291,12 @@ public final class OracleActivity extends Activity {
                     if(phase!=1)return;
                     final int picked=result<=-4000 && result>=-4011?nativeQuestionAt(-4000-result):-1;
                     final int resolved=result<=-5000 && result>=-5011?nativeResultAt(-5000-result):-1;
+                    final String[][] story=result==-6?nativeFollowerStory():null;
                     runOnUiThread(()->{
                         inputPending=false;
                         if(isFinishing()||isDestroyed())return;
-                        if(resolved>=0 && plantToPlace<0){showResolution(resolved);}
+                        if(story!=null && story.length==1 && plantToPlace<0){showFollowerStory(story[0]);}
+                        else if(resolved>=0 && plantToPlace<0){showResolution(resolved);}
                         else if(picked>=0 && plantToPlace<0){
                             String[][] rows=nativeQuestionRows();
                             if(rows!=null)for(String[] row:rows)if(Integer.parseInt(row[0])==picked){showQuestion(row);break;}
@@ -481,7 +485,7 @@ public final class OracleActivity extends Activity {
         else if(action==124){questionPage++;showQuestionPage();}
         else if(action==125){resultPage++;showResultPage();}
         else if(action==126){showGameMenu();}
-        else if(action==136){/* Original outofstuff Continue simply closes the popup. */}
+        else if(action==136 || action==137){/* Continue closes the popup. */}
         else if(action==127){claimResolution();}
         else if(action>=300 && action<303 && listedQuestions!=null){
             int index=questionPage*3+action-300;
@@ -643,16 +647,55 @@ public final class OracleActivity extends Activity {
         panel(resultTitle+" ("+(resultPage+1)+"/"+count+")\n"+displayedResults[resultPage],
             new String[]{count>1?"Next":"Done","Menu"},new int[]{count>1?125:126,126});
     }
+    private void showFollowerStory(String[] row){
+        String[] categories={"Sports","Financial","Movies","Weather","Music","Pop culture"};
+        int cat=Integer.parseInt(row[3]);
+        boolean couple="1".equals(row[5]);
+        long birth=Long.parseLong(row[2]);
+        String date=birth>0?new java.text.SimpleDateFormat("MMM d, yyyy",java.util.Locale.US).format(new java.util.Date(birth*1000L)):"Not recorded";
+        String text="Name: "+(row[0].isEmpty()?"Not recorded":row[0]);
+        if(couple)text+=" & "+(row[1].isEmpty()?"Not recorded":row[1]);
+        text+="\n"+(couple?"Anniversary: Not recorded":"Birthday: "+date);
+        text+="\nCategory: "+(cat>=0&&cat<categories.length?categories[cat]:"Unknown");
+        if(!couple)text+="\nDenomination: "+row[4];
+        text+="\nRelationship Status: "+(couple?"In a relationship":"Single");
+        if(Integer.parseInt(row[6])>=0)text+="\nWaiting for a prediction result";
+        final String title=text;
+        selectedQuestion=null;
+        surface.queueEvent(()->nativeShowPanel(title,new String[]{"Continue"},new int[]{137},"story"));
+    }
     private void showQuestion(String[] row) {
         int qid=Integer.parseInt(row[0]);
-        if(database.prediction(qid)!=null)return;
-        selectedQuestion=row;selectedAnswer=-1;
+        if(!connected || connecting || database.prediction(qid)!=null)return;
+        android.content.SharedPreferences prefs=getSharedPreferences("oracle",MODE_PRIVATE);
+        String receipt="question_paid_"+qid;
         boolean voted=Integer.parseInt(row[4])==1 && database.prediction(qid,1)!=null;
+        // The original charges when the questioner is touched. Retain a
+        // durable receipt across retries, back navigation and survey stages.
+        int cost=(voted||prefs.contains(receipt))?0:nativeQuestionCost();
+        long balance=prefs.getLong("rubies",0);
+        if(cost>balance){
+            panel("You don't have enough rubies for this purchase.",new String[]{"Continue"},new int[]{136});
+            return;
+        }
+        boolean newReceipt=!voted&&!prefs.contains(receipt);
+        if(newReceipt && !prefs.edit().putLong("rubies",balance-cost).putInt(receipt,cost).commit()){
+            notifyUser("Could not save ruby balance.");return;
+        }
+        rubies=balance-cost;nativeRubyBalance(rubies);
+        selectedQuestion=row;selectedAnswer=-1;
+        connecting=true;inputPending=true;
         surface.queueEvent(()->{
             boolean opened=voted?nativeShowSurveyPrediction(qid):nativeShowQuestion(qid,-1);
-            if(!opened)runOnUiThread(()->{
-                selectedQuestion=null;
-                notifyUser("Question unavailable.");
+            runOnUiThread(()->{
+                inputPending=false;connecting=false;
+                if(!opened){
+                    selectedQuestion=null;
+                    if(newReceipt && prefs.edit().putLong("rubies",balance).remove(receipt).commit()){
+                        rubies=balance;nativeRubyBalance(balance);
+                    }
+                    notifyUser("Question unavailable.");
+                }
             });
         });
     }

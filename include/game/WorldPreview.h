@@ -9,6 +9,7 @@
 #include <set>
 #include "game/gameworld/tools/pathworld.h"
 #include <filesystem>
+#include <optional>
 
 namespace game {
     // Asset-based rendering harness while the original world layout is reconstructed.
@@ -21,6 +22,7 @@ namespace game {
         void updateFollowers(std::vector<objects::PersonObject::Visual> followers);
         int questionAt(size_t index) const { return questionIDs_.at(index); }
         int resultAt(size_t index) const { return resultIDs_.at(index); }
+        const auto& selectedStory() const { return selectedStory_; }
         void resolveAnimation(int id, bool correct);
         void resize(int surfaceWidth, int surfaceHeight);
         void zoom(float factor);
@@ -51,6 +53,9 @@ namespace game {
         sys::res::LegacySpriteAnimationList animations_, level2_, level3_;
         std::vector<objects::PersonObject::Visual> followers_;
         bool liveFollowers_ = false;
+        struct StoryHit { objects::PersonObject::Visual person; float x,y,w,h; };
+        std::vector<StoryHit> storyHits_;
+        std::optional<objects::PersonObject::Visual> selectedStory_;
         std::shared_ptr<sys::gfx::Image> heart_;
         sys::gfx::Image frame_, terrain_;
         sys::gfx::GfxManager graphics_;
