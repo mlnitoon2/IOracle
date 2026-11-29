@@ -43,6 +43,7 @@ namespace game {
         ground_.load(root, "sprite_sheets/bg.xml");
         people_.load(root, "sprite_sheets/spritesheet.xml");
         plants_.load(root, "sprite_sheets/plants_0_13.xml");
+        tree_.load(root,"sprite_sheets/plants.xml");
         buttons_.load(root, "sprite_sheets/buttons.xml");
         animations_ = sys::res::LegacySpriteAnimationList::load(
             root, root / "sprite_sheet_anim/animlist.xml");
@@ -78,9 +79,9 @@ namespace game {
             maxX = std::max(maxX, x - y);
             maxY = std::max(maxY, x + y);
         }
-        baseLandScale_ = std::min(1.f, 280.f / ((maxX - minX) * 32.f + 64.f));
+        baseLandScale_ = std::min(1.22f, 390.f / ((maxX - minX) * 32.f + 64.f));
         baseLandX_ = 160 - (minX + maxX) * 16 * baseLandScale_ - 32 * baseLandScale_;
-        baseLandY_ = 240 - (maxY * 16 + 32) * baseLandScale_ * .5f;
+        baseLandY_ = 330 - (maxY * 16 + 32) * baseLandScale_ * .5f;
         Pathfinder2D::PathWorld path(32, 32);
         path.setArea(static_cast<Pathfinder2D::TILE_TYPE>(3), 0, 0, 32, 32);
         std::vector<std::pair<int, int>> walkable;
@@ -158,6 +159,12 @@ namespace game {
                            viewX_ + x * viewScale_, viewY_ + y * viewScale_,
                            .5f * viewScale_ * landScale_, float(row + col));
         }
+        // World tree roots and the original stone path at the back of the island.
+        for(auto [col,row]:land_)if(col+row<=2){
+            const char* name=col==0&&row==0?"roots":((col+row)%2?"rock_path_01":"rock_path_02");
+            ground_.submit(graphics_,name,viewX_+(landX_+(col-row)*32*landScale_)*viewScale_,
+                viewY_+(landY_+(col+row)*16*landScale_)*viewScale_,.5f*viewScale_*landScale_,40);
+        }
         terrainDirty_ = false;
         graphics_.RenderScreen(terrain_);
         frame_ = terrain_;
@@ -224,6 +231,14 @@ namespace game {
     }
     const Image& WorldPreview::frame(const Question* question, int answer, int followerSprites) {
         frame_ = terrain_;
+        // wtree.xml references the original 1001x710 trimmed sprite.
+        // Anchor the visible trunk bottom, not its transparent source rectangle.
+        if(const auto* cell=tree_.sheet.findSpriteByName("wtree")){
+            float scale=.28f*camera_.zoom()/.75f;
+            float x=landX_+32*landScale_,y=landY_+24*landScale_;
+            tree_.submit(graphics_,"wtree",viewX_+(x-(cell->ox+cell->w*.5f)*scale)*viewScale_,
+                viewY_+(y-(cell->oy+cell->h)*scale)*viewScale_,scale*viewScale_,1.9f);
+        }
         for (const auto& p : worldPlants_) {
             const std::string name =
                 "plant" + std::string(p.type + 1 < 10 ? "0" : "") + std::to_string(p.type + 1);
@@ -232,7 +247,7 @@ namespace game {
                 continue;
             float x = landX_ + (p.x - p.y) * 32 * landScale_ + 32 * landScale_;
             float y = landY_ + (p.x + p.y) * 16 * landScale_ + 16 * landScale_;
-            float scale = .25f * landScale_;
+            float scale = .38f * landScale_;
             plants_.submit(graphics_, name, viewX_ + (x - cell->ow * scale * .5f) * viewScale_,
                            viewY_ + (y - cell->oh * scale) * viewScale_, scale * viewScale_,
                            2.f + (p.x + p.y) * .1f);
@@ -279,7 +294,7 @@ namespace game {
         for (auto [col, row] : land_) {
             if (slot >= resultIDs_.size() + questionIDs_.size())
                 break;
-            if (occupied_.count({col, row}))
+            if (occupied_.count({col, row}) || (col==0&&row==0))
                 continue;
             // Prefer showing resolved followers before unanswered ones.
             const bool ready = slot < resultIDs_.size();
@@ -346,26 +361,26 @@ namespace game {
                     << "' absoluteY='" << y + 4 * u << "' width='" << width - 16 * u << "' height='"
                     << height - 8 * u << "' priority='0'/>";
             };
-            box("followers", 12 * u, 12 * u, 210 * u, 66 * u, "boxes/textbox_smallgreen.xml");
-            box("rubies", hw - 222 * u, 12 * u, 210 * u, 66 * u, "boxes/textbox_smallgreen.xml");
-            box("store", 20 * u, hh - 108 * u, 186 * u, 88 * u, "boxes/textbox_blue.xml");
-            if (questionIDs_.empty())
-                box("empty", hw * .5f - 180 * u, 100 * u, 360 * u, 64 * u,
-                    "boxes/textbox_smallgreen.xml");
-            box("options", hw * .5f - 93 * u, hh - 108 * u, 186 * u, 88 * u,
-                "boxes/textbox_blue.xml");
+            // The reference screenshot has compact icon counters, purple
+            // bottom corner buttons, and a separate central round control.
+            box("followers",24*u,10*u,116*u,46*u,"boxes/textbox_smallgreen.xml");
+            xml<<"<spriteSheetComponent name='followerIcon' sheetName='sprite_sheets/buttons.xml' spriteName='followers' absoluteX='"<<28*u<<"' absoluteY='"<<14*u<<"' width='"<<36*u<<"' height='"<<38*u<<"' priority='0'/>";
+            // The ruby count is unboxed, with the original ruby glyph.
+            xml<<"<spriteSheetComponent name='rubyIcon' sheetName='sprite_sheets/buttons.xml' spriteName='rubies' absoluteX='"<<hw-136*u<<"' absoluteY='"<<14*u<<"' width='"<<32*u<<"' height='"<<32*u<<"' priority='0'/>"
+               <<"<textComponent name='rubies' font='iOracle_font' size='"<<u*.85f<<"' alignment='1' verticalCenter='1' autoScale='1' absoluteX='"<<hw-105*u<<"' absoluteY='"<<7*u<<"' width='"<<90*u<<"' height='"<<48*u<<"' priority='0'/>";
+            box("store",24*u,hh-108*u,114*u,82*u,"boxes/textbox_purple_oneline.xml");
+            box("options",hw-138*u,hh-108*u,114*u,82*u,"boxes/textbox_purple_oneline.xml");
+            xml<<"<spriteSheetComponent name='centerButton' sheetName='sprite_sheets/buttons.xml' spriteName='menubutton_idle' absoluteX='"<<hw*.5f-44*u<<"' absoluteY='"<<hh-76*u<<"' width='"<<88*u<<"' height='"<<88*u<<"' priority='0'/>";
             xml << "</menu>";
             auto runtime = std::make_unique<sys::menu_redux::MenuRuntime>(root_);
             runtime->resize(hw, hh);
             runtime->load(sys::res::parseXML(xml.str()));
             runtime->node(runtime->find(1, "followers"))
-                .set("text", std::to_string(population_) + " followers");
+                .set("text", "    "+std::to_string(population_));
             runtime->node(runtime->find(1, "rubies"))
-                .set("text", std::to_string(rubies_) + " rubies");
+                .set("text", std::to_string(rubies_));
             runtime->node(runtime->find(1, "store")).set("text", std::string("Store"));
-            if (questionIDs_.empty())
-                runtime->node(runtime->find(1, "empty"))
-                    .set("text", std::string("No active questions"));
+
             runtime->node(runtime->find(1, "options")).set("text", std::string("Menu"));
             runtime->initialize();
             auto image = std::make_shared<Image>(hw, hh, Color{0, 0, 0, 0});
@@ -397,13 +412,11 @@ namespace game {
                 sprite.SetPos(float(x), float(y));
                 graphics_.submit(sprite);
             };
-            overlay(0, 0, int(230 * u) + 2, int(85 * u) + 2);
-            overlay(hw - int(230 * u) - 2, 0, int(230 * u) + 2, int(85 * u) + 2);
-            if (questionIDs_.empty())
-                overlay(int(hw * .5f - 182 * u), int(98 * u), int(364 * u) + 2, int(68 * u) + 2);
-            overlay(0, hh - int(115 * u) - 2, int(215 * u) + 2, int(115 * u) + 2);
-            overlay(int(hw * .5f - 100 * u) - 2, hh - int(115 * u) - 2, int(200 * u) + 4,
-                    int(115 * u) + 2);
+            overlay(0,0,int(150*u)+2,int(65*u)+2);
+            overlay(hw-int(150*u)-2,0,int(150*u)+2,int(65*u)+2);
+            overlay(0,hh-int(115*u)-2,int(150*u)+2,int(115*u)+2);
+            overlay(hw-int(150*u)-2,hh-int(115*u)-2,int(150*u)+2,int(115*u)+2);
+            overlay(int(hw*.5f-48*u)-2,hh-int(85*u)-2,int(96*u)+4,int(85*u)+2);
             graphics_.RenderScreen(frame_);
         }
         if (!question) {
@@ -633,10 +646,9 @@ namespace game {
                 const float fx = viewX_ + wx * viewScale_, fy = viewY_ + wy * viewScale_,
                             u = viewScale_ * .5f;
                 if (fy >= terrain_.height - 112 * u) {
-                    if (fx >= 10 * u && fx <= 216 * u)
-                        return -4;
-                    if (std::abs(fx - terrain_.width * .5f) <= 105 * u)
-                        return -3;
+                    if(fx>=10*u && fx<=150*u)return -4;
+                    if(fx>=terrain_.width-150*u)return -3;
+                    if(std::abs(fx-terrain_.width*.5f)<=48*u)return -5;
                 }
             }
             if (!placing) {

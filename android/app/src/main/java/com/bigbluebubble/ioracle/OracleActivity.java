@@ -255,6 +255,7 @@ public final class OracleActivity extends Activity {
                             String[][] rows=nativeQuestionRows();
                             if(rows!=null)for(String[] row:rows)if(Integer.parseInt(row[0])==picked){showQuestion(row);break;}
                         }else if(result==-4 && plantToPlace<0)showPlants();
+                        else if(result==-5 && plantToPlace<0)showQuestions();
                         else if(result<=-3000 && result>=-3063){if(plantToPlace<0)plantAction(-1,-3000-result,0);}
                         else if(result<=-1000 && result>=-2023 && plantToPlace>=0){
                             int cell=-1000-result,type=plantToPlace,price=plantPrice;

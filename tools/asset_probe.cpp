@@ -233,6 +233,12 @@ int main(int argc, char** argv) {
             if (!std::filesystem::is_regular_file(root / name))
                 return 29;
         std::cout << "Tutorial artwork and original audio assets verified\n";
+        world.frame();
+        if(!sys::gfx::ResourceSpriteSheet::Create(root/"sprite_sheets/plants.xml").findSpriteByName("wtree"))return 30;
+        world.resize(640,960);world.frame();
+        if(world.touch(580,920,0,640,960)!=-1||world.touch(580,920,1,640,960)!=-3)return 31;
+        if(world.touch(320,940,0,640,960)!=-1||world.touch(320,940,1,640,960)!=-5)return 32;
+        std::cout<<"Original world tree and corner HUD controls verified\n";
         return 0;
     } catch (const std::exception& e) {
         std::cerr << e.what() << '\n';

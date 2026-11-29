@@ -39,7 +39,7 @@ namespace game {
                         float scale, float priority, bool hflip = false, bool vflip = false,
                         unsigned char alpha = 255) const;
         };
-        Atlas ground_, people_, plants_, buttons_;
+        Atlas ground_, people_, plants_, buttons_, tree_;
         sys::res::LegacySpriteAnimationList animations_;
         sys::gfx::Image frame_, terrain_;
         sys::gfx::GfxManager graphics_;
