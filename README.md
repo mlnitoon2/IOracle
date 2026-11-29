@@ -4,9 +4,9 @@ An unofficial reconstruction of Big Blue Bubble's I, Oracle, based on the surviv
 
 ## Current progress
 
-![Estimated reimplementation](https://img.shields.io/badge/reimplemented-48%25-blue)
+![Estimated reimplementation](https://img.shields.io/badge/reimplemented-49%25-blue)
 
-**Estimated game reconstruction: 48%.** Passes 20–21 focus on stability and original online tutorial spawning. Publish active server questions before starting a fresh game; there is no offline practice mode. Provisional estimate, not measured coverage. Pass 19 connects per-person path movement, exact category tints, denomination animation sets, relationship markers, illustrated nine-item store and base population capacity to the world. Original movement-state machine, persistent relationship history, reproduction, terrain expansion and Lua menus remain incomplete.
+**Estimated game reconstruction: 49%.** Pass 22 restores the original initial ruby balance and out-of-questions text, improves island rendering and camera caching, and adds immersive fullscreen. Passes 20–21 focus on stability and original online tutorial spawning. Publish active server questions before starting a fresh game; there is no offline practice mode. Provisional estimate, not measured coverage. Pass 19 connects per-person path movement, exact category tints, denomination animation sets, relationship markers, illustrated nine-item store and base population capacity to the world. Original movement-state machine, persistent relationship history, reproduction, terrain expansion and Lua menus remain incomplete.
 
 `LOCALSERVER` defaults to ON: `http://192.168.1.207:9060/`. Copy the self-contained `server/` folder to your LAN host and run `python server.py` from it (or `start.bat`). A Git checkout supports `server/start.bat update`. See the server README before migrating an existing root database. [Server instructions](server/README.md).
 

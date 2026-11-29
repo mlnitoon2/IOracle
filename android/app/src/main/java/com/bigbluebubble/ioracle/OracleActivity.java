@@ -71,6 +71,7 @@ public final class OracleActivity extends Activity {
     private volatile boolean renderReady;
     private boolean inputPending;
     private long lastMoveTime;
+    private final java.util.concurrent.atomic.AtomicBoolean moveQueued=new java.util.concurrent.atomic.AtomicBoolean();
     private boolean renderingActive;
     private final android.os.Handler frameHandler=new android.os.Handler(android.os.Looper.getMainLooper());
     private final Runnable renderPump=new Runnable(){
@@ -182,7 +183,7 @@ public final class OracleActivity extends Activity {
                 connecting=false;
                 connected=result.startsWith("Connected —");
                 if(connected){long now=android.os.SystemClock.elapsedRealtime();nextSettings=now+600000;nextFullPoll=now+(eligibleQuestions==0?30000:21600000L);}
-                if (!isFinishing() && !isDestroyed())
+                if (!connected && !isFinishing() && !isDestroyed())
                     android.widget.Toast.makeText(this,result,android.widget.Toast.LENGTH_LONG).show();
             });
         },"OracleNetwork").start();
@@ -190,6 +191,11 @@ public final class OracleActivity extends Activity {
 
     @Override public void onCreate(Bundle saved) {
         super.onCreate(saved);
+        immersive();
+        // Original PersistentData fresh-save branch starts with 100 rubies.
+        // Never overwrite an existing balance (including a legitimate zero).
+        android.content.SharedPreferences initial=getSharedPreferences("oracle",MODE_PRIVATE);
+        if(!initial.contains("rubies"))initial.edit().putLong("rubies",100).commit();
         database=new OracleDatabase(getApplicationContext());
         rubies=getSharedPreferences("oracle",MODE_PRIVATE).getLong("rubies",0);
         try {
@@ -270,12 +276,15 @@ public final class OracleActivity extends Activity {
                 if(phase<0 || v.getWidth()==0 || v.getHeight()==0)return true;
                 if(phase==0)lastMoveTime=0;
                 if(phase==3){long now=event.getEventTime();if(now-lastMoveTime<33)return true;lastMoveTime=now;}
+                if(phase==3 && !moveQueued.compareAndSet(false,true))return true;
                 if(phase==1)inputPending=true;
                 float x=event.getX(),y=event.getY();
                 int width=v.getWidth(),height=v.getHeight();
                 boolean placing=plantToPlace>=0;
                 surface.queueEvent(()->{
-                    int result=nativeMenuTouch(x,y,phase,width,height,placing);
+                    int result;
+                    try{result=nativeMenuTouch(x,y,phase,width,height,placing);}
+                    finally{if(phase==3)moveQueued.set(false);}
                     if(phase!=1)return;
                     final int picked=result<=-4000 && result>=-4011?nativeQuestionAt(-4000-result):-1;
                     final int resolved=result<=-5000 && result>=-5011?nativeResultAt(-5000-result):-1;
@@ -441,8 +450,7 @@ public final class OracleActivity extends Activity {
             if(tutorialStage==1){
                 tutorialStage=0;waitingForFirstQuestion=true;firstWagerPending=false;
                 nativeStartSpawning(true);
-                if(eligibleQuestions==0)panel("No active server questions. Ask the server admin to publish a question.",
-                    new String[]{"Refresh questions","Menu"},new int[]{102,126});
+                if(eligibleQuestions==0)showOutOfStuffToDo();
             }else if(tutorialStage==2){
                 tutorialStage=0;tutorialSeen=true;
                 getSharedPreferences("oracle",MODE_PRIVATE).edit().putBoolean("tutorial_seen",true).apply();
@@ -468,6 +476,7 @@ public final class OracleActivity extends Activity {
         else if(action==124){questionPage++;showQuestionPage();}
         else if(action==125){resultPage++;showResultPage();}
         else if(action==126){showGameMenu();}
+        else if(action==136){/* Original outofstuff Continue simply closes the popup. */}
         else if(action==127){claimResolution();}
         else if(action>=300 && action<303 && listedQuestions!=null){
             int index=questionPage*3+action-300;
@@ -594,14 +603,17 @@ public final class OracleActivity extends Activity {
             finally{runOnUiThread(()->connecting=false);}
         },"OracleAux").start();
     }
+    private void showOutOfStuffToDo(){
+        panel("It looks like you've done everything for the day. Come back tommorow to see your results and answer more questions.\n\nIf you want to decorate your world, check out the store. Tap the help button for more information.",
+            new String[]{"Continue"},new int[]{136});
+    }
     private void showQuestions(){
         String[][] rows=nativeQuestionRows();
         java.util.ArrayList<String[]> available=new java.util.ArrayList<>();
         if(rows!=null)for(String[] row:rows)if(database.prediction(Integer.parseInt(row[0]))==null)available.add(row);
         listedQuestions=available.toArray(new String[0][]);questionPage=0;
         if(listedQuestions.length==0){
-            panel("No unanswered server questions. Refresh after the admin publishes more.",
-                new String[]{"Refresh questions","Menu"},new int[]{102,126});return;
+            showOutOfStuffToDo();return;
         }
         showQuestionPage();
     }
@@ -744,6 +756,28 @@ public final class OracleActivity extends Activity {
         }
     }
 
+    private void immersive(){
+        if(android.os.Build.VERSION.SDK_INT>=30){
+            getWindow().setDecorFitsSystemWindows(false);
+            android.view.WindowInsetsController controller=getWindow().getInsetsController();
+            if(controller!=null){
+                controller.hide(android.view.WindowInsets.Type.systemBars());
+                controller.setSystemBarsBehavior(android.view.WindowInsetsController.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE);
+            }
+        }else{
+            getWindow().getDecorView().setSystemUiVisibility(
+                android.view.View.SYSTEM_UI_FLAG_IMMERSIVE_STICKY|
+                android.view.View.SYSTEM_UI_FLAG_FULLSCREEN|
+                android.view.View.SYSTEM_UI_FLAG_HIDE_NAVIGATION|
+                android.view.View.SYSTEM_UI_FLAG_LAYOUT_FULLSCREEN|
+                android.view.View.SYSTEM_UI_FLAG_LAYOUT_HIDE_NAVIGATION|
+                android.view.View.SYSTEM_UI_FLAG_LAYOUT_STABLE);
+        }
+    }
+    @Override public void onWindowFocusChanged(boolean focused){
+        super.onWindowFocusChanged(focused);
+        if(focused)immersive();
+    }
     @Override protected void onDestroy() {
         pollHandler.removeCallbacks(pollTask);
         renderingActive=false;frameHandler.removeCallbacks(renderPump);
@@ -758,7 +792,7 @@ public final class OracleActivity extends Activity {
         if(music!=null)try{music.pause();}catch(IllegalStateException ignored){}
     }
     @Override protected void onResume() {
-        super.onResume(); if (surface != null) surface.onResume();
+        super.onResume(); immersive(); if (surface != null) surface.onResume();
         renderingActive=true;frameHandler.removeCallbacks(renderPump);frameHandler.post(renderPump);
         if(musicEnabled&&music!=null)try{music.start();}catch(IllegalStateException ignored){}
     }

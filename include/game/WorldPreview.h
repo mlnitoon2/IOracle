@@ -26,6 +26,7 @@ namespace game {
         void zoom(float factor);
         void dismissPanel();
         bool firstQuestionVisible() const;
+        std::uint64_t islandRevision() const { return islandRevision_; }
         bool frameChanged() const { return frameChanged_; }
         std::uint64_t frameRevision() const { return frameRevision_; }
         void setPanelArt(std::string art) { panelArt_ = std::move(art); }
@@ -63,7 +64,10 @@ namespace game {
         bool dragging_ = false, worldTouch_ = false;
         std::shared_ptr<sys::gfx::Image> clouds_;
         sys::gfx::Image backdrop_;
-        bool terrainDirty_ = true;
+        bool terrainDirty_ = true, islandDirty_=true;
+        sys::gfx::Image islandLayer_;
+        float islandDensity_=0;
+        std::uint64_t islandRevision_=0;
         std::vector<int> questionIDs_, resultIDs_;
         std::vector<std::pair<float, float>> resultLocations_;
         std::map<int, float> questionAge_;
