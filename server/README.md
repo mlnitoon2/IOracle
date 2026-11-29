@@ -2,17 +2,19 @@
 
 ## Building and running
 
-Run `python server/server.py` on 192.168.1.207. Python 3.9+, standard library only. Listens on port 9060; allow TCP 9060 on your private LAN firewall. Use `--host 127.0.0.1` for local-only testing. The server is a development implementation, not hardened for public Internet exposure. Device identifiers are not authentication secrets. The database begins empty. Add `--demo` to seed one synthetic question for testing.
+Copy the entire `server/` directory anywhere on 192.168.1.207, then run `python server.py` from it. The folder is self-contained; the APK, HydraLegacy and assets.zip are not needed. The original store_def.bin and plants.bin are bundled. The SQLite database defaults to this directory, even when launched from another working directory. Python 3.9+, standard library only. Listens on port 9060; allow TCP 9060 on your private LAN firewall. Use `--host 127.0.0.1` for local-only testing. The server is a development implementation, not hardened for public Internet exposure. Device identifiers are not authentication secrets. The database begins empty. Add `--demo` to seed one synthetic question for testing.
 
 CMake: `-DLOCALSERVER=ON` (default) selects `http://192.168.1.207:9060/`; OFF selects the original `http://webdev.bigbluebubble.com/iOracle/`. The Android workflow exposes a boolean LOCALSERVER input for manual builds; push builds always default ON. Android permits HTTP because both original and local URLs use HTTP. The Android startup sends a generated persistent UUID and the temporary name Oracle, then downloads questions. Tap the splash to retry. The original UI is not implemented.
 
 ## Keeping the server updated
 
-Clone once (if not already cloned): `git clone https://github.com/mlnitoon2/IOracle.git`. From the repository directory, stop the server with Ctrl+C, run `git pull --ff-only`, then restart `python server/server.py`. Your SQLite database is ignored by Git and migrations preserve rows. No individual source files need to be copied. On Windows use `server\start.bat` (starts server) or `server\start.bat update` (fast-forward update then start). It never replaces local modifications; resolve any Git conflict before proceeding.
+If you use a Git checkout, stop the server with Ctrl+C and run `server\start.bat update` on Windows (or `git pull --ff-only` and restart). A standalone copy can be started with `start.bat` or `python server.py`, without Git. For standalone updates, replace the source and binary files but retain the database.
+
+**Existing installations:** previous versions defaulted to `ioracle-server.db` in the repository root or the launch directory. Stop the old server and back up the database before copying it into this folder as `ioracle-server.db`, or run `python server.py --db PATH_TO_EXISTING_DB`. Do not overwrite an existing database. This migration is deliberately manual so a standalone server never reads a parent directory by default.
 
 ## Admin panel
 
-Run `python server/server.py`, then open [http://127.0.0.1:9060/admin](http://127.0.0.1:9060/admin) on the server PC. Create questions with 2–4 answers, choose category/type IDs and expiry, approve or reject player submissions, see prediction counts, close and resolve questions, change settings, designate masters, queue ruby rewards, and edit the 12 plant records. Resolving inserts an immutable answer key and closes the question. The page is localhost-only; LAN players cannot access it. No public Internet exposure is supported.
+Run `python server.py` from this folder, then open [http://127.0.0.1:9060/admin](http://127.0.0.1:9060/admin) on the server PC. Create questions with 2–4 answers, choose category/type IDs and expiry, approve or reject player submissions, see prediction counts, close and resolve questions, change settings, designate masters, queue ruby rewards, and edit the 12 plant records. Resolving inserts an immutable answer key and closes the question. The page is localhost-only; LAN players cannot access it. No public Internet exposure is supported.
 
 For Android testing, connect to the server and tap the world to open the temporary question menu. Refresh questions after publishing, select an answer, submit a prediction, then resolve the question in the admin panel and select My predictions on the device. The Android database uses the original four table definitions. The original-asset question and wager panels are connected; the world, population replay and some menus remain testing adapters.
 
@@ -92,4 +94,4 @@ Survey responses contain one answer element per response, not aggregate counts. 
 
 ### Store definition
 
-GET /store_def.bin returns application/octet-stream, 3244 original bytes. The server automatically reads the file from assets/data/xml_bin/store_def.bin or assets.zip (including nested data prefixes). Use --store PATH to override. No XML or JSON wrapping. The Android client loads the packaged catalog at startup and requests a refresh after login, retaining the local version on failed or invalid downloads. This is catalog loading only, not real-money purchase support. See [store layout and values](../docs/STORE.md).
+GET /store_def.bin returns application/octet-stream, 3244 original bytes. The server reads its own bundled store_def.bin directly. The 544-byte original plants.bin supplies the twelve plant IDs. Both files are byte-identical to the IPA. Use --store PATH to override. No XML or JSON wrapping. The Android client loads the packaged catalog at startup and requests a refresh after login, retaining the local version on failed or invalid downloads. This is catalog loading only, not real-money purchase support. See [store layout and values](../docs/STORE.md).

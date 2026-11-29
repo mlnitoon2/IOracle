@@ -9,10 +9,29 @@ from urllib.request import urlopen, Request
 from urllib.error import HTTPError
 import xml.etree.ElementTree as ET
 import sys
+import shutil
+import subprocess
 sys.path.insert(0,str(pathlib.Path(__file__).resolve().parents[1]/"server"))
 from server import OracleServer
 
 class ServerTest(unittest.TestCase):
+    def test_standalone(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root=pathlib.Path(tmp)
+            folder=root/"isolated"
+            shutil.copytree(pathlib.Path(__file__).resolve().parents[1]/"server",folder,
+                            ignore=shutil.ignore_patterns("*.db","*.db-*","__pycache__"))
+            result=subprocess.run([sys.executable,"-c",
+                "import sys;sys.path.insert(0,sys.argv[1]);from server import OracleServer,SERVER_DIR; "
+                "import hashlib; "
+                "s=OracleServer(('127.0.0.1',0),SERVER_DIR/'test.db'); "
+                "assert hashlib.sha256(s.store_data).hexdigest()=='34583ad3e0b6103fd7b718ce0475ebc5eb0985afa27b73a1c594fbdf343b3ef2'; "
+                "s.server_close()",
+                str(folder)],cwd=root,capture_output=True,text=True)
+            self.assertEqual(result.returncode,0,result.stderr)
+            self.assertTrue((folder/"test.db").is_file())
+            self.assertFalse((root/"test.db").exists())
+
     def test_protocol(self):
         with tempfile.TemporaryDirectory() as tmp:
             with OracleServer(("127.0.0.1",0),str(pathlib.Path(tmp)/"test.db")) as server:

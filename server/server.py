@@ -4,7 +4,7 @@ from contextlib import contextmanager
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 import sqlite3
 from pathlib import Path
-import zipfile
+import struct
 import time
 import secrets
 import admin
@@ -19,25 +19,39 @@ def xml(tag, children=()):
             child.text = str(value)
     return root
 
+SERVER_DIR = Path(__file__).resolve().parent
+
 def load_store(path=None):
-    root = Path(__file__).resolve().parents[1]
-    if path is not None:
-        data = Path(path).read_bytes()
-    elif (root/"assets/data/xml_bin/store_def.bin").is_file():
-        data = (root/"assets/data/xml_bin/store_def.bin").read_bytes()
-    elif (root/"assets.zip").is_file():
-        with zipfile.ZipFile(root/"assets.zip") as z:
-            names = [n for n in z.namelist() if n == "xml_bin/store_def.bin" or n.endswith("/xml_bin/store_def.bin")]
-            if len(names) != 1:
-                return None
-            if z.getinfo(names[0]).file_size > 4*1024*1024:
-                raise ValueError("Store definition too large")
-            data = z.read(names[0])
-    else:
-        return None
+    data = Path(path if path is not None else SERVER_DIR/"store_def.bin").read_bytes()
     if not data or len(data)>4*1024*1024:
         raise ValueError("Invalid store definition size")
     return data
+
+def load_plant_ids():
+    data = (SERVER_DIR/"plants.bin").read_bytes()
+    if len(data)<4:
+        raise ValueError("Truncated plants.bin")
+    count, = struct.unpack_from("<I",data)
+    if count!=12:
+        raise ValueError("Unexpected original plant count")
+    offset=4
+    ids=[]
+    for _ in range(count):
+        if offset+8>len(data):
+            raise ValueError("Truncated plant record")
+        plant,length=struct.unpack_from("<II",data,offset)
+        offset+=8
+        end=offset+length
+        if length==0 or end>len(data) or data[end-1]!=0:
+            raise ValueError("Invalid plant path")
+        path=data[offset:end-1].decode("ascii")
+        if plant in ids or path!=f"sprite_sheet_anim/Plants/plant{plant+1}.xml":
+            raise ValueError("Invalid plant record")
+        ids.append(plant)
+        offset=(end+3)&~3
+    if offset!=len(data) or sorted(ids)!=list(range(12)):
+        raise ValueError("Invalid original plant catalog")
+    return ids
 
 class OracleServer(ThreadingHTTPServer):
     def __init__(self, address, database, store_path=None):
@@ -62,7 +76,7 @@ class OracleServer(ThreadingHTTPServer):
             # The IPA's plants.bin lists IDs 0..11 but not live tuning.
             # These neutral local defaults are editable from the admin panel.
             db.executemany("INSERT OR IGNORE INTO plantinfo VALUES(?,?,?,?,?,?)",
-                           [(i,10*(i+1),1,1.0,0.0,3600) for i in range(12)])
+                           [(i,10*(i+1),1,1.0,0.0,3600) for i in load_plant_ids()])
         super().__init__(address, Handler)
 
     @contextmanager
@@ -222,7 +236,7 @@ def main():
     p=argparse.ArgumentParser()
     p.add_argument("--host",default="0.0.0.0")
     p.add_argument("--port",type=int,default=9060)
-    p.add_argument("--db",default="ioracle-server.db")
+    p.add_argument("--db",type=Path,default=SERVER_DIR/"ioracle-server.db")
     p.add_argument("--demo",action="store_true",help="Seed one synthetic test question")
     p.add_argument("--store",type=Path,help="Override store_def.bin with a locally supplied file")
     a=p.parse_args()
