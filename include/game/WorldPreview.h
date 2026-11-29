@@ -14,7 +14,7 @@ namespace game {
       public:
         void load(const std::filesystem::path& root);
         void tick(float seconds);
-        void updateHUD(int population,int rubies,const std::vector<int>& questionIDs);
+        void updateHUD(int population, int rubies, const std::vector<int>& questionIDs);
         int questionAt(size_t index) const { return questionIDs_.at(index); }
         void resize(int surfaceWidth, int surfaceHeight);
         void updateWorld(const std::set<std::pair<int, int>>& land,
@@ -43,11 +43,11 @@ namespace game {
         float landScale_ = 1, landX_ = 128, landY_ = 135;
         bool terrainDirty_ = true;
         std::vector<int> questionIDs_;
-        std::vector<std::pair<float,float>> questionLocations_;
-        int population_=0,rubies_=0;
+        std::vector<std::pair<float, float>> questionLocations_;
+        int population_ = 0, rubies_ = 0;
         std::unique_ptr<sys::menu_redux::MenuRuntime> hud_;
         std::shared_ptr<sys::gfx::Image> hudImage_;
-        bool hudDirty_=true;
+        bool hudDirty_ = true;
         float time_ = 0;
         float viewScale_ = 1, viewX_ = 0, viewY_ = 0;
         std::filesystem::path root_;

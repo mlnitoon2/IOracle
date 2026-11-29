@@ -35,8 +35,8 @@ namespace {
     game::GameWorldContext gameWorld;
     std::vector<game::Question> downloadedQuestions;
     std::set<int> predictedIDs;
-    int panelSerial=-100;
-    int displayedRubies=0;
+    int panelSerial = -100;
+    int displayedRubies = 0;
     std::int64_t lastQuestionTick = 0;
 } // namespace
 
@@ -103,7 +103,7 @@ extern "C" JNIEXPORT void JNICALL Java_com_bigbluebubble_ioracle_OracleActivity_
             std::set<std::pair<int, int>> land;
             std::vector<PersistentData::PlantState> plants;
             std::vector<int> questionIDs;
-            int population=0,balance=0;
+            int population = 0, balance = 0;
             {
                 std::lock_guard<std::mutex> lock(networkMutex);
                 gameWorld.objects().tick(dt);
@@ -114,9 +114,12 @@ extern "C" JNIEXPORT void JNICALL Java_com_bigbluebubble_ioracle_OracleActivity_
                 followerSprites =
                     static_cast<int>(std::min<size_t>(24, gameWorld.objects().people().size()));
                 auto serverNow = gameWorld.toolBox().getServerTime();
-                population=static_cast<int>(std::min<std::int64_t>(INT32_MAX,gameWorld.objects().population()));
-                balance=displayedRubies;
-                for(const auto& q:downloadedQuestions)if(q.expires>serverNow && !predictedIDs.count(q.id))questionIDs.push_back(q.id);
+                population = static_cast<int>(
+                    std::min<std::int64_t>(INT32_MAX, gameWorld.objects().population()));
+                balance = displayedRubies;
+                for (const auto& q : downloadedQuestions)
+                    if (q.expires > serverNow && !predictedIDs.count(q.id))
+                        questionIDs.push_back(q.id);
                 if (serverNow > lastQuestionTick) {
                     activeQuestions.tick(float(serverNow - lastQuestionTick), [](int id) {
                         gameWorld.persistentData().removeQuestionID(id);
@@ -126,13 +129,13 @@ extern "C" JNIEXPORT void JNICALL Java_com_bigbluebubble_ioracle_OracleActivity_
                     });
                     lastQuestionTick = serverNow;
                 }
-                if (selectedQuestion && selectedQuestion->id>=0 &&
+                if (selectedQuestion && selectedQuestion->id >= 0 &&
                     std::none_of(downloadedQuestions.begin(), downloadedQuestions.end(),
                                  [](const auto& q) { return q.id == selectedQuestion->id; }))
                     selectedQuestion.reset();
             }
             world->updateWorld(land, plants);
-            world->updateHUD(population,balance,questionIDs);
+            world->updateHUD(population, balance, questionIDs);
             world->resize(w, h);
             world->tick(dt);
             presenter.present(world->frame(selectedQuestion ? &*selectedQuestion : nullptr,
@@ -436,7 +439,9 @@ Java_com_bigbluebubble_ioracle_OracleActivity_nativeRestorePopulation(JNIEnv* en
             records.push_back({values[i], values[i + 1], values[i + 2], values[i + 3]});
         std::lock_guard<std::mutex> lock(networkMutex);
         gameWorld.restorePredictions(records);
-        predictedIDs.clear();for(const auto& row:records)predictedIDs.insert(row[0]);
+        predictedIDs.clear();
+        for (const auto& row : records)
+            predictedIDs.insert(row[0]);
         return static_cast<jlong>(gameWorld.objects().population());
     } catch (const std::exception& e) {
         __android_log_print(ANDROID_LOG_WARN, "IOracle", "Population restore: %s", e.what());
@@ -577,7 +582,7 @@ Java_com_bigbluebubble_ioracle_OracleActivity_nativeRestorePlants(JNIEnv* env, j
         }
         std::lock_guard<std::mutex> lock(networkMutex);
         gameWorld.restorePlants(states, int(v[0]));
-        displayedRubies=int(v[0]);
+        displayedRubies = int(v[0]);
         return JNI_TRUE;
     } catch (const std::exception& e) {
         __android_log_print(ANDROID_LOG_WARN, "IOracle", "Plant restore: %s", e.what());
@@ -619,7 +624,7 @@ Java_com_bigbluebubble_ioracle_OracleActivity_nativePlantAction(JNIEnv* env, jcl
         } else if (type != -2)
             return nullptr;
         gameWorld.saveState();
-        displayedRubies=data.rubies();
+        displayedRubies = data.rubies();
         std::vector<jlong> result{data.rubies()};
         for (const auto& p : data.plants) {
             result.insert(result.end(), {p.type, p.x, p.y, p.nextRuby, p.rubyVisible ? 1 : 0});
@@ -635,33 +640,46 @@ Java_com_bigbluebubble_ioracle_OracleActivity_nativePlantAction(JNIEnv* env, jcl
 }
 
 extern "C" JNIEXPORT jint JNICALL
-Java_com_bigbluebubble_ioracle_OracleActivity_nativeQuestionAt(JNIEnv*,jclass,jint index) {
-    try{return world?world->questionAt(static_cast<size_t>(index)):-1;}catch(...){return -1;}
+Java_com_bigbluebubble_ioracle_OracleActivity_nativeQuestionAt(JNIEnv*, jclass, jint index) {
+    try {
+        return world ? world->questionAt(static_cast<size_t>(index)) : -1;
+    } catch (...) {
+        return -1;
+    }
 }
 extern "C" JNIEXPORT void JNICALL
-Java_com_bigbluebubble_ioracle_OracleActivity_nativeRubyBalance(JNIEnv*,jclass,jlong amount) {
-    if(amount<0||amount>INT32_MAX)return;
+Java_com_bigbluebubble_ioracle_OracleActivity_nativeRubyBalance(JNIEnv*, jclass, jlong amount) {
+    if (amount < 0 || amount > INT32_MAX)
+        return;
     std::lock_guard<std::mutex> lock(networkMutex);
-    displayedRubies=int(amount);
+    displayedRubies = int(amount);
 }
-extern "C" JNIEXPORT jboolean JNICALL
-Java_com_bigbluebubble_ioracle_OracleActivity_nativeShowPanel(JNIEnv* env,jclass,jstring title,jobjectArray labels,jintArray ids) {
-    if(!world||!labels||!ids)return JNI_FALSE;
-    try{
-        const auto count=env->GetArrayLength(ids);
-        if(count<1||count>4||env->GetArrayLength(labels)!=count)return JNI_FALSE;
-        std::vector<jint> values(count);env->GetIntArrayRegion(ids,0,count,values.data());
+extern "C" JNIEXPORT jboolean JNICALL Java_com_bigbluebubble_ioracle_OracleActivity_nativeShowPanel(
+    JNIEnv* env, jclass, jstring title, jobjectArray labels, jintArray ids) {
+    if (!world || !labels || !ids)
+        return JNI_FALSE;
+    try {
+        const auto count = env->GetArrayLength(ids);
+        if (count < 1 || count > 4 || env->GetArrayLength(labels) != count)
+            return JNI_FALSE;
+        std::vector<jint> values(count);
+        env->GetIntArrayRegion(ids, 0, count, values.data());
         game::Question panel;
-        panel.id=--panelSerial;panel.text=fromJava(env,title);
-        for(int i=0;i<count;++i){
-            auto label=static_cast<jstring>(env->GetObjectArrayElement(labels,i));
-            panel.answers.push_back({values[i],fromJava(env,label)});env->DeleteLocalRef(label);
+        panel.id = --panelSerial;
+        panel.text = fromJava(env, title);
+        for (int i = 0; i < count; ++i) {
+            auto label = static_cast<jstring>(env->GetObjectArrayElement(labels, i));
+            panel.answers.push_back({values[i], fromJava(env, label)});
+            env->DeleteLocalRef(label);
         }
-        if(env->ExceptionCheck())return JNI_FALSE;
+        if (env->ExceptionCheck())
+            return JNI_FALSE;
         world->frame(&panel);
-        selectedQuestion=std::move(panel);selectedAnswer=-1;
+        selectedQuestion = std::move(panel);
+        selectedAnswer = -1;
         return JNI_TRUE;
-    }catch(const std::exception& e){
-        __android_log_print(ANDROID_LOG_WARN,"IOracle","Panel: %s",e.what());return JNI_FALSE;
+    } catch (const std::exception& e) {
+        __android_log_print(ANDROID_LOG_WARN, "IOracle", "Panel: %s", e.what());
+        return JNI_FALSE;
     }
 }

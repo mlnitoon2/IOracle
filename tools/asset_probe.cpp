@@ -165,16 +165,23 @@ int main(int argc, char** argv) {
         if (!picked || !ruby)
             return 20;
         std::cout << "Plant sprites, expanded land and ruby/placement picking passed\n";
-        world.updateHUD(3,100,{123,124});
-        world.resize(1080,1920);
-        const auto& high=world.frame(nullptr,-1,3);
-        if(high.width<640 || high.height<960)return 21;
-        bool questionHit=false;
-        for(int y=200;y<1500&&!questionHit;y+=8)for(int x=30;x<1050;x+=8)
-            if(world.touch(float(x),float(y),1,1080,1920,false)==-4000){questionHit=true;break;}
-        if(!questionHit || world.questionAt(0)!=123)return 22;
-        if(world.touch(80,1850,1,1080,1920,false)!=-4)return 23;
-        std::cout<<"High resolution HUD and world question interaction passed\n";
+        world.updateHUD(3, 100, {123, 124});
+        world.resize(1080, 1920);
+        const auto& high = world.frame(nullptr, -1, 3);
+        if (high.width < 640 || high.height < 960)
+            return 21;
+        bool questionHit = false;
+        for (int y = 200; y < 1500 && !questionHit; y += 8)
+            for (int x = 30; x < 1050; x += 8)
+                if (world.touch(float(x), float(y), 1, 1080, 1920, false) == -4000) {
+                    questionHit = true;
+                    break;
+                }
+        if (!questionHit || world.questionAt(0) != 123)
+            return 22;
+        if (world.touch(80, 1850, 1, 1080, 1920, false) != -4)
+            return 23;
+        std::cout << "High resolution HUD and world question interaction passed\n";
         return 0;
     } catch (const std::exception& e) {
         std::cerr << e.what() << '\n';
