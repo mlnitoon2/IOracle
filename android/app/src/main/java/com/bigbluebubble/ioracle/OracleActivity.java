@@ -641,10 +641,14 @@ public final class OracleActivity extends Activity {
         String[][] rows=nativePlantStats(index);
         if(rows==null||rows.length!=1)return;
         String[] row=rows[0];
-        panel("Next Ruby Spawn: "+("1".equals(row[6])?"Ready":duration(Long.parseLong(row[1])))+
+        String text="Next Ruby Spawn: "+("1".equals(row[6])?"Ready":duration(Long.parseLong(row[1])))+
             "\nRegen: +"+row[2]+" rubies / "+duration(Long.parseLong(row[3]))+
-            "\nPopulation Cap: +"+row[4]+" people\nLove Factor: +"+row[5]+" love",
-            new String[]{"Continue"},new int[]{136});
+            "\nPopulation Cap: +"+row[4]+" people\nLove Factor: +"+row[5]+" love";
+        selectedQuestion=null;
+        surface.queueEvent(()->{
+            if(!nativeShowPanel(text,new String[]{"Continue"},new int[]{136},"plantstat:"+row[0]))
+                notifyUser("Unable to open plant statistics.");
+        });
     }
     private void showPlants(){
         if(connecting||!plantSaveReady)return;

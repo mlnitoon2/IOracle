@@ -1,7 +1,6 @@
 #include "game/iOracleStartup.h"
 #include "sys/res/LegacySpriteAnimation.h"
 #include <iostream>
-#include <fstream>
 #include <cmath>
 #include <array>
 #include "sys/store/StoreData.h"
@@ -96,24 +95,9 @@ int main(int argc, char** argv) {
             return 7;
         game::WorldPreview world;
         world.load(root);
+        if(world.plantAnimationCount()!=12)return 149;
         std::cout << "Original plant animation definitions: " << world.plantAnimationCount()
                   << "/12; multi-frame: " << world.animatedPlantCount() << '\n';
-        // Print only relevant source statements for the next compatibility pass.
-        for (const auto* name : {"questioner.lua", "follower.lua", "killFollower.lua", "bounce.lua",
-                                 "tutorial.lua", "miracles.lua"}) {
-            std::ifstream script(root / "scripts" / name);
-            std::string line;
-            std::cout << "Lua binding inventory: " << name << '\n';
-            while (std::getline(script, line))
-                if (line.find("game") != std::string::npos ||
-                    line.find("function") != std::string::npos ||
-                    line.find("Follower") != std::string::npos ||
-                    line.find("wager") != std::string::npos ||
-                    line.find("Wager") != std::string::npos ||
-                    line.find("sendMessage") != std::string::npos ||
-                    line.find("wait") != std::string::npos)
-                    std::cout << line << '\n';
-        }
         auto first = world.frame().pixels;
         world.tick(.3f);
         const auto& second = world.frame().pixels;
@@ -442,6 +426,12 @@ int main(int argc, char** argv) {
             return 47;
         world.dismissPanel();
         std::cout << "Follower story hit and native story panel passed\n";
+        game::Question plantStats{-221,0,0,0,"Next Ruby Spawn: Ready\nRegen: +3 rubies\nPopulation Cap: +10 people\nLove Factor: +1 love",{{136,"Continue"}}};
+        world.setPanelArt("plantstat:0");
+        world.frame(&plantStats);
+        world.touch(320,860,0);
+        if(world.touch(320,860,1)!=136)return 148;
+        world.dismissPanel();
         world.dismissPanel();
         world.resize(640, 960);
         world.frame();
