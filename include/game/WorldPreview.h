@@ -11,7 +11,8 @@ namespace game {
       public:
         void load(const std::filesystem::path& root);
         void tick(float seconds);
-        const sys::gfx::Image& frame(const Question* question = nullptr, int answer = -1, int followerSprites = 1);
+        const sys::gfx::Image& frame(const Question* question = nullptr, int answer = -1,
+                                     int followerSprites = 1);
         int touch(float x, float y, int phase);
 
       private:

@@ -59,16 +59,17 @@ namespace game {
         plants_.submit(graphics_, "plant01", 138, 145, .5f, 1);
         // Existing preview paths, staggered to represent the native container.
         // Actual pathfinding/terrain and denomination-specific animations remain pending.
-        for(int i=0;i<std::clamp(followerSprites,0,24);++i) {
-            float walk=std::fmod(time_+i*1.17f,16.f);
-            bool right=walk<8;
-            const auto& a=animations_.animations.at(right?"WALK_DOWNRIGHT":"WALK_UPLEFT");
-            const auto* frame=a.at(walk);
-            if(frame) {
-                float travel=right?walk/8.f:(16.f-walk)/8.f;
-                people_.submit(graphics_,frame->sprite,72+travel*112+frame->xOffset*.5f+(i%4)*5,
-                    145+travel*56+frame->yOffset*.5f+(i%6)*6,.5f,2.f+travel,
-                    frame->hFlip,frame->vFlip);
+        for (int i = 0; i < std::clamp(followerSprites, 0, 24); ++i) {
+            float walk = std::fmod(time_ + i * 1.17f, 16.f);
+            bool right = walk < 8;
+            const auto& a = animations_.animations.at(right ? "WALK_DOWNRIGHT" : "WALK_UPLEFT");
+            const auto* frame = a.at(walk);
+            if (frame) {
+                float travel = right ? walk / 8.f : (16.f - walk) / 8.f;
+                people_.submit(graphics_, frame->sprite,
+                               72 + travel * 112 + frame->xOffset * .5f + (i % 4) * 5,
+                               145 + travel * 56 + frame->yOffset * .5f + (i % 6) * 6, .5f,
+                               2.f + travel, frame->hFlip, frame->vFlip);
             }
         }
         buttons_.submit(graphics_, "menubutton_idle", 138, 423, .5f, 10);

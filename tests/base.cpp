@@ -160,15 +160,22 @@ int main() {
     if (restored.population() != before + 2)
         return 34;
     game::GameWorldContext replay;
-    const std::vector<std::array<int,4>> history={{100,1,3,1},{101,1,3,-1},{102,2,1,0}};
+    const std::vector<std::array<int, 4>> history = {
+        {100, 1, 3, 1}, {101, 1, 3, -1}, {102, 2, 1, 0}};
     replay.restorePredictions(history);
-    if(replay.objects().population(category)!=4 || replay.objects().population(other)!=1 ||
-       replay.objects().findPersonByQID(100) || replay.objects().findPersonByQID(101) ||
-       !replay.objects().findPersonByQID(102))return 35;
+    if (replay.objects().population(category) != 4 || replay.objects().population(other) != 1 ||
+        replay.objects().findPersonByQID(100) || replay.objects().findPersonByQID(101) ||
+        !replay.objects().findPersonByQID(102))
+        return 35;
     replay.restorePredictions(history);
-    if(replay.objects().population()!=5)return 36;
-    try {replay.restorePredictions({{100,1,0,1}});return 37;}
-    catch(const std::invalid_argument&) {}
-    if(replay.objects().population()!=5)return 38;
+    if (replay.objects().population() != 5)
+        return 36;
+    try {
+        replay.restorePredictions({{100, 1, 0, 1}});
+        return 37;
+    } catch (const std::invalid_argument&) {
+    }
+    if (replay.objects().population() != 5)
+        return 38;
     return 0;
 }

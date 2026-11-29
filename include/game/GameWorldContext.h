@@ -11,7 +11,7 @@ namespace game {
         void stopSpawning();
         void saveState();
         // Portable reconstruction from existing prediction rows, not an original export.
-        void restorePredictions(const std::vector<std::array<int,4>>& rows);
+        void restorePredictions(const std::vector<std::array<int, 4>>& rows);
         void checkForNewQuestions();
         bool outOfStuffToDo();
         PersistentData& persistentData() { return data_; }
