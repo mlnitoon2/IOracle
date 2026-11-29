@@ -426,67 +426,91 @@ Java_com_bigbluebubble_ioracle_OracleActivity_nativeRestorePopulation(JNIEnv* en
 }
 
 extern "C" JNIEXPORT jobjectArray JNICALL
-Java_com_bigbluebubble_ioracle_OracleActivity_nativeAuxRequest(JNIEnv* env,jclass,jint kind,jstring device,jobjectArray fields) {
+Java_com_bigbluebubble_ioracle_OracleActivity_nativeAuxRequest(JNIEnv* env, jclass, jint kind,
+                                                               jstring device,
+                                                               jobjectArray fields) {
     try {
-        auto id=fromJava(env,device);
-        switch(kind) {
-        case 0:return requestArray(env,game::protocol::settings());
-        case 1:return requestArray(env,game::protocol::plantInfo());
-        case 7:case 30:return requestArray(env,game::protocol::highScore(id,kind));
-        case 2:return requestArray(env,game::protocol::rewards(id));
-        case 3:{
-            if(!fields || env->GetArrayLength(fields)!=5)return nullptr;
-            std::array<std::string,5> form;
-            for(int i=0;i<5;++i){
-                auto value=static_cast<jstring>(env->GetObjectArrayElement(fields,i));
-                form[i]=fromJava(env,value);
+        auto id = fromJava(env, device);
+        switch (kind) {
+        case 0:
+            return requestArray(env, game::protocol::settings());
+        case 1:
+            return requestArray(env, game::protocol::plantInfo());
+        case 7:
+        case 30:
+            return requestArray(env, game::protocol::highScore(id, kind));
+        case 2:
+            return requestArray(env, game::protocol::rewards(id));
+        case 3: {
+            if (!fields || env->GetArrayLength(fields) != 5)
+                return nullptr;
+            std::array<std::string, 5> form;
+            for (int i = 0; i < 5; ++i) {
+                auto value = static_cast<jstring>(env->GetObjectArrayElement(fields, i));
+                form[i] = fromJava(env, value);
                 env->DeleteLocalRef(value);
             }
-            return requestArray(env,game::protocol::userQuestion(form[0],{form[1],form[2],form[3],form[4]}));
+            return requestArray(
+                env, game::protocol::userQuestion(form[0], {form[1], form[2], form[3], form[4]}));
         }
-        default:return nullptr;
+        default:
+            return nullptr;
         }
-    }catch(const std::exception&){return nullptr;}
+    } catch (const std::exception&) {
+        return nullptr;
+    }
 }
 extern "C" JNIEXPORT jobjectArray JNICALL
-Java_com_bigbluebubble_ioracle_OracleActivity_nativeAuxReply(JNIEnv* env,jclass,jint kind,jbyteArray xml) {
-    if(!xml)return nullptr;
-    try{
-        auto size=env->GetArrayLength(xml);
-        std::string text(size,'\0');
-        if(size)env->GetByteArrayRegion(xml,0,size,reinterpret_cast<jbyte*>(text.data()));
-        if(env->ExceptionCheck())return nullptr;
+Java_com_bigbluebubble_ioracle_OracleActivity_nativeAuxReply(JNIEnv* env, jclass, jint kind,
+                                                             jbyteArray xml) {
+    if (!xml)
+        return nullptr;
+    try {
+        auto size = env->GetArrayLength(xml);
+        std::string text(size, '\0');
+        if (size)
+            env->GetByteArrayRegion(xml, 0, size, reinterpret_cast<jbyte*>(text.data()));
+        if (env->ExceptionCheck())
+            return nullptr;
         std::vector<std::vector<std::string>> result;
         std::lock_guard<std::mutex> lock(networkMutex);
-        auto& data=gameWorld.persistentData();
-        switch(kind){
-        case 0:{
-            auto settings=game::parseSettings(text);
-            game::XMLToSQL::adjustSettings(text,data);
-            if(auto it=settings.find("LoveFactorDenom");it!=settings.end())gameWorld.objects().loveFactorDenom=it->second;
-            if(auto it=settings.find("PercentSpawnCap");it!=settings.end())gameWorld.objects().percentSpawnCap=it->second;
+        auto& data = gameWorld.persistentData();
+        switch (kind) {
+        case 0: {
+            auto settings = game::parseSettings(text);
+            game::XMLToSQL::adjustSettings(text, data);
+            if (auto it = settings.find("LoveFactorDenom"); it != settings.end())
+                gameWorld.objects().loveFactorDenom = it->second;
+            if (auto it = settings.find("PercentSpawnCap"); it != settings.end())
+                gameWorld.objects().percentSpawnCap = it->second;
             break;
         }
-        case 1:game::XMLToSQL::adjustPlantInfo(text,data);break;
-        case 7:case 30:{
-            std::vector<std::pair<std::string,int>> scores;
-            int rank=0;
-            gameWorld.readHighScore(text,scores,rank);
+        case 1:
+            game::XMLToSQL::adjustPlantInfo(text, data);
+            break;
+        case 7:
+        case 30: {
+            std::vector<std::pair<std::string, int>> scores;
+            int rank = 0;
+            gameWorld.readHighScore(text, scores, rank);
             result.push_back({std::to_string(rank)});
-            for(const auto& entry:scores)result.push_back({entry.first,std::to_string(entry.second)});
+            for (const auto& entry : scores)
+                result.push_back({entry.first, std::to_string(entry.second)});
             break;
         }
         case 2:
-            for(const auto& reward:game::parseRewards(text)){
-                if(reward.amount<0)throw std::runtime_error("Invalid ruby reward");
-                result.push_back({std::to_string(reward.amount),reward.message});
+            for (const auto& reward : game::parseRewards(text)) {
+                if (reward.amount < 0)
+                    throw std::runtime_error("Invalid ruby reward");
+                result.push_back({std::to_string(reward.amount), reward.message});
             }
             break;
-        default:return nullptr;
+        default:
+            return nullptr;
         }
-        return rows(env,result);
-    }catch(const std::exception& e){
-        __android_log_print(ANDROID_LOG_WARN,"IOracle","Server response: %s",e.what());
+        return rows(env, result);
+    } catch (const std::exception& e) {
+        __android_log_print(ANDROID_LOG_WARN, "IOracle", "Server response: %s", e.what());
         return nullptr;
     }
 }

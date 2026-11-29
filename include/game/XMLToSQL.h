@@ -27,8 +27,8 @@ namespace game {
     };
     class XMLToSQL {
       public:
-        static void adjustPlantInfo(const std::string& xml,PersistentData& data);
-        static void adjustSettings(const std::string& xml,PersistentData& data);
+        static void adjustPlantInfo(const std::string& xml, PersistentData& data);
+        static void adjustSettings(const std::string& xml, PersistentData& data);
         static std::vector<Question> insertNewQuestions(const std::string& xml);
         static std::vector<AnswerKey> insertNewAnswers(const std::string& xml);
     };

@@ -69,18 +69,26 @@ int main() {
     if (survey[1] != 2 || survey[2] != 1)
         return 10;
     game::GameWorldContext world;
-    std::vector<std::pair<std::string,int>> scores;
-    int position=-1;
-    world.readHighScore("<highscores><highscore user='Alice' count='3'/><user position='0'/></highscores>",scores,position);
-    if(scores.size()!=1 || scores[0].first!="Alice" || scores[0].second!=3 || position!=1)return 16;
-    auto& data=world.persistentData();
-    game::XMLToSQL::adjustPlantInfo("<ps><p i='1' pop='2' rr='3' rt='4' l='5' d='6'/></ps>",data);
-    if(data.getPlantStoreInfo(1).rt!=4 || data.getPlantStoreInfo(1).pop!=2)return 17;
-    game::XMLToSQL::adjustPlantInfo("<ps><p i='1' pop='9' rr='3' rt='4' l='5' d='6'/></ps>",data);
-    if(data.getPlantStoreInfo(1).pop!=9)return 18;
-    game::XMLToSQL::adjustSettings("<s><d d='ShowAds' v='1'/></s>",data);
-    if(data.showAds()!=1)return 19;
-    data.setRubies(10);data.addRubies(5);
-    if(data.rubies()!=15)return 20;
+    std::vector<std::pair<std::string, int>> scores;
+    int position = -1;
+    world.readHighScore(
+        "<highscores><highscore user='Alice' count='3'/><user position='0'/></highscores>", scores,
+        position);
+    if (scores.size() != 1 || scores[0].first != "Alice" || scores[0].second != 3 || position != 1)
+        return 16;
+    auto& data = world.persistentData();
+    game::XMLToSQL::adjustPlantInfo("<ps><p i='1' pop='2' rr='3' rt='4' l='5' d='6'/></ps>", data);
+    if (data.getPlantStoreInfo(1).rt != 4 || data.getPlantStoreInfo(1).pop != 2)
+        return 17;
+    game::XMLToSQL::adjustPlantInfo("<ps><p i='1' pop='9' rr='3' rt='4' l='5' d='6'/></ps>", data);
+    if (data.getPlantStoreInfo(1).pop != 9)
+        return 18;
+    game::XMLToSQL::adjustSettings("<s><d d='ShowAds' v='1'/></s>", data);
+    if (data.showAds() != 1)
+        return 19;
+    data.setRubies(10);
+    data.addRubies(5);
+    if (data.rubies() != 15)
+        return 20;
     return 0;
 }

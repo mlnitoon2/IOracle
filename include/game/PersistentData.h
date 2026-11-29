@@ -15,8 +15,8 @@ class PersistentData {
         std::string name, partnerName;
     };
     struct PlantStoreInfo {
-        int i=0, unknown=0, pop=0, rr=0, rt=0;
-        float l=0,d=0;
+        int i = 0, unknown = 0, pop = 0, rr = 0, rt = 0;
+        float l = 0, d = 0;
     };
     PlantStoreInfo getPlantStoreInfo(int id);
     void pushPlantStoreInfo(PlantStoreInfo info);
@@ -26,7 +26,9 @@ class PersistentData {
     int rubies() const { return rubies_; }
     int showAds() const { return showAds_; }
     // Portable replacement of a downloaded catalog, not an original export.
-    void replacePlantStoreInfo(std::vector<PlantStoreInfo> info) { plantStoreInfo_=std::move(info); }
+    void replacePlantStoreInfo(std::vector<PlantStoreInfo> info) {
+        plantStoreInfo_ = std::move(info);
+    }
     void clearFollowers();
     unsigned numFollowers();
     FollowerState followerData(unsigned index);
@@ -43,7 +45,7 @@ class PersistentData {
     game::objects::PersonObject* selectedEntity_ = nullptr;
     std::vector<FollowerState> followers_;
     std::vector<PlantStoreInfo> plantStoreInfo_;
-    int rubies_=0,showAds_=0;
+    int rubies_ = 0, showAds_ = 0;
     std::vector<int> questions_;
     std::vector<int> surveyQuestions_;
 };
