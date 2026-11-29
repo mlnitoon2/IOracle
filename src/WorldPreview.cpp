@@ -660,7 +660,8 @@ namespace game {
             }
             auto& runtime = hud_;
             runtime->node(runtime->find(1, "followers"))
-                .set("text", "    " + std::to_string(population_) + "/" + std::to_string(capacity_));
+                .set("text",
+                     "    " + std::to_string(population_) + "/" + std::to_string(capacity_));
             runtime->node(runtime->find(1, "rubies")).set("text", std::to_string(rubies_));
             runtime->node(runtime->find(1, "store")).set("text", std::string("Store"));
 
