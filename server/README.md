@@ -95,3 +95,5 @@ Survey responses contain one answer element per response, not aggregate counts. 
 ### Store definition
 
 GET /store_def.bin returns application/octet-stream, 3244 original bytes. The server reads its own bundled store_def.bin directly. The 544-byte original plants.bin supplies the twelve plant IDs. Both files are byte-identical to the IPA. Use --store PATH to override. No XML or JSON wrapping. The Android client loads the packaged catalog at startup and requests a refresh after login, retaining the local version on failed or invalid downloads. This is catalog loading only, not real-money purchase support. See [store layout and values](../docs/STORE.md).
+
+Pass 38 adds a portable Android submission journal. A pending prediction or survey can be reconciled on reconnect using the same original form body even after expiry; update the server and APK together to benefit from the retry fix. The database migration adds only the PendingPredictions table. A new vote is still refused after expiry; an accepted identical vote is acknowledged without duplication.

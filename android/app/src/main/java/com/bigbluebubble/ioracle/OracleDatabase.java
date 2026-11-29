@@ -8,13 +8,17 @@ import android.database.sqlite.SQLiteOpenHelper;
 import java.util.ArrayList;
 
 final class OracleDatabase extends SQLiteOpenHelper {
-    OracleDatabase(Context context) { super(context,"iOracle.db3",null,2); }
+    OracleDatabase(Context context) { super(context,"iOracle.db3",null,3); }
     @Override public void onCreate(SQLiteDatabase db) {
         db.execSQL("CREATE TABLE Questions(QuestionID INT PRIMARY KEY NOT NULL UNIQUE,Question CHAR(255),ExpiryDate DATETIME,Category INT,Type INT)");
         db.execSQL("CREATE TABLE Answers(QuestionID INT NOT NULL,AnswerID INT NOT NULL,Answer TEXT(255),Weight REAL,PRIMARY KEY(QuestionID,AnswerID))");
         db.execSQL("CREATE TABLE AnswerKey(QuestionID INTEGER PRIMARY KEY,AnswerID INTEGER,ActivationDate DATETIME,Source CHAR(255))");
         db.execSQL("CREATE TABLE Predictions(QuestionID INT,Survey INT DEFAULT(0),AnswerID INT,DateAnswered DATETIME,Wager INTEGER DEFAULT(0),PRIMARY KEY(QuestionID,Survey))");
         db.execSQL("CREATE TABLE ResolutionClaims(QuestionID INTEGER PRIMARY KEY,ClaimOrder INTEGER NOT NULL UNIQUE,AwardRuby INTEGER NOT NULL)");
+        createPending(db);
+    }
+    private static void createPending(SQLiteDatabase db) {
+        db.execSQL("CREATE TABLE IF NOT EXISTS PendingPredictions(QuestionID INTEGER NOT NULL,Survey INTEGER NOT NULL,AnswerID INTEGER NOT NULL,Wager INTEGER NOT NULL,Created INTEGER NOT NULL,PRIMARY KEY(QuestionID,Survey))");
     }
     // Portable claim ledger; existing four original tables are unchanged.
     @Override public void onUpgrade(SQLiteDatabase db,int oldVersion,int newVersion) {
@@ -26,6 +30,7 @@ final class OracleDatabase extends SQLiteOpenHelper {
                 while(c.moveToNext())db.execSQL("INSERT INTO ResolutionClaims VALUES(?,?,0)",new Object[]{c.getInt(0),++order});
             }
         }
+        if(oldVersion<3)createPending(db);
     }
     void questions(String[][] rows) {
         SQLiteDatabase db=getWritableDatabase();
@@ -52,6 +57,46 @@ final class OracleDatabase extends SQLiteOpenHelper {
         p.put("QuestionID",question);p.put("AnswerID",answer);p.put("Survey",survey);
         p.put("DateAnswered",System.currentTimeMillis()/1000L);p.put("Wager",wager);
         getWritableDatabase().insertWithOnConflict("Predictions",null,p,SQLiteDatabase.CONFLICT_IGNORE);
+    }
+    // A request is journaled before transport; the original four tables
+    // remain unchanged. Finalizing a confirmed vote and clearing its outbox
+    // entry share one SQLite transaction.
+    void stagePrediction(int question,int answer,int survey,int wager) {
+        if(question<0||answer<0||(survey==0&&(wager<1||wager>5))||
+           (survey==1&&wager!=0)||(survey!=0&&survey!=1))
+            throw new IllegalArgumentException("Invalid pending prediction");
+        SQLiteDatabase db=getWritableDatabase();db.beginTransaction();
+        try {
+            Integer accepted=prediction(question,survey);
+            if(accepted!=null)throw new IllegalStateException("Prediction already recorded");
+            try(Cursor cur=db.rawQuery("SELECT AnswerID,Wager FROM PendingPredictions WHERE QuestionID=? AND Survey=?",
+                    new String[]{String.valueOf(question),String.valueOf(survey)})){
+                if(cur.moveToFirst()) {
+                    if(cur.getInt(0)!=answer||cur.getInt(1)!=wager)
+                        throw new IllegalStateException("A different prediction is awaiting confirmation");
+                }else db.execSQL("INSERT INTO PendingPredictions VALUES(?,?,?,?,?)",
+                        new Object[]{question,survey,answer,wager,System.currentTimeMillis()/1000L});
+            }
+            db.setTransactionSuccessful();
+        }finally{db.endTransaction();}
+    }
+    int[][] pendingPredictions(){
+        ArrayList<int[]> rows=new ArrayList<>();
+        try(Cursor cur=getReadableDatabase().rawQuery("SELECT QuestionID,AnswerID,Survey,Wager FROM PendingPredictions ORDER BY Created,QuestionID,Survey",null)){
+            while(cur.moveToNext())rows.add(new int[]{cur.getInt(0),cur.getInt(1),cur.getInt(2),cur.getInt(3)});
+        }
+        return rows.toArray(new int[0][]);
+    }
+    void confirmPrediction(int question,int survey){
+        SQLiteDatabase db=getWritableDatabase();db.beginTransaction();
+        try{
+            db.execSQL("INSERT OR IGNORE INTO Predictions(QuestionID,Survey,AnswerID,DateAnswered,Wager) SELECT QuestionID,Survey,AnswerID,Created,Wager FROM PendingPredictions WHERE QuestionID=? AND Survey=?",new Object[]{question,survey});
+            db.execSQL("DELETE FROM PendingPredictions WHERE QuestionID=? AND Survey=?",new Object[]{question,survey});
+            db.setTransactionSuccessful();
+        }finally{db.endTransaction();}
+    }
+    void rejectPrediction(int question,int survey){
+        getWritableDatabase().delete("PendingPredictions","QuestionID=? AND Survey=?",new String[]{String.valueOf(question),String.valueOf(survey)});
     }
     Integer prediction(int question) { return prediction(question,0); }
     Integer prediction(int question,int survey) {

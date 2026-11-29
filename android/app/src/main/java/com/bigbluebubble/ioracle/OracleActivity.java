@@ -26,7 +26,7 @@ public final class OracleActivity extends Activity {
     private static native String[] nativeStoreRequest();
     private static native boolean nativeStoreReply(byte[] data);
     private static native String[][] nativeQuestionRows();
-    private static native String[] nativePredictionRequest(int question,int answer,String device,int survey);
+    private static native String[] nativePredictionRequest(int question,int answer,String device,int survey,boolean retry);
     private static native String[] nativeAnswersRequest(int[] questions);
     private static native String[][] nativeAnswerRows(byte[] xml);
     private static native boolean nativeShowQuestion(int id,int answer);
@@ -136,6 +136,34 @@ public final class OracleActivity extends Activity {
         if(rows==null)throw new IOException("Invalid server response");
         return rows;
     }
+    private void sendPendingPrediction(int qid,int aid,int survey,boolean retry) throws IOException {
+        String[] req=nativePredictionRequest(qid,aid,deviceId,survey,retry);
+        if(req==null)throw new IOException("Invalid prediction request");
+        HttpTransport.Response response=HttpTransport.request(req[0],req[1],1024*1024);
+        if(response.status==200){database.confirmPrediction(qid,survey);return;}
+        if(response.status==400||response.status==409)database.rejectPrediction(qid,survey);
+        throw new IOException("Prediction HTTP "+response.status);
+    }
+    private void retryPendingPredictions() {
+        for(int[] row:database.pendingPredictions()){
+            try{sendPendingPrediction(row[0],row[1],row[2],true);}
+            catch(Exception ex){android.util.Log.w("IOracle","Prediction reconciliation",ex);}
+        }
+    }
+    private void submitPrediction(int qid,int aid,int survey,int wager) throws IOException {
+        for(int[] row:database.pendingPredictions())
+            if(row[0]==qid&&row[2]==survey){
+                if(row[1]!=aid||row[3]!=wager)throw new IOException("A prediction is awaiting confirmation");
+                sendPendingPrediction(qid,aid,survey,true);
+                return;
+            }
+        if(nativePredictionRequest(qid,aid,deviceId,survey,false)==null)
+            throw new IOException("Question expired");
+        database.stagePrediction(qid,aid,survey,wager);
+        // Journaled requests can retry after expiry, but the server still
+        // refuses new submissions after expiry.
+        sendPendingPrediction(qid,aid,survey,true);
+    }
     private void downloadAnswers() throws IOException {
         int[] ids=database.unanswered();
         // The replacement server limits each form to 2048 fields. Keep
@@ -186,6 +214,7 @@ public final class OracleActivity extends Activity {
                     int count = nativeQuestionsReply(questions.body);
                     if (count<0) throw new IOException("Invalid question XML");
                     database.questions(nativeQuestionRows());
+                    retryPendingPredictions();
                     creditClaimRubies();
                     population=restorePopulation();
                     status = "Connected — "+count+" active questions";
@@ -213,7 +242,7 @@ public final class OracleActivity extends Activity {
             runOnUiThread(() -> {
                 connecting=false;
                 connected=result.startsWith("Connected —");
-                if(connected){long now=android.os.SystemClock.elapsedRealtime();nextSettings=now+600000;nextFullPoll=now+(eligibleQuestions==0?30000:21600000L);}
+                if(connected){long now=android.os.SystemClock.elapsedRealtime();nextSettings=now+600000;nextFullPoll=now+((eligibleQuestions==0||database.pendingPredictions().length>0)?30000:21600000L);}
                 if (!connected && !isFinishing() && !isDestroyed())
                     android.widget.Toast.makeText(this,result,android.widget.Toast.LENGTH_LONG).show();
             });
@@ -957,17 +986,14 @@ public final class OracleActivity extends Activity {
         connecting=true;
         new Thread(()->{
             try{
-                String[] request=nativePredictionRequest(qid,answer,deviceId,1);
-                if(request==null)throw new IOException("Question expired");
-                HttpTransport.Response response=HttpTransport.request(request[0],request[1],1024*1024);
-                if(response.status!=200)throw new IOException("Survey HTTP "+response.status);
-                database.predict(qid,answer,1,0);
+                submitPrediction(qid,answer,1,0);
                 runOnUiThread(()->{
                     connecting=false;
                     if(isFinishing()||isDestroyed())return;
                     if(selectedQuestion!=null&&Integer.parseInt(selectedQuestion[0])==qid)showQuestion(row);
                 });
             }catch(Exception e){
+                nextFullPoll=0;
                 notifyUser("Survey failed: "+e.getMessage());
                 runOnUiThread(()->connecting=false);
             }
@@ -982,11 +1008,7 @@ public final class OracleActivity extends Activity {
         connecting=true;
         new Thread(()->{
             try {
-                String[] req=nativePredictionRequest(qid,aid,deviceId,0);
-                if(req==null)throw new IOException("Question expired; refresh questions");
-                HttpTransport.Response response=HttpTransport.request(req[0],req[1],1024*1024);
-                if(response.status!=200)throw new IOException("Prediction HTTP "+response.status);
-                database.predict(qid,aid,0,wager);
+                submitPrediction(qid,aid,0,wager);
                 playSound("bet"+wager);
                 population=restorePopulation();
                 surface.queueEvent(()->nativeShowQuestion(0,-1));
@@ -1001,7 +1023,7 @@ public final class OracleActivity extends Activity {
                     }
                 });
 
-            }catch(Exception e){notifyUser("Prediction failed: "+e.getMessage());}
+            }catch(Exception e){nextFullPoll=0;notifyUser("Prediction failed: "+e.getMessage());}
             finally{runOnUiThread(()->connecting=false);}
         },"OraclePrediction").start();
     }
