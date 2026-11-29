@@ -54,10 +54,12 @@ def load_plant_ids():
     return ids
 
 class OracleServer(ThreadingHTTPServer):
-    def __init__(self, address, database, store_path=None):
+    def __init__(self, address, database, store_path=None, mobile_admin=False):
         self.database = database
         self.store_data = load_store(store_path)
         self.admin_token = secrets.token_urlsafe(32)
+        self.mobile_admin_key = secrets.token_urlsafe(24) if mobile_admin else None
+        self.mobile_admin_session = secrets.token_urlsafe(32) if mobile_admin else None
         with self.db() as db:
             db.executescript("""
                 CREATE TABLE IF NOT EXISTS players(device TEXT PRIMARY KEY,name TEXT NOT NULL);
@@ -119,6 +121,8 @@ class Handler(BaseHTTPRequestHandler):
     def dispatch(self, form):
         path = urlsplit(self.path).path
         endpoint = path.removeprefix("/iOracle/") if path.startswith("/iOracle/") else path.lstrip("/")
+        if path.rstrip("/") == "/mobile-admin":
+            return admin.mobile_dispatch(self,form)
         if path.rstrip("/") == "/admin":
             return admin.dispatch(self,form)
         if endpoint == "store_def.bin":
@@ -239,11 +243,14 @@ def main():
     p.add_argument("--db",type=Path,default=SERVER_DIR/"ioracle-server.db")
     p.add_argument("--demo",action="store_true",help="Seed one synthetic test question")
     p.add_argument("--store",type=Path,help="Override store_def.bin with a locally supplied file")
+    p.add_argument("--mobile-admin",action="store_true",help="Enable authenticated admin access over ADB localhost forwarding")
     a=p.parse_args()
-    with OracleServer((a.host,a.port),a.db,a.store) as server:
+    with OracleServer((a.host,a.port),a.db,a.store,mobile_admin=a.mobile_admin) as server:
         if a.demo: server.seed_demo()
         print(f"I, Oracle development server listening on {a.host}:{a.port}",flush=True)
         print(f"Admin panel: http://127.0.0.1:{server.server_port}/admin",flush=True)
+        if server.mobile_admin_key:
+            print("Mobile admin key (keep private): "+server.mobile_admin_key,flush=True)
         server.serve_forever()
 
 if __name__=="__main__":

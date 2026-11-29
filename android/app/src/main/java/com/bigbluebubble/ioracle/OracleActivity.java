@@ -485,6 +485,63 @@ public final class OracleActivity extends Activity {
         android.media.SoundPool pool=soundPool;
         if(pool!=null && sample!=null)try{pool.play(sample,1,1,1,0,1);}catch(IllegalStateException ignored){}
     }
+    private void showAdminLogin(){
+        android.widget.EditText key=new android.widget.EditText(this);
+        key.setSingleLine(true);
+        key.setInputType(android.text.InputType.TYPE_CLASS_TEXT|android.text.InputType.TYPE_TEXT_VARIATION_PASSWORD);
+        key.setHint("Mobile admin key");
+        new android.app.AlertDialog.Builder(this).setTitle("Server administration")
+            .setMessage("Requires the local server's mobile admin key and ADB reverse on port 9060.")
+            .setView(key).setNegativeButton("Cancel",null)
+            .setPositiveButton("Open",(dialog,which)->{
+                String value=key.getText().toString().trim();
+                if(!value.isEmpty())showAdminDashboard(value);
+            }).show();
+    }
+
+    private void showAdminDashboard(String key){
+        final String url="http://127.0.0.1:9060/mobile-admin";
+        android.webkit.WebView page=new android.webkit.WebView(this);
+        android.webkit.WebSettings settings=page.getSettings();
+        settings.setJavaScriptEnabled(false);
+        settings.setAllowFileAccess(false);
+        settings.setAllowContentAccess(false);
+        settings.setDomStorageEnabled(false);
+        settings.setCacheMode(android.webkit.WebSettings.LOAD_NO_CACHE);
+        page.setWebViewClient(new android.webkit.WebViewClient(){
+            private boolean allowed(android.net.Uri target){
+                return "http".equals(target.getScheme())&&"127.0.0.1".equals(target.getHost())&&
+                    target.getPort()==9060&&"/mobile-admin".equals(target.getPath());
+            }
+            @Override public boolean shouldOverrideUrlLoading(android.webkit.WebView view,android.webkit.WebResourceRequest request){
+                return !allowed(request.getUrl());
+            }
+            @Override public boolean shouldOverrideUrlLoading(android.webkit.WebView view,String target){
+                return !allowed(android.net.Uri.parse(target));
+            }
+        });
+        android.app.Dialog dialog=new android.app.Dialog(this,android.R.style.Theme_Material_NoActionBar);
+        android.widget.LinearLayout layout=new android.widget.LinearLayout(this);
+        layout.setOrientation(android.widget.LinearLayout.VERTICAL);
+        android.widget.Button close=new android.widget.Button(this);
+        close.setText("Close admin");
+        close.setOnClickListener(v->dialog.dismiss());
+        layout.addView(close);
+        layout.addView(page,new android.widget.LinearLayout.LayoutParams(-1,0,1));
+        dialog.setContentView(layout);
+        dialog.setOnDismissListener(d->{
+            page.stopLoading();
+            page.destroy();
+            android.webkit.CookieManager.getInstance().setCookie(url,"oracle_admin=; Path=/mobile-admin; Max-Age=0");
+            immersive();
+        });
+        dialog.show();
+        try{
+            String body="action=login&key="+java.net.URLEncoder.encode(key,"UTF-8");
+            page.postUrl(url,body.getBytes(StandardCharsets.UTF_8));
+        }catch(Exception e){dialog.dismiss();notifyUser("Admin login could not start.");}
+    }
+
     private void showGameMenu(){
         panel("Menu",new String[]{"Active questions","My predictions","Refresh questions","More options"},new int[]{100,101,102,103});
     }
@@ -495,7 +552,8 @@ public final class OracleActivity extends Activity {
         else if(action==102)connect();
         else if(action==103)panel("Options",new String[]{"Leaderboards","Claim rewards","Submit question","Settings"},new int[]{129,106,107,130});
         else if(action==129)panel("Leaderboards",new String[]{"Weekly leaderboard","Monthly leaderboard"},new int[]{104,105});
-        else if(action==130)panel("Settings",new String[]{"Music: "+(musicEnabled?"On":"Off"),"Sound: "+(soundEnabled?"On":"Off"),"Replay tutorial"},new int[]{131,132,133});
+        else if(action==130)panel("Settings",new String[]{"Music: "+(musicEnabled?"On":"Off"),"Sound: "+(soundEnabled?"On":"Off"),"Replay tutorial","Admin access"},new int[]{131,132,133,136});
+        else if(action==136)showAdminLogin();
         else if(action==131){
             musicEnabled=!musicEnabled;
             getSharedPreferences("oracle",MODE_PRIVATE).edit().putBoolean("music_enabled",musicEnabled).apply();

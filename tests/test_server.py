@@ -5,7 +5,8 @@ import re
 import tempfile
 import threading
 import unittest
-from urllib.request import urlopen, Request
+from urllib.request import urlopen, Request, build_opener, HTTPCookieProcessor
+from http.cookiejar import CookieJar
 from urllib.error import HTTPError
 import xml.etree.ElementTree as ET
 import sys
@@ -31,6 +32,44 @@ class ServerTest(unittest.TestCase):
             self.assertEqual(result.returncode,0,result.stderr)
             self.assertTrue((folder/"test.db").is_file())
             self.assertFalse((root/"test.db").exists())
+
+    def test_mobile_admin(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            for enabled in (False,True):
+                with OracleServer(("127.0.0.1",0),str(pathlib.Path(tmp)/"test.db"),mobile_admin=enabled) as server:
+                    thread=threading.Thread(target=server.serve_forever,daemon=True)
+                    thread.start()
+                    url=f"http://127.0.0.1:{server.server_port}/mobile-admin"
+                    opener=build_opener(HTTPCookieProcessor(CookieJar()))
+                    def post(**form):
+                        return opener.open(Request(url,data=urlencode(form).encode()),timeout=5)
+                    try:
+                        with self.assertRaises(HTTPError) as bad:
+                            opener.open(url,timeout=5)
+                        self.assertEqual(bad.exception.code,403)
+                        with self.assertRaises(HTTPError) as bad:
+                            post(action="login",key="wrong")
+                        self.assertEqual(bad.exception.code,403)
+                        if not enabled:
+                            continue
+                        with post(action="login",key=server.mobile_admin_key) as reply:
+                            page=reply.read().decode()
+                        self.assertIn('action="/mobile-admin"',page)
+                        token=re.search(r'name="csrf" value="([^"]+)"',page).group(1)
+                        with self.assertRaises(HTTPError) as bad:
+                            post(action="create",csrf="wrong")
+                        self.assertEqual(bad.exception.code,403)
+                        with post(action="create",csrf=token,question="Mobile question?",a1="Yes",a2="No",category=5,type=0,hours=1) as reply:
+                            self.assertIn("Mobile question?",reply.read().decode())
+                        with self.assertRaises(HTTPError) as bad:
+                            opener.open(Request(url,headers={"Host":"example.invalid"}),timeout=5)
+                        self.assertEqual(bad.exception.code,403)
+                        with self.assertRaises(HTTPError) as bad:
+                            urlopen(Request(url,data=urlencode(dict(action="close",qid=1,csrf=token)).encode()),timeout=5)
+                        self.assertEqual(bad.exception.code,403)
+                    finally:
+                        server.shutdown()
+                        thread.join()
 
     def test_protocol(self):
         with tempfile.TemporaryDirectory() as tmp:

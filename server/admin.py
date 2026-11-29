@@ -4,6 +4,7 @@ from urllib.parse import urlsplit
 import hmac
 import time
 import math
+from http.cookies import SimpleCookie, CookieError
 
 DEFAULT_SETTINGS = {"ShowAds":0, "QuestionCost":10, "PercentSpawnCap":100, "LoveFactorDenom":1}
 
@@ -32,20 +33,53 @@ def create_question(db,text,options,category,kind,hours):
                       (text,category,int(time.time())+hours*3600,kind))
     db.executemany("INSERT INTO options VALUES(?,?,?)",[(cursor.lastrowid,i+1,x) for i,x in enumerate(options)])
 
-def dispatch(handler,form):
+def local_request(handler):
     port=handler.server.server_port
-    if handler.client_address[0] not in ("127.0.0.1","::1") or handler.headers.get("Host") not in (f"127.0.0.1:{port}",f"localhost:{port}",f"[::1]:{port}"):
-        return handler.send_error(403,"Admin panel is localhost-only")
-    if handler.command=="GET":
-        return render(handler)
+    return (handler.client_address[0] in ("127.0.0.1","::1") and
+            handler.headers.get("Host") in (f"127.0.0.1:{port}",f"localhost:{port}",f"[::1]:{port}"))
+
+def mobile_dispatch(handler,form):
+    if not handler.server.mobile_admin_key or not local_request(handler):
+        return handler.send_error(403,"Mobile admin disabled or not connected through localhost")
+    if handler.command=="POST" and form.get("action")==["login"]:
+        try:
+            key=field(form,"key","")
+            accepted=hmac.compare_digest(key.encode("utf-8"),handler.server.mobile_admin_key.encode("ascii"))
+        except (ValueError,UnicodeError):
+            accepted=False
+        if not accepted:
+            return handler.send_error(403,"Invalid mobile admin key")
+        handler.send_response(303)
+        handler.send_header("Location","/mobile-admin")
+        handler.send_header("Set-Cookie","oracle_admin="+handler.server.mobile_admin_session+
+                            "; Path=/mobile-admin; HttpOnly; SameSite=Strict")
+        handler.send_header("Cache-Control","no-store")
+        handler.end_headers()
+        return
     try:
-        if not hmac.compare_digest(field(form,"csrf",""),handler.server.admin_token):
+        cookies=SimpleCookie(handler.headers.get("Cookie",""))
+        session=cookies["oracle_admin"].value if "oracle_admin" in cookies else ""
+        accepted=hmac.compare_digest(session.encode("utf-8"),handler.server.mobile_admin_session.encode("ascii"))
+    except (CookieError,ValueError,UnicodeError):
+        accepted=False
+    if not accepted:
+        return handler.send_error(403,"Mobile admin login required")
+    return dispatch(handler,form,mobile=True)
+
+def dispatch(handler,form,mobile=False):
+    if not local_request(handler):
+        return handler.send_error(403,"Admin panel is localhost-only")
+    route="/mobile-admin" if mobile else "/admin"
+    if handler.command=="GET":
+        return render(handler,route)
+    try:
+        if not hmac.compare_digest(field(form,"csrf","").encode("utf-8"),handler.server.admin_token.encode("ascii")):
             return handler.send_error(403,"Invalid form token")
         action=field(form,"action")
         with handler.server.db() as db:
             if action in ("create","approve"):
-                category=number(form,"category",0,1000,"1")
-                kind=number(form,"type",0,1000,"0")
+                category=number(form,"category",0,5,"1")
+                kind=number(form,"type",0,1,"0")
                 hours=number(form,"hours",1,8760,"24")
                 if action=="create":
                     text=field(form,"question")
@@ -107,16 +141,16 @@ def dispatch(handler,form):
     except (KeyError,ValueError,OverflowError) as e:
         return handler.send_error(400,str(e))
     handler.send_response(303)
-    handler.send_header("Location","/admin")
+    handler.send_header("Location",route)
     handler.send_header("Cache-Control","no-store")
     handler.end_headers()
 
-def render(handler):
+def render(handler,route="/admin"):
     def e(value): return escape(str(value),quote=True)
     def form(action,body):
-        return f'<form method="post" action="/admin"><input type="hidden" name="csrf" value="{e(handler.server.admin_token)}"><input type="hidden" name="action" value="{action}">{body}</form>'
+        return f'<form method="post" action="{route}"><input type="hidden" name="csrf" value="{e(handler.server.admin_token)}"><input type="hidden" name="action" value="{action}">{body}</form>'
     def meta():
-        return '<div class="fields"><label>Category ID<input name="category" type="number" value="1" min="0" required></label><label>Type ID<input name="type" type="number" value="0" min="0" required></label><label>Expires in hours<input name="hours" type="number" value="24" min="1" required></label></div>'
+        return '<div class="fields"><label>Category<select name="category"><option value="0">Sports</option><option value="1" selected>Financial</option><option value="2">Movies</option><option value="3">Weather</option><option value="4">Music</option><option value="5">Pop culture</option></select></label><label>Type<select name="type"><option value="0">Future prediction</option><option value="1">Survey</option></select></label><label>Expires in hours<input name="hours" type="number" value="24" min="1" required></label></div>'
     with handler.server.db() as db:
         stats={table:db.execute("SELECT COUNT(*) FROM "+table).fetchone()[0] for table in ("players","questions","predictions","submissions")}
         settings=dict(DEFAULT_SETTINGS)
@@ -157,7 +191,7 @@ def render(handler):
     config=form("settings",'<div class="fields">'+"".join(f'<label>{e(k)}<input type="number" name="{e(k)}" value="{int(v)}" min="0" required></label>' for k,v in settings.items() if k in DEFAULT_SETTINGS)+'</div><button>Save settings</button>')
     page=f"""<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>I, Oracle Admin</title><style>
 *{{box-sizing:border-box}}body{{font:16px system-ui,sans-serif;background:#111a20;color:#ebf3f0;margin:0}}main{{max-width:1050px;margin:auto;padding:24px}}h1{{margin:0}}h2{{margin-top:32px}}h3{{margin:0 0 6px}}.muted,span{{color:#a4b9bb}}.stats,.fields{{display:grid;grid-template-columns:repeat(auto-fit,minmax(160px,1fr));gap:12px}}.stats div,article{{background:#1c2a30;border:1px solid #34464b;border-radius:12px;padding:16px;margin:12px 0}}.stats strong{{display:block;font-size:1.6rem}}label{{display:block;margin:8px 0}}input,select{{display:block;width:100%;padding:9px;margin-top:4px;background:#101b20;color:white;border:1px solid #52666b;border-radius:6px}}button{{background:#83d1aa;color:#10291d;border:0;border-radius:7px;padding:10px 15px;font-weight:650;margin:9px 0;cursor:pointer}}button.secondary{{background:#364b52;color:#eaf3f4}}a{{color:#a4e7bf}}form{{margin:8px 0}}
-</style></head><body><main><h1>I, Oracle · Admin</h1><p class="muted">Local server management · this PC only</p><nav><a href="#create">Create question</a> · <a href="#questions">Questions</a> · <a href="#submissions">Submissions</a> · <a href="#settings">Settings</a> · <a href="#players">Players &amp; rewards</a> · <a href="#plants">Plants</a></nav><div class="stats">{cards}</div><h2 id="create">Create a question</h2><article>{create}</article><h2 id="questions">Questions &amp; results</h2>{''.join(questions) or '<p>No questions yet.</p>'}<h2 id="submissions">Player submissions</h2>{''.join(submissions) or '<p>No pending submissions.</p>'}<h2 id="settings">Game settings</h2><article>{config}</article><h2 id="players">Players &amp; rewards</h2>{''.join(players) or '<p>No players yet.</p>'}<h2 id="plants">Plant tuning</h2><p class="muted">Local values, not recovered historical balance.</p>{''.join(plants)}<p class="muted">Category and type values are original protocol IDs. Clients receive changes on refresh.</p></main></body></html>"""
+</style></head><body><main><h1>I, Oracle · Admin</h1><p class="muted">Local server management · localhost only</p><nav><a href="#create">Create question</a> · <a href="#questions">Questions</a> · <a href="#submissions">Submissions</a> · <a href="#settings">Settings</a> · <a href="#players">Players &amp; rewards</a> · <a href="#plants">Plants</a></nav><div class="stats">{cards}</div><h2 id="create">Create a question</h2><article>{create}</article><h2 id="questions">Questions &amp; results</h2>{''.join(questions) or '<p>No questions yet.</p>'}<h2 id="submissions">Player submissions</h2>{''.join(submissions) or '<p>No pending submissions.</p>'}<h2 id="settings">Game settings</h2><article>{config}</article><h2 id="players">Players &amp; rewards</h2>{''.join(players) or '<p>No players yet.</p>'}<h2 id="plants">Plant tuning</h2><p class="muted">Local values, not recovered historical balance.</p>{''.join(plants)}<p class="muted">Category and type values are original protocol IDs. Clients receive changes on refresh.</p></main></body></html>"""
     data=page.encode("utf-8")
     handler.send_response(200)
     handler.send_header("Content-Type","text/html; charset=utf-8")
@@ -165,5 +199,6 @@ def render(handler):
     handler.send_header("Cache-Control","no-store")
     handler.send_header("X-Content-Type-Options","nosniff")
     handler.send_header("X-Frame-Options","DENY")
+    handler.send_header("Content-Security-Policy","default-src 'none'; style-src 'unsafe-inline'; form-action 'self'; base-uri 'none'; frame-ancestors 'none'")
     handler.end_headers()
     handler.wfile.write(data)

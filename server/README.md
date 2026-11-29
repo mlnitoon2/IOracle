@@ -16,6 +16,22 @@ If you use a Git checkout, stop the server with Ctrl+C and run `server\start.bat
 
 Run `python server.py` from this folder, then open [http://127.0.0.1:9060/admin](http://127.0.0.1:9060/admin) on the server PC. Create questions with 2–4 answers, choose category/type IDs and expiry, approve or reject player submissions, see prediction counts, close and resolve questions, change settings, designate masters, queue ruby rewards, and edit the 12 plant records. Resolving inserts an immutable answer key and closes the question. The page is localhost-only; LAN players cannot access it. No public Internet exposure is supported.
 
+### In-game admin access (Pass 30)
+
+The same server dashboard is now available from **Menu → More options → Settings → Admin access**. It is a development feature, not recovered original game UI. It is disabled by default. On the server PC, stop the running server and start:
+
+```cmd
+python server.py --mobile-admin
+```
+
+Connect your Android device over authorized USB debugging and run:
+
+```cmd
+adb reverse tcp:9060 tcp:9060
+```
+
+Enter the mobile admin key printed by the server into the game. The key changes on every server restart; it is not stored by the client. The dashboard uses a session cookie and the existing CSRF validation. It accepts requests only from localhost and cannot be reached directly over LAN. Use the default 9060 port, keep the key private, and enable USB debugging only for trusted devices. Close the admin dashboard to clear the mobile cookie. To disable access, restart the server without the flag and remove the forwarding with `adb reverse --remove tcp:9060`. The normal PC admin panel and gameplay endpoints are unchanged.
+
 For Android testing, create an active question, connect to the server and press Continue on the welcome screen. The first real questioner should sprout and display a question mark. Tap the questioner to predict. A fresh database with no active questions cannot produce a questioner; publish a question and refresh. Refresh questions after publishing, select an answer, submit a prediction, then resolve the question in the admin panel and select My predictions on the device. The Android database uses the original four table definitions. The original-asset question and wager panels are connected; the world, population replay and some menus remain testing adapters.
 
 ## Request and response reference
