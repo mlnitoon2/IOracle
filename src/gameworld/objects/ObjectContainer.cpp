@@ -262,11 +262,9 @@ namespace game::objects {
                 return;
             }
     }
-    int ObjectContainer::maxNumPeople(const PersistentData& data) const {
+    int ObjectContainer::maxNumPeople(PersistentData& data) const {
         std::int64_t cap = 100;
-        // getPlantStoreInfo is an original non-const export; this adapter
-        // computes capacity from the portable catalog in GameWorldContext instead.
-        auto& catalog = const_cast<PersistentData&>(data);
+        auto& catalog=data;
         for (const auto& p : plants_)
             cap += std::max(0, catalog.getPlantStoreInfo(p->state().type).pop);
         return static_cast<int>(std::min<std::int64_t>(cap, 2147483647));
@@ -274,16 +272,23 @@ namespace game::objects {
     void ObjectContainer::moveFollowers(float delta) {
         if (!std::isfinite(delta) || delta < 0)
             return;
-        Pathfinder2D::PathWorld grid(32, 32);
-        grid.setArea(static_cast<Pathfinder2D::TILE_TYPE>(3), 0, 0, 32, 32);
-        std::vector<std::pair<int, int>> free;
-        for (auto [x, y] : land_)
-            if ((x != 0 || y != 0) && plantPlaceable(x, y)) {
-                free.emplace_back(x, y);
-                grid.setArea(static_cast<Pathfinder2D::TILE_TYPE>(1), x, y, 1, 1);
+        std::set<std::pair<int,int>> occupied{{0,0}};
+        for(const auto& plant:plants_){
+            auto p=plant->state();occupied.emplace(p.x,p.y);
+        }
+        // Avoid rebuilding A* obstacle data for every frame.
+        if(land_!=movementLand_ || occupied!=movementOccupied_){
+            movementLand_=land_;movementOccupied_=std::move(occupied);
+            movementGrid_.setArea(static_cast<Pathfinder2D::TILE_TYPE>(3),0,0,32,32);
+            walkable_.clear();
+            for(auto [x,y]:land_)if(!movementOccupied_.count({x,y})){
+                walkable_.emplace_back(x,y);
+                movementGrid_.setArea(static_cast<Pathfinder2D::TILE_TYPE>(1),x,y,1,1);
             }
-        if (free.empty())
-            return;
+        }
+        auto& grid=movementGrid_;
+        auto& free=walkable_;
+        if(free.empty())return;
         auto random = [](std::uint32_t& state) {
             state = state * 1664525u + 1013904223u;
             return state;

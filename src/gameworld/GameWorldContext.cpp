@@ -194,6 +194,7 @@ namespace game {
             auto* p = objects_.addQuestionPerson(qid, objects::QUESTION_WAITING);
             p->setCategory(category);
             p->setQuestionMarkVisible(true);
+            objects_.moveFollowers(0);
             data_.removeQuestionID(qid);
             checkForNewQuestions();
             break;

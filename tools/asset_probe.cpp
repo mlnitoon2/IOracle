@@ -260,13 +260,13 @@ int main(int argc, char** argv) {
         green.x = 4;
         world.updateFollowers({red, green});
         auto moved = world.frame().pixels;
-        bool changed = false;
+        bool motionChanged = false;
         for (size_t i = 0; i < moved.size(); ++i)
             if (moved[i].r != colored[i].r || moved[i].g != colored[i].g) {
-                changed = true;
+                motionChanged = true;
                 break;
             }
-        if (!changed)
+        if (!motionChanged)
             return 33;
         std::cout << "Live colored followers, denomination sprites and movement passed\n";
         return 0;
