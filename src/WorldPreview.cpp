@@ -28,7 +28,9 @@ namespace game {
     }
     void WorldPreview::load(const std::filesystem::path& root) {
         root_ = root;
-        menu_.reset(); menuImage_.reset(); menuQuestion_ = -1;
+        menu_.reset();
+        menuImage_.reset();
+        menuQuestion_ = -1;
         ground_.load(root, "sprite_sheets/bg.xml");
         people_.load(root, "sprite_sheets/spritesheet.xml");
         plants_.load(root, "sprite_sheets/plants_0_13.xml");
@@ -67,76 +69,89 @@ namespace game {
         buttons_.submit(graphics_, "menubutton_idle", 138, 423, .5f, 10);
         graphics_.RenderScreen(frame_);
         if (!question) {
-            menu_.reset(); menuImage_.reset(); menuQuestion_ = -1;
+            menu_.reset();
+            menuImage_.reset();
+            menuQuestion_ = -1;
             return frame_;
         }
         if (!menuImage_ || menuQuestion_ != question->id) {
             // Adapt the recovered question.xml / template_question_archive
             // layout to the existing portable runtime. Full Lua is not yet bound.
-            if (question->answers.empty() || question->answers.size()>4)
+            if (question->answers.empty() || question->answers.size() > 4)
                 throw std::runtime_error("Unsupported question answer count");
             std::ostringstream xml;
             xml << "<menu name='question'>";
-            auto panel = [&](const std::string& name, int y, int height,
-                             const char* box, bool touch) {
+            auto panel = [&](const std::string& name, int y, int height, const char* box,
+                             bool touch) {
                 xml << "<boxComponent name='" << name << "_box' boxName='" << box
-                    << "' absoluteX='40' absoluteY='" << y
-                    << "' width='560' height='" << height << "' priority='20'/>"
-                    << "<textComponent name='" << name
-                    << "' font='iOracle_font' alignment='1' size='0.9' autoScale='1' multiline='1' verticalCenter='1'"
-                    << " absoluteX='78' absoluteY='" << y+12
-                    << "' width='484' height='" << height-24 << "' priority='0'/>";
+                    << "' absoluteX='40' absoluteY='" << y << "' width='560' height='" << height
+                    << "' priority='20'/>" << "<textComponent name='" << name
+                    << "' font='iOracle_font' alignment='1' size='0.9' autoScale='1' multiline='1' "
+                       "verticalCenter='1'"
+                    << " absoluteX='78' absoluteY='" << y + 12 << "' width='484' height='"
+                    << height - 24 << "' priority='0'/>";
                 if (touch)
                     xml << "<touchComponent name='" << name << "_touch' absoluteX='40' absoluteY='"
                         << y << "' width='560' height='" << height
-                        << "' priority='-10'><event name='onTouchUp' params='component, element'>select</event></touchComponent>";
+                        << "' priority='-10'><event name='onTouchUp' params='component, "
+                           "element'>select</event></touchComponent>";
             };
-            panel("contents",70,180,"boxes/textbox_green.xml",false);
-            for (size_t i=0;i<question->answers.size();++i)
-                panel("answer"+std::to_string(i),280+int(i)*135,124,
-                      "boxes/textbox_purple_oneline.xml",true);
-            panel("back",830,100,"boxes/textbox_blue.xml",true);
+            panel("contents", 70, 180, "boxes/textbox_green.xml", false);
+            for (size_t i = 0; i < question->answers.size(); ++i)
+                panel("answer" + std::to_string(i), 280 + int(i) * 135, 124,
+                      "boxes/textbox_purple_oneline.xml", true);
+            panel("back", 830, 100, "boxes/textbox_blue.xml", true);
             xml << "</menu>";
-            auto runtime=std::make_unique<sys::menu_redux::MenuRuntime>(root_);
-            runtime->resize(640,960);
+            auto runtime = std::make_unique<sys::menu_redux::MenuRuntime>(root_);
+            runtime->resize(640, 960);
             runtime->load(sys::res::parseXML(xml.str()));
-            runtime->node(runtime->find(1,"contents")).set("text",question->text);
-            runtime->node(runtime->find(1,"back")).set("text",std::string("Back"));
-            for(size_t i=0;i<question->answers.size();++i)
-                runtime->node(runtime->find(1,"answer"+std::to_string(i))).set("text",question->answers[i].text);
+            runtime->node(runtime->find(1, "contents")).set("text", question->text);
+            runtime->node(runtime->find(1, "back")).set("text", std::string("Back"));
+            for (size_t i = 0; i < question->answers.size(); ++i)
+                runtime->node(runtime->find(1, "answer" + std::to_string(i)))
+                    .set("text", question->answers[i].text);
             std::vector<int> ids;
-            for(const auto& a:question->answers)ids.push_back(a.id);
-            runtime->nativeEvent=[this,ids](auto& m,unsigned id,const std::string& event){
-                if(event!="onTouchUp")return false;
-                const auto& name=m.node(id).name;
-                if(name=="back_touch")menuAction_=-2;
-                else for(size_t i=0;i<ids.size();++i)
-                    if(name=="answer"+std::to_string(i)+"_touch")menuAction_=ids[i];
+            for (const auto& a : question->answers)
+                ids.push_back(a.id);
+            runtime->nativeEvent = [this, ids](auto& m, unsigned id, const std::string& event) {
+                if (event != "onTouchUp")
+                    return false;
+                const auto& name = m.node(id).name;
+                if (name == "back_touch")
+                    menuAction_ = -2;
+                else
+                    for (size_t i = 0; i < ids.size(); ++i)
+                        if (name == "answer" + std::to_string(i) + "_touch")
+                            menuAction_ = ids[i];
                 return true;
             };
             runtime->initialize();
-            auto image=std::make_shared<Image>(640,960,Color{0,0,0,105});
+            auto image = std::make_shared<Image>(640, 960, Color{0, 0, 0, 105});
             runtime->submit(graphics_);
             graphics_.RenderScreen(*image);
-            if(!runtime->diagnostics.empty())
+            if (!runtime->diagnostics.empty())
                 throw std::runtime_error(runtime->diagnostics.front());
-            menu_=std::move(runtime);
-            menuImage_=std::move(image);
-            menuQuestion_=question->id;
+            menu_ = std::move(runtime);
+            menuImage_ = std::move(image);
+            menuQuestion_ = question->id;
         }
         GfxSprite overlay;
         overlay.init(menuImage_);
-        overlay.SetScale(.5f,.5f);
+        overlay.SetScale(.5f, .5f);
         graphics_.submit(overlay);
         graphics_.RenderScreen(frame_);
         return frame_;
     }
-    int WorldPreview::touch(float x,float y,int phase) {
-        if (!menu_) return phase==1 && x>=0 && y>=0 ? -3 : -1;
-        menuAction_=-1;
-        if(phase==0)menu_->touchDown(x,y);
-        else if(phase==1)menu_->touchUp(x,y);
-        else if(phase==2)menu_->touchCancel();
+    int WorldPreview::touch(float x, float y, int phase) {
+        if (!menu_)
+            return phase == 1 && x >= 0 && y >= 0 ? -3 : -1;
+        menuAction_ = -1;
+        if (phase == 0)
+            menu_->touchDown(x, y);
+        else if (phase == 1)
+            menu_->touchUp(x, y);
+        else if (phase == 2)
+            menu_->touchCancel();
         return menuAction_;
     }
 } // namespace game

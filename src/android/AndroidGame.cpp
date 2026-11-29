@@ -313,33 +313,43 @@ Java_com_bigbluebubble_ioracle_OracleActivity_nativeAnswerRows(JNIEnv* env, jcla
 
 extern "C" JNIEXPORT jboolean JNICALL
 Java_com_bigbluebubble_ioracle_OracleActivity_nativeShowQuestion(JNIEnv*, jclass, jint id) {
-    if (!world || !worldReady.load()) return JNI_FALSE;
-    if (id==0) { selectedQuestion.reset(); world->frame(); return JNI_TRUE; }
+    if (!world || !worldReady.load())
+        return JNI_FALSE;
+    if (id == 0) {
+        selectedQuestion.reset();
+        world->frame();
+        return JNI_TRUE;
+    }
     std::lock_guard<std::mutex> lock(networkMutex);
-    for(const auto& q:downloadedQuestions) {
-        if(q.id!=id || q.expires<=gameWorld.toolBox().getServerTime())continue;
+    for (const auto& q : downloadedQuestions) {
+        if (q.id != id || q.expires <= gameWorld.toolBox().getServerTime())
+            continue;
         try {
             world->frame(&q);
-            selectedQuestion=q;
+            selectedQuestion = q;
             return JNI_TRUE;
-        } catch(const std::exception& e) {
-            __android_log_print(ANDROID_LOG_WARN,"IOracle","Question menu: %s",e.what());
+        } catch (const std::exception& e) {
+            __android_log_print(ANDROID_LOG_WARN, "IOracle", "Question menu: %s", e.what());
             selectedQuestion.reset();
             return JNI_FALSE;
         }
     }
     return JNI_FALSE;
 }
-extern "C" JNIEXPORT jint JNICALL
-Java_com_bigbluebubble_ioracle_OracleActivity_nativeMenuTouch(JNIEnv*, jclass, jfloat x, jfloat y, jint phase) {
-    if(!world || !worldReady.load() || !startup || startup->phase()!=iOracleStartup::Phase::Ready)
+extern "C" JNIEXPORT jint JNICALL Java_com_bigbluebubble_ioracle_OracleActivity_nativeMenuTouch(
+    JNIEnv*, jclass, jfloat x, jfloat y, jint phase) {
+    if (!world || !worldReady.load() || !startup ||
+        startup->phase() != iOracleStartup::Phase::Ready)
         return -1;
     try {
-        int action=world->touch(x,y,phase);
-        if(action==-2){selectedQuestion.reset();world->frame();}
+        int action = world->touch(x, y, phase);
+        if (action == -2) {
+            selectedQuestion.reset();
+            world->frame();
+        }
         return action;
-    }catch(const std::exception& e){
-        __android_log_print(ANDROID_LOG_WARN,"IOracle","Touch: %s",e.what());
+    } catch (const std::exception& e) {
+        __android_log_print(ANDROID_LOG_WARN, "IOracle", "Touch: %s", e.what());
         return -1;
     }
 }
