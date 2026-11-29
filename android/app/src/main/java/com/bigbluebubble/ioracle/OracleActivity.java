@@ -27,7 +27,12 @@ public final class OracleActivity extends Activity {
     private static native String[] nativeAnswersRequest(int[] questions);
     private static native String[][] nativeAnswerRows(byte[] xml);
     private static native boolean nativeShowQuestion(int id,int answer);
-    private static native int nativeMenuTouch(float x,float y,int phase,int width,int height);
+    private static native int nativeMenuTouch(float x,float y,int phase,int width,int height,boolean placing);
+    private static native String[][] nativePlantCatalog();
+    private static native boolean nativeRestorePlants(long[] state);
+    private static native long[] nativePlantAction(int type,int x,int y,long balance);
+    private volatile boolean plantSaveReady;
+    private int plantToPlace=-1,plantPrice=0;
     private String[] selectedQuestion;
     private int selectedAnswer=-1;
     private static native long nativeRestorePopulation(int[] history);
@@ -149,6 +154,17 @@ public final class OracleActivity extends Activity {
                 @Override public void onSurfaceCreated(GL10 gl, EGLConfig config) {
                     String error = nativeStart(root.getAbsolutePath());
                     if (error != null) runOnUiThread(() -> showError(error));
+                    else if(!plantSaveReady){
+                        try{
+                            android.content.SharedPreferences prefs=getSharedPreferences("oracle",MODE_PRIVATE);
+                            String saved=prefs.getString("plants_v1","");
+                            String[] parts=saved.isEmpty()?new String[0]:saved.split(",");
+                            long[] state=new long[parts.length+1];state[0]=prefs.getLong("rubies",0);
+                            for(int i=0;i<parts.length;i++)state[i+1]=Long.parseLong(parts[i]);
+                            plantSaveReady=nativeRestorePlants(state);
+                        }catch(Exception e){plantSaveReady=false;}
+                        if(!plantSaveReady)notifyUser("Plant save could not be restored; purchases disabled.");
+                    }
                 }
                 @Override public void onSurfaceChanged(GL10 gl, int w, int h) {
                     width = w; height = h;
@@ -166,12 +182,27 @@ public final class OracleActivity extends Activity {
                 if(phase<0 || v.getWidth()==0 || v.getHeight()==0)return true;
                 float x=event.getX(),y=event.getY();
                 int width=v.getWidth(),height=v.getHeight();
+                boolean placing=plantToPlace>=0;
                 surface.queueEvent(()->{
-                    int result=nativeMenuTouch(x,y,phase,width,height);
+                    int result=nativeMenuTouch(x,y,phase,width,height,placing);
                     if(phase!=1)return;
                     runOnUiThread(()->{
                         if(isFinishing()||isDestroyed())return;
-                        if(result==-3){selectedQuestion=null;showGameMenu();}
+                        if(result<=-3000 && result>=-3063){if(plantToPlace<0)plantAction(-1,-3000-result,0);}
+                        else if(result<=-1000 && result>=-2023 && plantToPlace>=0){
+                            int cell=-1000-result,type=plantToPlace,price=plantPrice;
+                            new android.app.AlertDialog.Builder(this).setTitle("Place plant?")
+                                .setMessage("Plant "+(type+1)+" · "+price+" rubies")
+                                .setNegativeButton("Choose another tile",null)
+                                .setNeutralButton("Cancel placement",(d,i)->plantToPlace=-1)
+                                .setPositiveButton("Buy",(d,i)->{plantToPlace=-1;plantAction(type,cell/32,cell%32);}).show();
+                        }else if(result==-3){
+                            selectedQuestion=null;
+                            if(plantToPlace>=0){
+                                new android.app.AlertDialog.Builder(this).setMessage("Tap an empty grass tile to place your plant.")
+                                    .setPositiveButton("Continue",null).setNegativeButton("Cancel placement",(d,i)->plantToPlace=-1).show();
+                            }else showGameMenu();
+                        }
                         else if(result==-2)selectedQuestion=null;
                         else if(result<=-11 && result>=-15 && selectedQuestion!=null && selectedAnswer>=0){
                             predict(Integer.parseInt(selectedQuestion[0]),selectedAnswer,-10-result);
@@ -198,10 +229,49 @@ public final class OracleActivity extends Activity {
 
     private void showGameMenu() {
         new android.app.AlertDialog.Builder(this).setTitle("I, Oracle — "+Math.max(0,population)+" followers · "+rubies+" rubies")
-            .setItems(new String[]{"Active questions","My predictions","Refresh questions","Weekly leaderboard","Monthly leaderboard","Claim rewards","Submit question"},(d,i)->{
+            .setItems(new String[]{"Active questions","My predictions","Refresh questions","Weekly leaderboard","Monthly leaderboard","Claim rewards","Submit question","Plant store"},(d,i)->{
                 if(i==0)showQuestions();else if(i==1)refreshAnswers();else if(i==2)connect();
-                else if(i==3||i==4)showAux(i==3?7:30,null);else if(i==5)showAux(2,null);else submitQuestion();
+                else if(i==3||i==4)showAux(i==3?7:30,null);else if(i==5)showAux(2,null);else if(i==6)submitQuestion();else showPlants();
             }).show();
+    }
+    private void showPlants(){
+        if(connecting || !plantSaveReady)return;
+        String[][] rows=nativePlantCatalog();
+        if(rows==null || rows.length==0){notifyUser("Plant catalog unavailable. Refresh questions to reconnect.");return;}
+        String[] labels=new String[rows.length];
+        for(int i=0;i<rows.length;i++){
+            String[] row=rows[i];
+            labels[i]="Plant "+(Integer.parseInt(row[0])+1)+" — "+row[1]+" rubies\nPopulation: "+row[2]+" · "+row[3]+" rubies every "+row[4]+"s";
+        }
+        new android.app.AlertDialog.Builder(this).setTitle("Plant store — "+rubies+" rubies").setItems(labels,(d,i)->{
+            int price=Integer.parseInt(rows[i][1]);
+            if(rubies<price){notifyUser("Not enough rubies.");return;}
+            plantToPlace=Integer.parseInt(rows[i][0]);plantPrice=price;
+            notifyUser("Tap an empty grass tile to place your plant.");
+        }).setNegativeButton("Back",null).show();
+    }
+    private void plantAction(int type,int x,int y){
+        if(connecting || !plantSaveReady)return;
+        connecting=true;
+        final long balance=rubies;
+        surface.queueEvent(()->{
+            long[] before=nativePlantAction(-2,0,0,balance);
+            long[] after=before==null?null:nativePlantAction(type,x,y,balance);
+            String message="Plant unavailable or insufficient rubies.";
+            if(after!=null){
+                StringBuilder saved=new StringBuilder();
+                for(int i=1;i<after.length;i++){if(i>1)saved.append(',');saved.append(after[i]);}
+                if(getSharedPreferences("oracle",MODE_PRIVATE).edit().putString("plants_v1",saved.toString())
+                    .putLong("rubies",after[0]).commit()){
+                    rubies=after[0];message=type<0?"Collected "+(after[0]-balance)+" rubies":"Plant purchased.";
+                }else{
+                    plantSaveReady=nativeRestorePlants(before);
+                    message="Save failed; plant action rolled back.";
+                }
+            }
+            notifyUser(message);
+            runOnUiThread(()->connecting=false);
+        });
     }
     private void submitQuestion(){
         android.widget.LinearLayout layout=new android.widget.LinearLayout(this);
@@ -244,6 +314,7 @@ public final class OracleActivity extends Activity {
                     for(String[] row:rows){amount=Math.addExact(amount,Long.parseLong(row[0]));lines.add("+"+row[0]+" rubies — "+row[1]);}
                     if(amount>0){
                         long updated=Math.addExact(rubies,amount);
+                        if(updated>Integer.MAX_VALUE)throw new IOException("Ruby balance exceeds original integer range");
                         if(!getSharedPreferences("oracle",MODE_PRIVATE).edit().putLong("rubies",updated).commit())
                             throw new IOException("Could not save ruby balance");
                         rubies=updated;

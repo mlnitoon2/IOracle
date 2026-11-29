@@ -12,7 +12,7 @@ namespace game {
         image = std::make_shared<Image>(loadAssetImage(root / sheet.imagePath));
     }
     void WorldPreview::Atlas::submit(GfxManager& manager, const std::string& name, float x, float y,
-                                     float scale, float priority, bool hflip, bool vflip) const {
+                                     float scale, float priority, bool hflip, bool vflip,unsigned char alpha) const {
         auto cell = sheet.findSpriteByName(name);
         if (!cell)
             throw std::runtime_error("Missing sprite: " + name);
@@ -22,6 +22,7 @@ namespace game {
         sprite.SetPos(x, y);
         sprite.SetScale(scale, scale);
         sprite.SetPriority(priority);
+        sprite.SetAlpha(alpha);
         sprite.setHFlip(hflip);
         sprite.setVFlip(vflip);
         manager.submit(std::move(sprite));
@@ -37,16 +38,48 @@ namespace game {
         buttons_.load(root, "sprite_sheets/buttons.xml");
         animations_ = sys::res::LegacySpriteAnimationList::load(
             root, root / "sprite_sheet_anim/animlist.xml");
-        Pathfinder2D::PathWorld path(5, 5);
-        path.setArea(static_cast<Pathfinder2D::TILE_TYPE>(3), 2, 2, 1, 1);
-        std::list<Pathfinder2D::Pos> route;
-        if (!path.getPath(0, 1, 4, 3, route, false))
-            throw std::runtime_error("Preview path unavailable");
-        walkingPath_.assign(1, {0, 1});
-        walkingPath_.insert(walkingPath_.end(), route.begin(), route.end());
+        land_.clear();occupied_.clear();worldPlants_.clear();
+        std::set<std::pair<int,int>> initial;
+        for(int x=0;x<5;++x)for(int y=0;y<5;++y)initial.emplace(x,y);
+        updateWorld(initial,{});
         terrain_ = Image();
         resize(320, 480);
         time_ = 0;
+    }
+    void WorldPreview::updateWorld(const std::set<std::pair<int,int>>& land,const std::vector<PersistentData::PlantState>& plants) {
+        if(land.empty())return;
+        std::set<std::pair<int,int>> occupied;
+        for(const auto& p:plants)occupied.emplace(p.x,p.y);
+        bool changed=land!=land_ || occupied!=occupied_;
+        worldPlants_=plants;
+        if(!changed)return;
+        terrainDirty_=true;
+        land_=land;occupied_=std::move(occupied);
+        int minX=0,maxX=0,maxY=0;
+        for(auto [x,y]:land_){minX=std::min(minX,x-y);maxX=std::max(maxX,x-y);maxY=std::max(maxY,x+y);}
+        landScale_=std::min(1.f,280.f/((maxX-minX)*32.f+64.f));
+        landX_=160-(minX+maxX)*16*landScale_-32*landScale_;
+        landY_=240-(maxY*16+32)*landScale_*.5f;
+        Pathfinder2D::PathWorld path(32,32);
+        path.setArea(static_cast<Pathfinder2D::TILE_TYPE>(3),0,0,32,32);
+        std::vector<std::pair<int,int>> walkable;
+        for(auto xy:land_)if(!occupied_.count(xy)){
+            path.setArea(static_cast<Pathfinder2D::TILE_TYPE>(1),xy.first,xy.second,1,1);
+            walkable.push_back(xy);
+        }
+        walkingPath_.clear();
+        if(walkable.size()>=2){
+            auto first=walkable.front();
+            for(auto it=walkable.rbegin();it!=walkable.rend();++it){
+                if(*it==first)continue;
+                std::list<Pathfinder2D::Pos> route;
+                if(path.getPath(first.first,first.second,it->first,it->second,route,false)){
+                    walkingPath_.push_back({float(first.first),float(first.second)});
+                    walkingPath_.insert(walkingPath_.end(),route.begin(),route.end());
+                    break;
+                }
+            }
+        }
     }
     void WorldPreview::resize(int surfaceWidth, int surfaceHeight) {
         if (surfaceWidth <= 0 || surfaceHeight <= 0)
@@ -57,21 +90,18 @@ namespace game {
                                       std::max(surfaceWidth, surfaceHeight) / 1920.0);
         const int width = std::clamp(int(std::lround(surfaceWidth / scale)), 1, 1920);
         const int height = std::clamp(int(std::lround(surfaceHeight / scale)), 1, 1920);
-        if (terrain_.width == width && terrain_.height == height)
+        if (!terrainDirty_ && terrain_.width == width && terrain_.height == height)
             return;
         viewScale_ = std::min(width / 320.f, height / 480.f);
         viewX_ = (width - 320 * viewScale_) * .5f;
         viewY_ = (height - 480 * viewScale_) * .5f;
         terrain_ = Image(width, height, {143, 197, 220, 255});
-        // Preserve the temporary island geometry; expose more of the
-        // surrounding ocean on wide screens, rather than magnifying it.
-        for (int row = 0; row < 5; ++row)
-            for (int col = 0; col < 5; ++col) {
-                float x = 128.f + (col - row) * 32.f, y = 135.f + (col + row) * 16.f;
-                ground_.submit(graphics_, "grass_tile_0" + std::to_string(1 + (row + col) % 8),
-                               viewX_ + x * viewScale_, viewY_ + y * viewScale_, .5f * viewScale_,
-                               float(row + col));
-            }
+        for(auto [col,row]:land_){
+            float x=landX_+(col-row)*32*landScale_,y=landY_+(col+row)*16*landScale_;
+            ground_.submit(graphics_,"grass_tile_0"+std::to_string(1+(row+col)%8),
+                           viewX_+x*viewScale_,viewY_+y*viewScale_,.5f*viewScale_*landScale_,float(row+col));
+        }
+        terrainDirty_=false;
         graphics_.RenderScreen(terrain_);
         frame_ = terrain_;
         if (menu_)
@@ -83,8 +113,19 @@ namespace game {
     }
     const Image& WorldPreview::frame(const Question* question, int answer, int followerSprites) {
         frame_ = terrain_;
-        plants_.submit(graphics_, "plant01", viewX_ + 138 * viewScale_, viewY_ + 145 * viewScale_,
-                       .5f * viewScale_, 1);
+        for(const auto& p:worldPlants_){
+            const std::string name="plant"+std::string(p.type+1<10?"0":"")+std::to_string(p.type+1);
+            const auto* cell=plants_.sheet.findSpriteByName(name);
+            if(!cell)continue;
+            float x=landX_+(p.x-p.y)*32*landScale_+32*landScale_;
+            float y=landY_+(p.x+p.y)*16*landScale_+16*landScale_;
+            float scale=.25f*landScale_;
+            plants_.submit(graphics_,name,viewX_+(x-cell->ow*scale*.5f)*viewScale_,
+                            viewY_+(y-cell->oh*scale)*viewScale_,scale*viewScale_,2.f+(p.x+p.y)*.1f);
+            if(p.rubyVisible)buttons_.submit(graphics_,"rubies",viewX_+(x-8*landScale_)*viewScale_,
+                viewY_+(y-45*landScale_)*viewScale_,.6f*landScale_*viewScale_,20,false,false,
+                std::max<unsigned char>(90,p.alpha));
+        }
         // Stagger followers on a path through the temporary world grid.
         for (int i = 0; i < std::clamp(followerSprites, 0, 24); ++i) {
             if (walkingPath_.size() < 2)
@@ -107,10 +148,10 @@ namespace game {
                                              : "WALK_UPRIGHT";
             const auto* sprite = animations_.animations.at(animation).at(walk);
             if (sprite) {
-                float x = 144 + (px - py) * 32 + sprite->xOffset * .5f;
-                float y = 135 + (px + py) * 16 + sprite->yOffset * .5f;
+                float x=landX_+((px-py)*32+16+sprite->xOffset*.5f)*landScale_;
+                float y=landY_+((px+py)*16+sprite->yOffset*.5f)*landScale_;
                 people_.submit(graphics_, sprite->sprite, viewX_ + x * viewScale_,
-                               viewY_ + y * viewScale_, .5f * viewScale_, 2.f + (px + py) * .1f,
+                               viewY_ + y * viewScale_, .5f*viewScale_*landScale_, 2.f+(px+py)*.1f,
                                sprite->hFlip, sprite->vFlip);
             }
         }
@@ -272,7 +313,7 @@ namespace game {
         graphics_.RenderScreen(frame_);
         return frame_;
     }
-    int WorldPreview::touch(float x, float y, int phase, int surfaceWidth, int surfaceHeight) {
+    int WorldPreview::touch(float x,float y,int phase,int surfaceWidth,int surfaceHeight,bool placing) {
         if (surfaceWidth > 0 && surfaceHeight > 0) {
             resize(surfaceWidth, surfaceHeight);
             const float scale = std::min(float(surfaceWidth) / terrain_.width,
@@ -282,8 +323,27 @@ namespace game {
             y = ((y - (surfaceHeight - terrain_.height * scale) * .5f) / scale - viewY_) * 2 /
                 viewScale_;
         }
-        if (!menu_)
-            return phase == 1 ? -3 : -1;
+        if(!menu_){
+            if(phase!=1)return -1;
+            const float wx=x*.5f,wy=y*.5f;
+            if(!placing){
+                for(size_t i=0;i<worldPlants_.size();++i){
+                    const auto& p=worldPlants_[i];
+                    float px=landX_+(p.x-p.y)*32*landScale_+32*landScale_;
+                    float py=landY_+(p.x+p.y)*16*landScale_+16*landScale_-35*landScale_;
+                    if(p.rubyVisible && std::abs(wx-px)<15*landScale_ && std::abs(wy-py)<16*landScale_)return -3000-static_cast<int>(i);
+                }
+            }else{
+                for(auto [col,row]:land_){
+                    float px=landX_+(col-row)*32*landScale_+32*landScale_;
+                    float py=landY_+(col+row)*16*landScale_+16*landScale_;
+                    if(!occupied_.count({col,row}) &&
+                        std::abs(wx-px)/(32*landScale_)+std::abs(wy-py)/(16*landScale_)<=1.f)
+                        return -1000-col*32-row;
+                }
+            }
+            return -3;
+        }
         menuAction_ = -1;
         if (phase == 0)
             menu_->touchDown(x, y);

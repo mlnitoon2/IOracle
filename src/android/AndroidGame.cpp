@@ -96,9 +96,14 @@ extern "C" JNIEXPORT void JNICALL Java_com_bigbluebubble_ioracle_OracleActivity_
         previous = now;
         if (world && worldReady.load() && startup->phase() == iOracleStartup::Phase::Ready) {
             int followerSprites = 0;
+            std::set<std::pair<int,int>> land;
+            std::vector<PersistentData::PlantState> plants;
             {
                 std::lock_guard<std::mutex> lock(networkMutex);
                 gameWorld.objects().tick(dt);
+                gameWorld.tickPlants(dt);
+                land=gameWorld.objects().land();
+                for(const auto& plant:gameWorld.objects().plants())plants.push_back(plant->state());
                 followerSprites =
                     static_cast<int>(std::min<size_t>(24, gameWorld.objects().people().size()));
                 auto serverNow = gameWorld.toolBox().getServerTime();
@@ -116,6 +121,7 @@ extern "C" JNIEXPORT void JNICALL Java_com_bigbluebubble_ioracle_OracleActivity_
                                  [](const auto& q) { return q.id == selectedQuestion->id; }))
                     selectedQuestion.reset();
             }
+            world->updateWorld(land,plants);
             world->resize(w, h);
             world->tick(dt);
             presenter.present(world->frame(selectedQuestion ? &*selectedQuestion : nullptr,
@@ -382,12 +388,12 @@ Java_com_bigbluebubble_ioracle_OracleActivity_nativeShowQuestion(JNIEnv*, jclass
     return JNI_FALSE;
 }
 extern "C" JNIEXPORT jint JNICALL Java_com_bigbluebubble_ioracle_OracleActivity_nativeMenuTouch(
-    JNIEnv*, jclass, jfloat x, jfloat y, jint phase, jint width, jint height) {
+    JNIEnv*, jclass, jfloat x, jfloat y, jint phase, jint width, jint height,jboolean placing) {
     if (!world || !worldReady.load() || !startup ||
         startup->phase() != iOracleStartup::Phase::Ready)
         return -1;
     try {
-        int action = world->touch(x, y, phase, width, height);
+        int action = world->touch(x, y, phase, width, height,placing);
         if (action == -2) {
             selectedQuestion.reset();
             world->frame();
@@ -513,5 +519,75 @@ Java_com_bigbluebubble_ioracle_OracleActivity_nativeAuxReply(JNIEnv* env, jclass
     } catch (const std::exception& e) {
         __android_log_print(ANDROID_LOG_WARN, "IOracle", "Server response: %s", e.what());
         return nullptr;
+    }
+}
+
+extern "C" JNIEXPORT jobjectArray JNICALL
+Java_com_bigbluebubble_ioracle_OracleActivity_nativePlantCatalog(JNIEnv* env,jclass) {
+    std::lock_guard<std::mutex> c(catalogMutex);
+    std::lock_guard<std::mutex> n(networkMutex);
+    std::vector<std::vector<std::string>> result;
+    const auto* group=catalog.GetGroup("buildings");
+    if(group)for(const auto& item:group->item){
+        if(item.id<0 || item.id>=12 || item.price<0)continue;
+        auto info=gameWorld.persistentData().getPlantStoreInfo(item.id);
+        if(info.rt<=0)continue;
+        result.push_back({std::to_string(item.id),std::to_string(item.price),std::to_string(info.pop),
+                          std::to_string(info.rr),std::to_string(info.rt),std::to_string(info.l)});
+    }
+    return rows(env,result);
+}
+extern "C" JNIEXPORT jboolean JNICALL
+Java_com_bigbluebubble_ioracle_OracleActivity_nativeRestorePlants(JNIEnv* env,jclass,jlongArray raw) {
+    if(!raw)return JNI_FALSE;
+    try {
+        const auto count=env->GetArrayLength(raw);
+        if(count<1 || (count-1)%5 || count>321)return JNI_FALSE;
+        std::vector<jlong> v(count);
+        env->GetLongArrayRegion(raw,0,count,v.data());
+        if(env->ExceptionCheck() || v[0]<0 || v[0]>INT32_MAX)return JNI_FALSE;
+        std::vector<PersistentData::PlantState> states;
+        for(int i=1;i<count;i+=5){
+            if(v[i]<0||v[i]>=12||v[i+1]<0||v[i+1]>=32||v[i+2]<0||v[i+2]>=32||v[i+3]<0||v[i+3]>INT32_MAX||
+               (v[i+4]!=0&&v[i+4]!=1))return JNI_FALSE;
+            states.push_back({int(v[i]),int(v[i+1]),int(v[i+2]),v[i+3],bool(v[i+4]),127});
+        }
+        std::lock_guard<std::mutex> lock(networkMutex);
+        gameWorld.restorePlants(states,int(v[0]));
+        return JNI_TRUE;
+    }catch(const std::exception& e){
+        __android_log_print(ANDROID_LOG_WARN,"IOracle","Plant restore: %s",e.what());return JNI_FALSE;
+    }
+}
+extern "C" JNIEXPORT jlongArray JNICALL
+Java_com_bigbluebubble_ioracle_OracleActivity_nativePlantAction(JNIEnv* env,jclass,jint type,jint x,jint y,jlong balance) {
+    try {
+        if(balance<0 || balance>INT32_MAX)return nullptr;
+        std::lock_guard<std::mutex> c(catalogMutex);
+        std::lock_guard<std::mutex> n(networkMutex);
+        auto& data=gameWorld.persistentData();
+        data.setRubies(int(balance));
+        if(type>=0){
+            if(type>=12)return nullptr;
+            auto* item=catalog.GetItem("building"+std::to_string(type+1));
+            if(!item || item->id!=type || item->price<0 || !gameWorld.addTemporaryPlant(type,x,y))return nullptr;
+            if(!gameWorld.acceptPlant(item->price)){gameWorld.cancelPlant();return nullptr;}
+        }else if(type==-1){
+            const auto& plants=gameWorld.objects().plants();
+            if(x<0 || size_t(x)>=plants.size())return nullptr;
+            gameWorld.tickPlants(0);
+            if(!plants[x]->ruby().enabled())return nullptr;
+            plants[x]->ruby().touchDown();
+        }else if(type!=-2)return nullptr;
+        gameWorld.saveState();
+        std::vector<jlong> result{data.rubies()};
+        for(const auto& p:data.plants){
+            result.insert(result.end(),{p.type,p.x,p.y,p.nextRuby,p.rubyVisible?1:0});
+        }
+        auto array=env->NewLongArray(static_cast<jsize>(result.size()));
+        if(array)env->SetLongArrayRegion(array,0,static_cast<jsize>(result.size()),result.data());
+        return array;
+    }catch(const std::exception& e){
+        __android_log_print(ANDROID_LOG_WARN,"IOracle","Plant action: %s",e.what());return nullptr;
     }
 }
