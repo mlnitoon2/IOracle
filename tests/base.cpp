@@ -132,9 +132,16 @@ int main() {
     merged.tick(.01f);
     if (merged.population() != 10)
         return 27;
-    merged.tick(0);
-    if (merged.people().size() != 1)
+    if (merged.people().size() != 10)
         return 28;
+    for (int i = 0; i < 600 && merged.people().size() > 1; ++i) {
+        merged.moveFollowers(.1f);
+        if (merged.population() != 10)
+            return 119;
+        merged.tick(0);
+    }
+    if (merged.people().size() != 1 || merged.people().front()->visual().denomination != 10)
+        return 120;
     merged.halfSplit(merged.people().front().get());
     if (merged.population() != 10 || merged.people().size() != 10)
         return 29;
@@ -519,5 +526,19 @@ int main() {
         return 118;
     } catch (const std::invalid_argument&) {
     }
+    game::GameWorldContext gathering;
+    gathering.restorePredictions({});
+    for (int i = 0; i < 10; ++i)
+        gathering.objects().addFollower(category, 1, 0, "", "", 0);
+    gathering.objects().HandleDenom();
+    gathering.objects().moveFollowers(.1f);
+    game::GameWorldContext gatheringReload;
+    gatheringReload.loadPopulation(gathering.savePopulation());
+    if (gatheringReload.objects().population() != 10)
+        return 121;
+    gathering.objects().removePeople(category, 2);
+    gathering.objects().tick(0);
+    if (gathering.objects().population() != 8)
+        return 122;
     return 0;
 }

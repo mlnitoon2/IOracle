@@ -295,11 +295,12 @@ namespace game {
         liveFollowers_ = true;
     }
     void WorldPreview::updateHUD(int population, int rubies, const std::vector<int>& questionIDs,
-                                 const std::vector<int>& resultIDs) {
-        if (population_ != population || rubies_ != rubies ||
+                                 const std::vector<int>& resultIDs, int capacity) {
+        if (population_ != population || rubies_ != rubies || capacity_ != capacity ||
             questionIDs_.empty() != questionIDs.empty())
             hudDirty_ = true;
         population_ = population;
+        capacity_ = capacity;
         rubies_ = rubies;
         questionIDs_ = questionIDs;
         resultIDs_ = resultIDs;
@@ -627,7 +628,7 @@ namespace game {
             };
             // The reference screenshot has compact icon counters, purple
             // bottom corner buttons, and a separate central round control.
-            box("followers", 24 * u, 10 * u, 116 * u, 46 * u, "boxes/textbox_smallgreen.xml");
+            box("followers", 24 * u, 10 * u, 166 * u, 46 * u, "boxes/textbox_smallgreen.xml");
             xml << "<spriteSheetComponent name='followerIcon' "
                    "sheetName='sprite_sheets/buttons.xml' spriteName='followers' absoluteX='"
                 << 28 * u << "' absoluteY='" << 14 * u << "' width='" << 36 * u << "' height='"
@@ -659,7 +660,7 @@ namespace game {
             }
             auto& runtime = hud_;
             runtime->node(runtime->find(1, "followers"))
-                .set("text", "    " + std::to_string(population_));
+                .set("text", "    " + std::to_string(population_) + "/" + std::to_string(capacity_));
             runtime->node(runtime->find(1, "rubies")).set("text", std::to_string(rubies_));
             runtime->node(runtime->find(1, "store")).set("text", std::string("Store"));
 
@@ -691,7 +692,7 @@ namespace game {
                 sprite.SetPos(float(x), float(y));
                 graphics_.submit(sprite);
             };
-            overlay(0, 0, int(150 * u) + 2, int(65 * u) + 2);
+            overlay(0, 0, int(200 * u) + 2, int(65 * u) + 2);
             overlay(hw - int(150 * u) - 2, 0, int(150 * u) + 2, int(65 * u) + 2);
             if (placementType_ < 0) {
                 overlay(0, hh - int(115 * u) - 2, int(150 * u) + 2, int(115 * u) + 2);

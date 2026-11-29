@@ -142,7 +142,7 @@ extern "C" JNIEXPORT void JNICALL Java_com_bigbluebubble_ioracle_OracleActivity_
             std::vector<PersistentData::PlantState> plants;
             std::vector<int> questionIDs, resultIDs;
             std::vector<game::objects::PersonObject::Visual> followers;
-            int population = 0, balance = 0;
+            int population = 0, balance = 0, capacity = 100;
             {
                 std::lock_guard<std::mutex> lock(networkMutex);
                 const auto serverNow = gameWorld.toolBox().getServerTime();
@@ -177,6 +177,7 @@ extern "C" JNIEXPORT void JNICALL Java_com_bigbluebubble_ioracle_OracleActivity_
                 followerSprites = std::min(24, followerSprites);
                 population = static_cast<int>(
                     std::min<std::int64_t>(INT32_MAX, gameWorld.objects().population()));
+                capacity = gameWorld.objects().maxNumPeople(gameWorld.persistentData());
                 balance = displayedRubies;
                 if (serverNow > lastQuestionTick) {
                     activeQuestions.tick(float(serverNow - lastQuestionTick), [](int id) {
@@ -193,7 +194,7 @@ extern "C" JNIEXPORT void JNICALL Java_com_bigbluebubble_ioracle_OracleActivity_
                     selectedQuestion.reset();
             }
             world->updateWorld(land, plants);
-            world->updateHUD(population, balance, questionIDs, resultIDs);
+            world->updateHUD(population, balance, questionIDs, resultIDs, capacity);
             world->updateFollowers(std::move(followers));
             world->resize(w, h);
             world->tick(dt);

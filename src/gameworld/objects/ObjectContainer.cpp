@@ -154,6 +154,15 @@ namespace game::objects {
                                 person->birthTime_});
     }
     void ObjectContainer::removePeople(CATEGORIES category, int count) {
+        // A wager may consume any of the unpaired followers currently gathering.
+        // Abort the transient merge before applying denomination deductions.
+        for (auto& p : people_)
+            if (p->merging_ && p->category_ == static_cast<int>(category)) {
+                p->merging_ = false;
+                p->movementTarget_ = nullptr;
+                p->path_.clear();
+                p->wait_ = 0;
+            }
         if (count < 0)
             throw std::invalid_argument("Invalid removal count");
         // Original searches 1000,100,10,1 in descending order, excluding
@@ -218,8 +227,11 @@ namespace game::objects {
             if (person->markedForDelete_)
                 handleDivorce(person.get());
         for (auto& person : people_)
-            if (person->movementTarget_ && person->movementTarget_->markedForDelete_)
+            if (person->movementTarget_ && person->movementTarget_->markedForDelete_) {
                 person->movementTarget_ = nullptr;
+                person->merging_ = false;
+                person->path_.clear();
+            }
         // Preserve original SuperVector swap-last removal.
         for (size_t i = 0; i < people_.size();) {
             if (people_[i]->markedForDelete_) {
@@ -348,6 +360,14 @@ namespace game::objects {
                 p->py_ = float(p->y_);
                 p->path_.clear();
             }
+            if (p->merging_) {
+                auto* target = p->movementTarget_;
+                if (target && target != p.get() && target->placed_ && !target->markedForDelete_ &&
+                    p->path_.empty() && (p->x_ != target->x_ || p->y_ != target->y_))
+                    grid.getPath(p->x_, p->y_, target->x_, target->y_, p->path_, false);
+                p->tick(delta);
+                continue;
+            }
             if (p->followerState_ != QUESTION_WAITING && p->followerState_ != EXCLAMATION_WAITING &&
                 p->path_.empty() && p->wait_ <= 0) {
                 auto [x, y] = free[random(seed) % free.size()];
@@ -362,6 +382,46 @@ namespace game::objects {
                 p->wait_ = 1.f + float(random(seed) % 300) / 100.f;
             }
             p->tick(delta);
+        }
+        // Commit a complete ten-person group atomically. Keeping the source
+        // denominations intact while walking also makes mid-merge saves safe.
+        for (auto& leader : people_) {
+            if (!leader->merging_ || leader->movementTarget_ != leader.get() ||
+                leader->markedForDelete_)
+                continue;
+            leader->mergeElapsed_ += delta;
+            std::array<PersonObject*, 9> members{};
+            size_t count = 0;
+            bool arrived = leader->placed_;
+            for (auto& member : people_) {
+                if (member.get() == leader.get() || !member->merging_ ||
+                    member->movementTarget_ != leader.get() || member->markedForDelete_)
+                    continue;
+                if (count < members.size())
+                    members[count++] = member.get();
+                arrived = arrived && member->placed_ && member->path_.empty() &&
+                          std::hypot(member->px_ - leader->px_, member->py_ - leader->py_) < .01f;
+            }
+            if (count == members.size() && arrived) {
+                const int denomination = leader->denomSize_;
+                for (auto* member : members) {
+                    leader->Merge(denomination);
+                    member->merging_ = false;
+                    member->movementTarget_ = nullptr;
+                    removePerson(member);
+                }
+            } else if (count == members.size() && leader->mergeElapsed_ < 90.f)
+                continue;
+            // Incomplete or unreachable groups return to normal wandering.
+            for (size_t i = 0; i < count; ++i) {
+                members[i]->merging_ = false;
+                members[i]->movementTarget_ = nullptr;
+                members[i]->path_.clear();
+                members[i]->wait_ = 0;
+            }
+            leader->merging_ = false;
+            leader->movementTarget_ = nullptr;
+            leader->wait_ = 0;
         }
         relationshipElapsed_ += delta;
         if (relationshipElapsed_ >= 8.f) {
@@ -400,8 +460,8 @@ namespace game::objects {
     }
     void ObjectContainer::HandleDenom() {
         // Binary scans categories 0..5 and tiers 1,10,100, taking ten eligible
-        // people. Movement to the merge target is not implemented; finish
-        // the nine Merge calls synchronously, preserving population.
+        // people. Reserve a stationary target and let the other nine gather
+        // along walkable paths before applying the nine Merge calls.
         for (int category = 0; category < 6; ++category)
             for (int denom : {1, 10, 100}) {
                 std::array<PersonObject*, 10> group{};
@@ -416,9 +476,16 @@ namespace game::objects {
                 }
                 if (count != group.size())
                     continue;
-                for (size_t i = 1; i < group.size(); ++i) {
-                    group[0]->Merge(denom);
-                    removePerson(group[i]);
+                for (auto* person : group) {
+                    person->merging_ = true;
+                    person->mergeElapsed_ = 0;
+                    person->movementTarget_ = group[0];
+                    person->path_.clear();
+                    person->wait_ = 0;
+                    person->dx_ = person->dy_ = 0;
+                    // Snap the portable cell position to a valid path origin.
+                    person->px_ = float(person->x_);
+                    person->py_ = float(person->y_);
                 }
             }
     }

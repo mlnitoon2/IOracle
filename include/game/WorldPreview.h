@@ -18,7 +18,7 @@ namespace game {
         void load(const std::filesystem::path& root);
         void tick(float seconds);
         void updateHUD(int population, int rubies, const std::vector<int>& questionIDs,
-                       const std::vector<int>& resultIDs = {});
+                       const std::vector<int>& resultIDs = {}, int capacity = 100);
         void updateFollowers(std::vector<objects::PersonObject::Visual> followers);
         int questionAt(size_t index) const { return questionIDs_.at(index); }
         int resultAt(size_t index) const { return resultIDs_.at(index); }
@@ -92,7 +92,7 @@ namespace game {
         EyeInSky::Vec2 resolutionPosition_;
         bool resolutionCorrect_ = false;
         std::vector<std::pair<float, float>> questionLocations_;
-        int population_ = 0, rubies_ = 0;
+        int population_ = 0, rubies_ = 0, capacity_ = 100;
         std::unique_ptr<sys::menu_redux::MenuRuntime> hud_;
         std::shared_ptr<sys::gfx::Image> hudImage_;
         bool hudDirty_ = true;

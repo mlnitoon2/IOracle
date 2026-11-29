@@ -69,6 +69,9 @@ namespace game::objects {
         float px_ = 0, py_ = 0, dx_ = 0, dy_ = 0, wait_ = 0;
         std::uint32_t wanderSeed_ = 0;
         bool placed_ = false;
+        // Transient denomination gathering; saves keep the original individuals until commit.
+        bool merging_ = false;
+        float mergeElapsed_ = 0;
         bool relationshipDirty_ = false, touchEnabled_ = false;
     };
 } // namespace game::objects
