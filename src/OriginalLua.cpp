@@ -44,58 +44,126 @@ namespace game {
             return {};
         }
         void findEditorCalls(const sys::res::XmlNode& node, std::map<int, std::string>& commands) {
-            if (node.name == "event") {
+            if (node.name == "event" && node.attr("name")=="onTouchUp") {
                 const std::regex pattern(R"((game\s*[:.]\s*)?setEditor\s*\(\s*(-1|[123])\s*\))");
                 for (std::sregex_iterator it(node.text.begin(), node.text.end(), pattern), end;
                      it != end; ++it)
-                    commands.emplace(std::stoi((*it)[2].str()), it->str());
+                    commands.emplace(std::stoi((*it)[2].str()), node.text);
                 const std::regex lock(R"((game\s*[:.]\s*)?setEditorLock\s*\(\s*\))");
                 std::smatch match;
                 if (std::regex_search(node.text, match, lock))
-                    commands.emplace(0, match.str());
+                    commands.emplace(0, node.text);
             }
             for (const auto& child : node.children)
                 findEditorCalls(child, commands);
         }
-        struct Formula {
-            std::string expression, variable;
-        };
-        Formula findWagerFormula(const std::string& source, bool correct) {
-            // Parse the final argument of the original game call, allowing
-            // nested arguments but only a known arithmetic expression.
-            const std::regex call(correct ? R"(game\s*:\s*addPeople\s*\()"
-                                          : R"(game\s*:\s*removePeople\s*\()");
-            std::smatch match;
-            if (!std::regex_search(source, match, call))
-                return {};
-            size_t start = static_cast<size_t>(match.position() + match.length()), last = start;
-            int depth = 1;
-            for (size_t i = start; i < source.size(); ++i) {
-                if (source[i] == '(')
-                    ++depth;
-                else if (source[i] == ',' && depth == 1)
-                    last = i + 1;
-                else if (source[i] == ')' && !--depth) {
-                    auto expr = source.substr(last, i - last);
-                    // Preserve the original expression, but validate the
-                    // arithmetic grammar before evaluating in the Lua VM.
-                    std::string compact;
-                    for (unsigned char ch : expr)
-                        if (!std::isspace(ch) && ch != '(' && ch != ')')
-                            compact += char(ch);
-                    std::smatch m;
-                    const std::regex left(R"(2\*([A-Za-z_][A-Za-z_0-9]*)-1)");
-                    const std::regex right(R"(([A-Za-z_][A-Za-z_0-9]*)\*2-1)");
-                    const std::regex loss(R"(([A-Za-z_][A-Za-z_0-9]*)-1)");
-                    if ((correct && (std::regex_match(compact, m, left) ||
-                                     std::regex_match(compact, m, right))) ||
-                        (!correct && std::regex_match(compact, m, loss)))
-                        return {expr, m[1].str()};
-                    return {};
-                }
-            }
-            return {};
-        }
+        // Run the recovered scripts in an isolated, short-lived game facade.
+        // The original message IDs are represented by local distinct tokens;
+        // no network, economy or persistent writes take place inside this VM.
+        constexpr auto entityBridge = R"LUA(
+function _ioracleRunEntity(wager, correct, coupled, story)
+    local e = {state=story and 0 or 4, movement=0, anim={}, count=-1, deleted=false}
+    local env = setmetatable({}, {__index=_G})
+    local sys = {
+        FOLLOWER_DEFAULT=0, FOLLOWER_QUESTIONER_ACTIVE=1,
+        FOLLOWER_QUESTIONER_ANSWER_WAIT=2, FOLLOWER_QUESTIONER_ANSWER_SIT=3,
+        FOLLOWER_QUESTIONER_ANSWER_RECEIVED=4,
+        ENTITY_MOVEMENT_STILL=0, ENTITY_MOVEMENT_FREE=1,
+        ENTITY_MOVEMENT_SIT=2, ENTITY_MOVEMENT_WAVE=3
+    }
+    local messages={"PlayerAnimationDone","EntityTouchDown","PersonAnswerReceived",
+        "PersonAnswerDone","PersonPathDone","QuestionExpired","WagerSet"}
+    for i,name in ipairs(messages) do
+        local id=i
+        sys["M_Msg"..name.."_GetMsgTypeId"]=function() return id end
+    end
+    function sys.engineReceiver() return 2 end
+    function sys.categoryByQuestionID(id) assert(id==42); return 1 end
+    function sys.questionWager(id) assert(id==42); return wager end
+    function sys.questionHasAnswer(id) return 1 end
+    function sys.playSoundFx(path) e.sound=path end
+    env.lua_sys=sys
+    env.playerPrediction=1
+    env.correctAnswer=correct and 1 or 2
+    env.game={}
+    function env.game:addPeople(id,cat,n)
+        assert(id==42 and cat==1 and correct); e.count=n
+    end
+    function env.game:removePeople(cat,n)
+        assert(cat==1 and not correct); e.count=n
+    end
+    function env.game:outOfStuffToDo() return false end
+    function env.game:save() e.saved=true end
+    function env.game:centerStoryCam(pos) e.centered=true end
+    env.menu={}
+    function env.menu:pushPopUp(name) e.popup=name end
+    function e:GetReceiver() return 1 end
+    function e:getQuestionID() return story and -1 or 42 end
+    function e:setCategory(cat) self.category=cat end
+    function e:getFollowerState() return self.state end
+    function e:setFollowerState(state) self.state=state end
+    function e:setMovementState(state) self.movement=state end
+    function e:movementState() return self.movement end
+    function e:resetActions() end
+    function e:playAnim(name) table.insert(self.anim,name) end
+    function e:setQuestionMarkVisible(value) self.questionVisible=value end
+    function e:getScreenPos() return {x=0,y=0} end
+    function e:getSoulMatePtr()
+        if coupled then return self.mate end
+        return nil
+    end
+    e.mate={setMovementState=function() end,playAnim=function() end}
+    function e:markForDelete() self.deleted=true end
+    local function resume(co)
+        local ok,value=coroutine.resume(co)
+        assert(ok,tostring(value))
+        return value
+    end
+    local function dispatch(messages,id)
+        assert(type(messages)=="table")
+        for i=1,#messages,3 do
+            if messages[i+1]==id then messages[i+2]({}); return end
+        end
+        error("Original coroutine missing expected message")
+    end
+    function e:doSharedScript(path)
+        assert(path=="scripts/killFollower.lua")
+        setfenv(killFollower,env)
+        local co=coroutine.create(function() killFollower(self) end)
+        local wait=resume(co)
+        assert(self.anim[#self.anim]=="EXPLODE" and not self.deleted)
+        dispatch(wait,1)
+        resume(co)
+        assert(self.deleted and coroutine.status(co)=="dead")
+    end
+    if story then
+        setfenv(follower,env)
+        local co=coroutine.create(function() follower(e) end)
+        dispatch(resume(co),1)
+        dispatch(resume(co),2)
+        assert(e.centered and e.anim[#e.anim]=="STAND")
+        assert(e.popup=="story" or e.popup=="couplestory")
+        return e.popup=="couplestory" and 1 or 0
+    end
+    setfenv(questioner,env)
+    local co=coroutine.create(function() questioner(e) end)
+    dispatch(resume(co),4)
+    local delay=resume(co)
+    assert(e.anim[#e.anim]=="DELAY")
+    dispatch(delay,1)
+    local nextWait=resume(co)
+    if correct then
+        assert(e.anim[#e.anim]=="BURST")
+        dispatch(nextWait,1)
+        resume(co)
+        assert(e.sound=="audio/sfx/grow.wav")
+    else
+        assert(e.deleted and e.anim[#e.anim]=="EXPLODE")
+    end
+    assert(e.saved and coroutine.status(co)=="dead" and e.count>=0)
+    return e.count
+end
+)LUA";
     } // namespace
     struct OriginalLua::Impl {
         sys::menu_redux::MenuRuntime menu;
@@ -104,7 +172,7 @@ namespace game {
 #endif
         std::string start, stop;
         std::map<int, std::string> editor;
-        Formula correctFormula, wrongFormula;
+        bool entityScriptsReady=false;
         size_t compiled = 0;
         std::vector<std::string> errors;
 
@@ -149,14 +217,12 @@ namespace game {
                 errors.emplace_back(std::string("editor.xml: ") + e.what());
             }
             try {
-                auto source = readScript(root / "scripts/questioner.lua");
-                correctFormula = findWagerFormula(source, true);
-                wrongFormula = findWagerFormula(source, false);
-                if (correctFormula.expression.empty() || wrongFormula.expression.empty())
-                    errors.emplace_back(
-                        "questioner.lua: wager arithmetic requires additional bindings");
-            } catch (const std::exception& e) {
-                errors.emplace_back(std::string("questioner.lua: ") + e.what());
+                for(const auto* name:{"questioner.lua","follower.lua","killFollower.lua"})
+                    lua.run(readScript(root/"scripts"/name));
+                lua.run(entityBridge);
+                entityScriptsReady=true;
+            } catch(const std::exception& e) {
+                errors.emplace_back(std::string("Original entity scripts: ")+e.what());
             }
             // Compile all original script chunks without running their unbound
             // top-level game/engine actions. No synthetic scripts are counted.
@@ -195,21 +261,29 @@ namespace game {
 #endif
             return std::nullopt;
         }
-        std::optional<int> wagerCount(int wager, bool correct) {
+        std::optional<int> wagerCount(int wager,bool correct) {
 #ifdef HYDRA_HAS_LUA
-            if (wager < 1 || wager > 5)
-                return std::nullopt;
-            const auto& formula = correct ? correctFormula : wrongFormula;
-            if (formula.expression.empty())
-                return std::nullopt;
-            lua.run("local " + formula.variable + "=" + std::to_string(wager) +
-                    "; _ioracleWagerCount=" + formula.expression);
-            auto value = lua.evaluate("_ioracleWagerCount", menu.root());
-            if (std::isfinite(value) && value >= 0 && value <= 9 && std::floor(value) == value)
+            if(!entityScriptsReady || wager<1 || wager>5)return std::nullopt;
+            lua.run("_ioracleWagerCount=_ioracleRunEntity("+std::to_string(wager)+
+                    (correct?",true,false,false)":",false,false,false)"));
+            auto value=lua.evaluate("_ioracleWagerCount",menu.root());
+            if(std::isfinite(value)&&value>=0&&value<=9&&std::floor(value)==value)
                 return int(value);
 #else
             (void)wager;
             (void)correct;
+#endif
+            return std::nullopt;
+        }
+        std::optional<bool> followerStory(bool coupled) {
+#ifdef HYDRA_HAS_LUA
+            if(!entityScriptsReady)return std::nullopt;
+            lua.run(std::string("_ioracleStory=_ioracleRunEntity(1,true,")+
+                    (coupled?"true,true)":"false,true)"));
+            auto value=lua.evaluate("_ioracleStory",menu.root());
+            if(value==0||value==1)return value==1;
+#else
+            (void)coupled;
 #endif
             return std::nullopt;
         }
@@ -236,6 +310,9 @@ namespace game {
     std::optional<int> OriginalLua::editorCommand(int mode) { return impl_->editorCommand(mode); }
     std::optional<int> OriginalLua::wagerCount(int wager, bool correct) {
         return impl_->wagerCount(wager, correct);
+    }
+    std::optional<bool> OriginalLua::followerStory(bool coupled) {
+        return impl_->followerStory(coupled);
     }
     size_t OriginalLua::compiledScripts() const { return impl_->compiled; }
     const std::vector<std::string>& OriginalLua::diagnostics() const { return impl_->errors; }

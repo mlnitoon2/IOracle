@@ -17,6 +17,7 @@ namespace game {
         bool tutorialStop();
         std::optional<int> editorCommand(int mode);
         std::optional<int> wagerCount(int wager, bool correct);
+        std::optional<bool> followerStory(bool coupled);
         size_t compiledScripts() const;
         const std::vector<std::string>& diagnostics() const;
 
