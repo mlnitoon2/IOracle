@@ -21,6 +21,9 @@ class PersistentData {
         // Transient renderer state; not part of recovered disk format.
         bool rubyVisible = false;
         unsigned char alpha = 127;
+        // Four fine-grid cells across map to two portable terrain cells.
+        // Older saves used a single cell; preserve their existing placements.
+        int footprint = 1;
     };
     struct PlantStoreInfo {
         int i = 0, unknown = 0, pop = 0, rr = 0, rt = 0;

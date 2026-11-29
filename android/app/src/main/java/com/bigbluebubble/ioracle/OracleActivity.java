@@ -267,10 +267,16 @@ public final class OracleActivity extends Activity {
                     if(!plantSaveReady){
                         try{
                             android.content.SharedPreferences prefs=getSharedPreferences("oracle",MODE_PRIVATE);
-                            String saved=prefs.getString("plants_v1","");
+                            boolean modern=prefs.contains("plants_v2");
+                            String saved=prefs.getString(modern?"plants_v2":"plants_v1","");
                             String[] parts=saved.isEmpty()?new String[0]:saved.split(",");
-                            long[] state=new long[parts.length+1];state[0]=prefs.getLong("rubies",0);
-                            for(int i=0;i<parts.length;i++)state[i+1]=Long.parseLong(parts[i]);
+                            int stride=modern?6:5;
+                            if(parts.length%stride!=0)throw new IOException("Invalid plant save");
+                            long[] state=new long[1+parts.length/stride*6];state[0]=prefs.getLong("rubies",0);
+                            for(int i=0,j=1;i<parts.length;i+=stride,j+=6){
+                                for(int k=0;k<stride;k++)state[j+k]=Long.parseLong(parts[i+k]);
+                                if(!modern)state[j+5]=1;
+                            }
                             plantSaveReady=nativeRestorePlants(state,prefs.getString("terrain_v1",""));
                         }catch(Exception e){plantSaveReady=false;}
                         if(!plantSaveReady)notifyUser("Plant save could not be restored; purchases disabled.");
@@ -678,7 +684,7 @@ public final class OracleActivity extends Activity {
             if(after!=null){
                 StringBuilder saved=new StringBuilder();
                 for(int i=1;i<after.length;i++){if(i>1)saved.append(',');saved.append(after[i]);}
-                android.content.SharedPreferences.Editor save=prefs.edit().putString("plants_v1",saved.toString()).putLong("rubies",after[0]);
+                android.content.SharedPreferences.Editor save=prefs.edit().putString("plants_v2",saved.toString()).putLong("rubies",after[0]);
                 String terrainAfter=nativeTerrainState();
                 if(terrainAfter!=null && save.putString("terrain_v1",terrainAfter).commit()){
                     rubies=after[0];if(type<0)playSound("ztink");message=type<0?"Collected "+(after[0]-balance)+" rubies":"Plant purchased.";

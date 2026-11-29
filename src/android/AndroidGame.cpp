@@ -745,20 +745,20 @@ Java_com_bigbluebubble_ioracle_OracleActivity_nativeRestorePlants(JNIEnv* env, j
         return JNI_FALSE;
     try {
         const auto count = env->GetArrayLength(raw);
-        if (count < 1 || (count - 1) % 5 || count > 321)
+        if (count < 1 || (count - 1) % 6 || count > 385)
             return JNI_FALSE;
         std::vector<jlong> v(count);
         env->GetLongArrayRegion(raw, 0, count, v.data());
         if (env->ExceptionCheck() || v[0] < 0 || v[0] > INT32_MAX)
             return JNI_FALSE;
         std::vector<PersistentData::PlantState> states;
-        for (int i = 1; i < count; i += 5) {
+        for (int i = 1; i < count; i += 6) {
             if (v[i] < 0 || v[i] >= 12 || v[i + 1] < 0 || v[i + 1] >= 32 || v[i + 2] < 0 ||
                 v[i + 2] >= 32 || v[i + 3] < 0 || v[i + 3] > INT32_MAX ||
-                (v[i + 4] != 0 && v[i + 4] != 1))
+                (v[i + 4] != 0 && v[i + 4] != 1) || (v[i+5]!=1 && v[i+5]!=2))
                 return JNI_FALSE;
             states.push_back(
-                {int(v[i]), int(v[i + 1]), int(v[i + 2]), v[i + 3], bool(v[i + 4]), 127});
+                {int(v[i]), int(v[i + 1]), int(v[i + 2]), v[i + 3], bool(v[i + 4]), 127, int(v[i+5])});
         }
         std::lock_guard<std::mutex> lock(networkMutex);
         gameWorld.restorePlants(states, int(v[0]), fromJava(env, terrain));
@@ -807,7 +807,7 @@ Java_com_bigbluebubble_ioracle_OracleActivity_nativePlantAction(JNIEnv* env, jcl
         displayedRubies = data.rubies();
         std::vector<jlong> result{data.rubies()};
         for (const auto& p : data.plants) {
-            result.insert(result.end(), {p.type, p.x, p.y, p.nextRuby, p.rubyVisible ? 1 : 0});
+            result.insert(result.end(), {p.type, p.x, p.y, p.nextRuby, p.rubyVisible ? 1 : 0,p.footprint});
         }
         auto array = env->NewLongArray(static_cast<jsize>(result.size()));
         if (array)

@@ -31,7 +31,7 @@ namespace game::objects {
         void tick(float delta);
         void HandleDenom();
         PlantObject* addPlant(const std::string& animation, int x, int y, int type, int id,
-                              bool temporary, PersistentData& data, tools::ToolBox& clock);
+                              bool temporary, PersistentData& data, tools::ToolBox& clock, int footprint = 1);
         bool acceptTempObject(int price, PersistentData& data);
         void cancelTempObject();
         void expandWorld(bool legacy = false);
@@ -43,7 +43,7 @@ namespace game::objects {
         std::string saveTerrain() const;
         bool restoreTerrain(const std::string& snapshot);
         const auto& plants() const { return plants_; }
-        bool plantPlaceable(int x, int y) const;
+        bool plantPlaceable(int x, int y, int footprint = 2, bool legacy = false) const;
         void halfSplit(PersonObject* person);
         void handleCouple(PersonObject* first, PersonObject* second);
         void handleDivorce(PersonObject* person);

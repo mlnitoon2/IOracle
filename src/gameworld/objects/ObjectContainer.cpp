@@ -35,15 +35,17 @@ namespace game::objects {
         }
         if (land.size() < 2)
             return false;
-        size_t free = land.size() - 1;
+        std::set<std::pair<int,int>> occupied{{0,0}};
         for (const auto& plant : plants_) {
             auto p = plant->state();
-            if (!land.count({p.x, p.y}) || paths.count({p.x, p.y}))
-                return false;
-            if (p.x != 0 || p.y != 0)
-                --free;
+            for(int dx=0;dx<p.footprint;++dx)
+                for(int dy=0;dy<p.footprint;++dy) {
+                    std::pair<int,int> cell{p.x+dx,p.y+dy};
+                    if (!land.count(cell) || paths.count(cell)) return false;
+                    occupied.insert(cell);
+                }
         }
-        if (!free)
+        if (occupied.size()>=land.size())
             return false;
         std::set<std::pair<int, int>> visited{{0, 0}};
         std::vector<std::pair<int, int>> todo{{0, 0}};
@@ -73,22 +75,32 @@ namespace game::objects {
         tile = mode == 1 ? '1' : mode == 2 ? '0' : '2';
         return restoreTerrain(snapshot);
     }
-    bool ObjectContainer::plantPlaceable(int x, int y) const {
-        return land_.count({x, y}) &&
-               std::none_of(plants_.begin(), plants_.end(), [&](const auto& plant) {
-                   auto p = plant->state();
-                   return p.x == x && p.y == y;
-               });
+    bool ObjectContainer::plantPlaceable(int x,int y,int footprint,bool legacy) const {
+        if (footprint<1 || footprint>2 || x<0 || y<0 || x+footprint>32 || y+footprint>32)
+            return false;
+        for(int dx=0;dx<footprint;++dx)
+            for(int dy=0;dy<footprint;++dy) {
+                std::pair<int,int> cell{x+dx,y+dy};
+                if (!land_.count(cell) || (!legacy && (cell==std::pair<int,int>{0,0} || paths_.count(cell))))
+                    return false;
+                for (const auto& plant:plants_) {
+                    auto p=plant->state();
+                    if (cell.first>=p.x && cell.first<p.x+p.footprint &&
+                        cell.second>=p.y && cell.second<p.y+p.footprint)
+                        return false;
+                }
+            }
+        return true;
     }
     PlantObject* ObjectContainer::addPlant(const std::string& animation, int x, int y, int type,
                                            int id, bool temporary, PersistentData& data,
-                                           tools::ToolBox& clock) {
-        if (type < 0 || type >= 12 || !plantPlaceable(x, y) || plants_.size() >= 64 ||
-            (temporary && ((x == 0 && y == 0) || paths_.count({x, y}))))
+                                           tools::ToolBox& clock, int footprint) {
+        if (temporary) footprint=2;
+        const bool legacy=!temporary && footprint==1;
+        if (type < 0 || type >= 12 || !plantPlaceable(x,y,footprint,legacy) || plants_.size()>=64)
             return nullptr;
-        if (!temporary)
-            paths_.erase({x, y});
-        auto next = std::make_unique<PlantObject>(animation, x, y, type, id, data, clock);
+        auto next = std::make_unique<PlantObject>(animation, x, y, type, id, data, clock,footprint);
+        if (legacy) paths_.erase({x,y});
         next->setTempObject(temporary);
         auto* result = next.get();
         if (temporary)
@@ -102,7 +114,7 @@ namespace game::objects {
         if (!tempPlant_ || price < 0 || price > data.rubies() || plants_.size() >= 64)
             return false;
         const auto p = tempPlant_->state();
-        if (!plantPlaceable(p.x, p.y) || data.getPlantStoreInfo(p.type).rt <= 0)
+        if (!plantPlaceable(p.x,p.y,p.footprint) || data.getPlantStoreInfo(p.type).rt <= 0)
             return false;
         plants_.reserve(plants_.size() + 1);
         tempPlant_->setTempObject(false);
@@ -383,7 +395,9 @@ namespace game::objects {
         std::set<std::pair<int, int>> occupied{{0, 0}};
         for (const auto& plant : plants_) {
             auto p = plant->state();
-            occupied.emplace(p.x, p.y);
+            for(int dx=0;dx<p.footprint;++dx)
+                for(int dy=0;dy<p.footprint;++dy)
+                    occupied.emplace(p.x+dx,p.y+dy);
         }
         // Avoid rebuilding A* obstacle data for every frame.
         const bool gridChanged =

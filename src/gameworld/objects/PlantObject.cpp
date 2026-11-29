@@ -3,9 +3,10 @@
 #include <stdexcept>
 namespace game::objects {
     PlantObject::PlantObject(const std::string& animation, int x, int y, int type, int id,
-                             PersistentData& data, tools::ToolBox& clock)
+                             PersistentData& data, tools::ToolBox& clock, int footprint)
         : data_(data), clock_(clock), animation_(animation), x_(x), y_(y), type_(type), id_(id),
-          ruby_(x, y, type, data) {
+          footprint_(footprint), ruby_(x, y, type, data) {
+        if (footprint != 1 && footprint != 2) throw std::invalid_argument("Invalid plant footprint");
         nextRubySpawn_ = clock_.getLocalTime() + data_.getPlantStoreInfo(type_).rt;
     }
     void PlantObject::setColor(unsigned char r, unsigned char g, unsigned char b, unsigned char a) {
@@ -68,6 +69,6 @@ namespace game::objects {
             ruby_.enable(true);
     }
     PersistentData::PlantState PlantObject::state() const {
-        return {type_, x_, y_, nextRubySpawn_, ruby_.enabled(), ruby_.alpha()};
+        return {type_, x_, y_, nextRubySpawn_, ruby_.enabled(), ruby_.alpha(), footprint_};
     }
 } // namespace game::objects

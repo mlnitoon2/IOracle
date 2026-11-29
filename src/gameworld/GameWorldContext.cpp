@@ -311,7 +311,7 @@ namespace game {
                 throw std::invalid_argument("Invalid ruby deadline");
             auto* plant = next.addPlant(
                 "sprite_sheet_anim/Plants/plant" + std::to_string(p.type + 1) + ".xml", p.x, p.y,
-                p.type, static_cast<int>(next.plants_.size()), false, data_, toolBox_);
+                p.type, static_cast<int>(next.plants_.size()), false, data_, toolBox_,p.footprint);
             if (!plant)
                 throw std::invalid_argument("Invalid saved plant placement");
             plant->setNextRubySpawn(static_cast<int>(p.nextRuby));

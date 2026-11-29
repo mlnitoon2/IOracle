@@ -8,7 +8,7 @@ namespace game::objects {
     class PlantObject {
       public:
         PlantObject(const std::string& animation, int x, int y, int type, int id,
-                    PersistentData& data, tools::ToolBox& clock);
+                    PersistentData& data, tools::ToolBox& clock, int footprint = 1);
         void setColor(unsigned char r, unsigned char g, unsigned char b, unsigned char a);
         void setTempColor(unsigned char r, unsigned char g, unsigned char b, unsigned char a);
         void setZoom(float zoom);
@@ -29,7 +29,7 @@ namespace game::objects {
         PersistentData& data_;
         tools::ToolBox& clock_;
         std::string animation_;
-        int x_, y_, type_, id_, frame_ = 0;
+        int x_, y_, type_, id_, frame_ = 0, footprint_ = 1;
         RubyObject ruby_;
         std::int64_t nextRubySpawn_ = 0;
         float zoom_ = 1, hold_ = 0;
