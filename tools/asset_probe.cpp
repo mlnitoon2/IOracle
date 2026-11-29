@@ -269,18 +269,24 @@ int main(int argc, char** argv) {
         if (!motionChanged)
             return 33;
         std::cout << "Live colored followers, denomination sprites and movement passed\n";
-        game::Question store{-200,0,0,0,"STORE",{}};
-        for(int i=0;i<9;++i)store.answers.push_back({200+i,std::to_string(25*(i+1))});
-        store.answers.push_back({120,"Next page"});
-        world.setPanelArt("store");world.frame(&store);
-        world.touch(190,310,0);
-        if(world.touch(190,310,1)!=200)return 34;
-        world.touch(450,630,0);
-        if(world.touch(450,630,1)!=208)return 35;
-        world.touch(320,780,0);
-        if(world.touch(320,780,1)!=120)return 36;
-        world.setPanelArt({});world.frame();
-        std::cout<<"Original nine-item illustrated plant store passed\n";
+        game::Question store{-200, 0, 0, 0, "STORE", {}};
+        for (int i = 0; i < 9; ++i)
+            store.answers.push_back({200 + i, std::to_string(25 * (i + 1))});
+        store.answers.push_back({120, "Next page"});
+        world.setPanelArt("store");
+        world.frame(&store);
+        world.touch(190, 310, 0);
+        if (world.touch(190, 310, 1) != 200)
+            return 34;
+        world.touch(450, 630, 0);
+        if (world.touch(450, 630, 1) != 208)
+            return 35;
+        world.touch(320, 780, 0);
+        if (world.touch(320, 780, 1) != 120)
+            return 36;
+        world.setPanelArt({});
+        world.frame();
+        std::cout << "Original nine-item illustrated plant store passed\n";
         return 0;
     } catch (const std::exception& e) {
         std::cerr << e.what() << '\n';
