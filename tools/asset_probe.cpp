@@ -36,12 +36,14 @@ int main(int argc, char** argv) {
                         return 139;
                     ++recoveredWagers;
                 }
-        if(recoveredEditor!=5 || recoveredWagers!=10)return 146;
-        for(bool coupled:{false,true}) {
-            auto story=originalLua.followerStory(coupled);
-            if(!story || *story!=coupled)return 147;
+        if (recoveredEditor != 5 || recoveredWagers != 10)
+            return 146;
+        for (bool coupled : {false, true}) {
+            auto story = originalLua.followerStory(coupled);
+            if (!story || *story != coupled)
+                return 147;
         }
-        std::cout<<"Original follower story/couplestory coroutines passed\n";
+        std::cout << "Original follower story/couplestory coroutines passed\n";
         std::cout << "Original Lua editor commands: " << recoveredEditor
                   << "/5; wager evaluations: " << recoveredWagers << "/10\n";
         std::cout << originalLua.compiledScripts()

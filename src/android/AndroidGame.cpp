@@ -996,14 +996,15 @@ Java_com_bigbluebubble_ioracle_OracleActivity_nativeFollowerStory(JNIEnv* env, j
     if (!world || !world->selectedStory())
         return nullptr;
     const auto& p = *world->selectedStory();
-    bool coupled=p.coupled;
-    if(p.question<0) {
+    bool coupled = p.coupled;
+    if (p.question < 0) {
         std::lock_guard<std::mutex> lock(networkMutex);
         try {
-            if(originalLua)
-                if(auto original=originalLua->followerStory(coupled))coupled=*original;
-        } catch(const std::exception& e) {
-            __android_log_print(ANDROID_LOG_WARN,"IOracle","Follower Lua: %s",e.what());
+            if (originalLua)
+                if (auto original = originalLua->followerStory(coupled))
+                    coupled = *original;
+        } catch (const std::exception& e) {
+            __android_log_print(ANDROID_LOG_WARN, "IOracle", "Follower Lua: %s", e.what());
         }
     }
     return rows(env, {{p.name, p.partner, std::to_string(p.birth), std::to_string(p.category),

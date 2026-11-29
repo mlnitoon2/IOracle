@@ -44,7 +44,7 @@ namespace game {
             return {};
         }
         void findEditorCalls(const sys::res::XmlNode& node, std::map<int, std::string>& commands) {
-            if (node.name == "event" && node.attr("name")=="onTouchUp") {
+            if (node.name == "event" && node.attr("name") == "onTouchUp") {
                 const std::regex pattern(R"((game\s*[:.]\s*)?setEditor\s*\(\s*(-1|[123])\s*\))");
                 for (std::sregex_iterator it(node.text.begin(), node.text.end(), pattern), end;
                      it != end; ++it)
@@ -172,7 +172,7 @@ end
 #endif
         std::string start, stop;
         std::map<int, std::string> editor;
-        bool entityScriptsReady=false;
+        bool entityScriptsReady = false;
         size_t compiled = 0;
         std::vector<std::string> errors;
 
@@ -217,12 +217,12 @@ end
                 errors.emplace_back(std::string("editor.xml: ") + e.what());
             }
             try {
-                for(const auto* name:{"questioner.lua","follower.lua","killFollower.lua"})
-                    lua.run(readScript(root/"scripts"/name));
+                for (const auto* name : {"questioner.lua", "follower.lua", "killFollower.lua"})
+                    lua.run(readScript(root / "scripts" / name));
                 lua.run(entityBridge);
-                entityScriptsReady=true;
-            } catch(const std::exception& e) {
-                errors.emplace_back(std::string("Original entity scripts: ")+e.what());
+                entityScriptsReady = true;
+            } catch (const std::exception& e) {
+                errors.emplace_back(std::string("Original entity scripts: ") + e.what());
             }
             // Compile all original script chunks without running their unbound
             // top-level game/engine actions. No synthetic scripts are counted.
@@ -261,13 +261,14 @@ end
 #endif
             return std::nullopt;
         }
-        std::optional<int> wagerCount(int wager,bool correct) {
+        std::optional<int> wagerCount(int wager, bool correct) {
 #ifdef HYDRA_HAS_LUA
-            if(!entityScriptsReady || wager<1 || wager>5)return std::nullopt;
-            lua.run("_ioracleWagerCount=_ioracleRunEntity("+std::to_string(wager)+
-                    (correct?",true,false,false)":",false,false,false)"));
-            auto value=lua.evaluate("_ioracleWagerCount",menu.root());
-            if(std::isfinite(value)&&value>=0&&value<=9&&std::floor(value)==value)
+            if (!entityScriptsReady || wager < 1 || wager > 5)
+                return std::nullopt;
+            lua.run("_ioracleWagerCount=_ioracleRunEntity(" + std::to_string(wager) +
+                    (correct ? ",true,false,false)" : ",false,false,false)"));
+            auto value = lua.evaluate("_ioracleWagerCount", menu.root());
+            if (std::isfinite(value) && value >= 0 && value <= 9 && std::floor(value) == value)
                 return int(value);
 #else
             (void)wager;
@@ -277,11 +278,13 @@ end
         }
         std::optional<bool> followerStory(bool coupled) {
 #ifdef HYDRA_HAS_LUA
-            if(!entityScriptsReady)return std::nullopt;
-            lua.run(std::string("_ioracleStory=_ioracleRunEntity(1,true,")+
-                    (coupled?"true,true)":"false,true)"));
-            auto value=lua.evaluate("_ioracleStory",menu.root());
-            if(value==0||value==1)return value==1;
+            if (!entityScriptsReady)
+                return std::nullopt;
+            lua.run(std::string("_ioracleStory=_ioracleRunEntity(1,true,") +
+                    (coupled ? "true,true)" : "false,true)"));
+            auto value = lua.evaluate("_ioracleStory", menu.root());
+            if (value == 0 || value == 1)
+                return value == 1;
 #else
             (void)coupled;
 #endif
