@@ -465,11 +465,12 @@ namespace game {
         modalDirty_ = true;
     }
     void WorldPreview::setMainMenuScale(float scale) {
-        if(!mainMenuActive()||!std::isfinite(scale))return;
-        scale=std::clamp(scale,0.f,1.25f);
-        if(scale!=mainMenuScale_) {
-            mainMenuScale_=scale;
-            modalDirty_=true;
+        if (!mainMenuActive() || !std::isfinite(scale))
+            return;
+        scale = std::clamp(scale, 0.f, 1.25f);
+        if (scale != mainMenuScale_) {
+            mainMenuScale_ = scale;
+            modalDirty_ = true;
         }
     }
     void WorldPreview::dismissPanel() {
@@ -480,7 +481,7 @@ namespace game {
         modalDirty_ = true;
         menuImageDirty_ = false;
         panelArt_.clear();
-        mainMenuScale_=1;
+        mainMenuScale_ = 1;
         lifelineState_ = 0;
         chartBars_.clear();
     }
@@ -861,8 +862,10 @@ namespace game {
             // Adapt the recovered question.xml / template_question_archive
             // layout to the existing portable runtime. Full Lua is not yet bound.
             const bool storePanel = answer < 0 && question->id < 0 && panelArt_ == "store";
-            const bool mainPanel=answer<0 && question->id<0 && mainMenuActive();
-            if (question->answers.empty() || question->answers.size() > (storePanel ? 10 : mainPanel ? 5 : 4))
+            const bool mainPanel = answer < 0 && question->id < 0 && mainMenuActive();
+            if (question->answers.empty() || question->answers.size() > (storePanel  ? 10
+                                                                         : mainPanel ? 5
+                                                                                     : 4))
                 throw std::runtime_error("Unsupported question answer count");
             const bool storyPanel = answer < 0 && question->id < 0 && panelArt_ == "story";
             const bool plantPanel =
@@ -895,20 +898,22 @@ namespace game {
                            "params='component, "
                            "element'>select</event></touchComponent>";
             };
-            if(mainPanel) {
+            if (mainPanel) {
                 // Mainmenu.xml specifies a blue enclosing box, centered title,
                 // five confirm-icon option buttons and a larger gap before Back.
-                xml<<"<boxComponent name='main_box' boxName='boxes/textbox_blue.xml' "
-                     "absoluteX='44' absoluteY='105' width='552' height='650' priority='25'/>"
-                     "<textComponent name='contents' font='iOracle_font' alignment='1' "
-                     "size='1' verticalCenter='1' absoluteX='64' absoluteY='125' width='512' height='52' priority='0'/>";
-                for(size_t i=0;i<question->answers.size();++i) {
-                    const int y=180+int(i)*110+(i==4?10:0);
-                    const auto name="answer"+std::to_string(i);
-                    panel(name,y,100,"boxes/textbox_purple_oneline.xml",true);
-                    xml<<"<spriteSheetComponent name='"<<name<<"_icon' sheetName='sprite_sheets/buttons.xml' "
-                         "spriteName='confirm' absoluteX='76' absoluteY='"<<y+20
-                       <<"' width='60' height='60' priority='-1'/>";
+                xml << "<boxComponent name='main_box' boxName='boxes/textbox_blue.xml' "
+                       "absoluteX='44' absoluteY='105' width='552' height='650' priority='25'/>"
+                       "<textComponent name='contents' font='iOracle_font' alignment='1' "
+                       "size='1' verticalCenter='1' absoluteX='64' absoluteY='125' width='512' "
+                       "height='52' priority='0'/>";
+                for (size_t i = 0; i < question->answers.size(); ++i) {
+                    const int y = 180 + int(i) * 110 + (i == 4 ? 10 : 0);
+                    const auto name = "answer" + std::to_string(i);
+                    panel(name, y, 100, "boxes/textbox_purple_oneline.xml", true);
+                    xml << "<spriteSheetComponent name='" << name
+                        << "_icon' sheetName='sprite_sheets/buttons.xml' "
+                           "spriteName='confirm' absoluteX='76' absoluteY='"
+                        << y + 20 << "' width='60' height='60' priority='-1'/>";
                 }
             } else if (storePanel) {
                 xml << "<boxComponent name='storeOuter' boxName='boxes/textbox_blue.xml' "
@@ -1164,7 +1169,8 @@ namespace game {
                 return true;
             };
             runtime->initialize();
-            auto image = std::make_shared<Image>(640, 960, Color{0, 0, 0, static_cast<unsigned char>(mainPanel?0:105)});
+            auto image = std::make_shared<Image>(
+                640, 960, Color{0, 0, 0, static_cast<unsigned char>(mainPanel ? 0 : 105)});
             runtime->submit(graphics_);
             graphics_.RenderScreen(*image);
             if (!runtime->diagnostics.empty())
@@ -1177,7 +1183,7 @@ namespace game {
         }
         if (menuImageDirty_) {
             std::fill(menuImage_->pixels.begin(), menuImage_->pixels.end(),
-                      Color{0,0,0,static_cast<unsigned char>(mainMenuActive()?0:105)});
+                      Color{0, 0, 0, static_cast<unsigned char>(mainMenuActive() ? 0 : 105)});
             menu_->submit(graphics_);
             graphics_.RenderScreen(*menuImage_);
             menuImageDirty_ = false;
@@ -1188,18 +1194,20 @@ namespace game {
         // Dim the exposed canvas outside the centered original modal too.
         for (int y = 0; y < frame_.height; ++y)
             for (int x = 0; x < frame_.width; ++x) {
-                if (!mainMenuActive() && x >= viewX_ && x < viewX_ + 320 * viewScale_ && y >= viewY_ &&
-                    y < viewY_ + 480 * viewScale_)
+                if (!mainMenuActive() && x >= viewX_ && x < viewX_ + 320 * viewScale_ &&
+                    y >= viewY_ && y < viewY_ + 480 * viewScale_)
                     continue;
                 auto& pixel = frame_.at(x, y);
                 pixel.r = static_cast<unsigned char>(pixel.r * 150 / 255);
                 pixel.g = static_cast<unsigned char>(pixel.g * 150 / 255);
                 pixel.b = static_cast<unsigned char>(pixel.b * 150 / 255);
             }
-        const float scale=mainMenuActive()?mainMenuScale_:1.f;
-        overlay.SetScale(.5f*viewScale_*scale,.5f*viewScale_*scale);
-        overlay.SetPos(viewX_+160*viewScale_*(1-scale),viewY_+240*viewScale_*(1-scale));
-        if(scale>.001f)graphics_.submit(overlay);
+        const float scale = mainMenuActive() ? mainMenuScale_ : 1.f;
+        overlay.SetScale(.5f * viewScale_ * scale, .5f * viewScale_ * scale);
+        overlay.SetPos(viewX_ + 160 * viewScale_ * (1 - scale),
+                       viewY_ + 240 * viewScale_ * (1 - scale));
+        if (scale > .001f)
+            graphics_.submit(overlay);
         graphics_.RenderScreen(frame_);
         return frame_;
     }
@@ -1400,10 +1408,11 @@ namespace game {
             }
             return placing ? -3 : -1;
         }
-        if(mainMenuActive()) {
-            if(mainMenuScale_<.2f)return -1;
-            x=320+(x-320)/mainMenuScale_;
-            y=480+(y-480)/mainMenuScale_;
+        if (mainMenuActive()) {
+            if (mainMenuScale_ < .2f)
+                return -1;
+            x = 320 + (x - 320) / mainMenuScale_;
+            y = 480 + (y - 480) / mainMenuScale_;
         }
         menuAction_ = -1;
         // A MOVE event must not rerasterize the whole modal. This adapter has
