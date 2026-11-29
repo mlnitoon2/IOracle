@@ -341,8 +341,7 @@ namespace game::objects {
                 p->path_.clear();
             }
             // A* produces valid paths; recheck only when world obstacles change.
-            if (gridChanged &&
-                !std::all_of(p->path_.begin(), p->path_.end(), [&](auto v) {
+            if (gridChanged && !std::all_of(p->path_.begin(), p->path_.end(), [&](auto v) {
                     return grid.movablePosition(int(v.x), int(v.y), false);
                 })) {
                 p->px_ = float(p->x_);
@@ -376,9 +375,8 @@ namespace game::objects {
         std::map<int, PersonObject*> waiting;
         for (auto& owner : people_) {
             auto* person = owner.get();
-            if (person->markedForDelete_ || person->questionID_ != -1 ||
-                person->denomSize_ != 1 || person->field1dc_ != 0 ||
-                person->movementTarget_ || person->soulMate_)
+            if (person->markedForDelete_ || person->questionID_ != -1 || person->denomSize_ != 1 ||
+                person->field1dc_ != 0 || person->movementTarget_ || person->soulMate_)
                 continue;
             auto [it, inserted] = waiting.emplace(person->category_, person);
             if (!inserted) {

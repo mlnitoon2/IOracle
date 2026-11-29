@@ -32,7 +32,8 @@ namespace game {
     int GameWorldContext::exclamationWaiting() {
         return static_cast<int>(
             std::count_if(objects_.people_.begin(), objects_.people_.end(), [](const auto& p) {
-                return !p->markedForDelete_ && p->getFollowerState() == objects::EXCLAMATION_WAITING;
+                return !p->markedForDelete_ &&
+                       p->getFollowerState() == objects::EXCLAMATION_WAITING;
             }));
     }
     void GameWorldContext::setPersonStates(std::vector<int> states) {
@@ -77,8 +78,8 @@ namespace game {
         // This is a migration/testing adapter until original disk saves work.
         std::set<int> seen;
         for (const auto& row : rows) {
-            if (row[0] < 0 || row[1] < 0 || row[1] > 5 || row[2] < 1 || row[2] > 5 || row[3] < -1 || row[3] > 2 ||
-                !seen.insert(row[0]).second)
+            if (row[0] < 0 || row[1] < 0 || row[1] > 5 || row[2] < 1 || row[2] > 5 || row[3] < -1 ||
+                row[3] > 2 || !seen.insert(row[0]).second)
                 throw std::invalid_argument("Invalid prediction history");
         }
         if (historyLoaded_ && rows == predictionHistory_)
@@ -173,9 +174,9 @@ namespace game {
         std::map<int, std::array<int, 4>> byID;
         for (size_t i = 0; i < count; ++i) {
             std::array<int, 4> row;
-            if (!(in >> row[0] >> row[1] >> row[2] >> row[3]) || row[0] < 0 ||
-                row[1] < 0 || row[1] > 5 || row[2] < 1 ||
-                row[2] > 5 || row[3] < -1 || row[3] > 2 || !byID.emplace(row[0], row).second)
+            if (!(in >> row[0] >> row[1] >> row[2] >> row[3]) || row[0] < 0 || row[1] < 0 ||
+                row[1] > 5 || row[2] < 1 || row[2] > 5 || row[3] < -1 || row[3] > 2 ||
+                !byID.emplace(row[0], row).second)
                 throw std::invalid_argument("Invalid saved prediction");
             history.push_back(row);
         }
