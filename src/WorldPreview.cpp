@@ -685,7 +685,7 @@ namespace game {
                         (y - (cell->oy + cell->h) * scale + sprite->yOffset * scale) * viewScale_,
                     scale * viewScale_, priority, sprite->hFlip, sprite->vFlip, 255, p.color);
                 float top = y - cell->h * scale - 9 * landScale_;
-                if (!question && !ready) {
+                if (!question && !ready && !sprout) {
                     storyHits_.push_back({p, x, y, std::max(7.f, cell->w * scale * .5f),
                                           std::max(15.f, cell->h * scale)});
                 }

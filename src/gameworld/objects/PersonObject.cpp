@@ -4,8 +4,13 @@
 #include <ctime>
 #include <algorithm>
 #include <cmath>
+#include <atomic>
 
 namespace game::objects {
+    std::uint64_t PersonObject::nextRuntimeID() {
+        static std::atomic<std::uint64_t> next{1};
+        return next.fetch_add(1,std::memory_order_relaxed);
+    }
     void PersonObject::setRelationshipStatus(RELATIONSHIP_STATUS status) {
         relationshipStatus_ = status;
         field1dc_ = static_cast<int>(status);
@@ -58,7 +63,7 @@ namespace game::objects {
                 anniversary_,
                 newbornAge_,
                 animationAge_,
-                facing_};
+                facing_, runtimeID_};
     }
     void PersonObject::getMove() {
         dx_ = dy_ = 0;

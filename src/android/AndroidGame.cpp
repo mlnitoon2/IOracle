@@ -38,6 +38,7 @@ namespace {
     game::ActiveQuestionList activeQuestions;
     game::GameWorldContext gameWorld;
     std::unique_ptr<game::OriginalLua> originalLua;
+    bool liveLuaEnabled=true;
     std::vector<game::Question> downloadedQuestions;
     std::set<int> predictedIDs;
     int panelSerial = -100;
@@ -99,6 +100,7 @@ Java_com_bigbluebubble_ioracle_OracleActivity_nativeStart(JNIEnv* env, jclass, j
         {
             std::lock_guard<std::mutex> lock(networkMutex);
             originalLua.reset();
+            liveLuaEnabled=true;
             gameWorld.setWagerRule([](int wager, bool correct) {
                 if (originalLua) {
                     try {
@@ -202,6 +204,13 @@ extern "C" JNIEXPORT void JNICALL Java_com_bigbluebubble_ioracle_OracleActivity_
                         resultIDs.push_back(person->getQuestionID());
                     else
                         ++followerSprites;
+                }
+                if(originalLua && liveLuaEnabled) {
+                    try { originalLua->syncFollowers(followers); }
+                    catch(const std::exception& e) {
+                        liveLuaEnabled=false;
+                        __android_log_print(ANDROID_LOG_WARN,"IOracle","Live follower Lua disabled: %s",e.what());
+                    }
                 }
                 followerSprites = std::min(24, followerSprites);
                 population = static_cast<int>(
@@ -1005,9 +1014,11 @@ Java_com_bigbluebubble_ioracle_OracleActivity_nativeFollowerStory(JNIEnv* env, j
     if (p.question < 0) {
         std::lock_guard<std::mutex> lock(networkMutex);
         try {
-            if (originalLua)
-                if (auto original = originalLua->followerStory(coupled))
-                    coupled = *original;
+            if (originalLua) {
+                auto original=liveLuaEnabled?originalLua->liveFollowerStory(p.runtimeID,coupled):std::nullopt;
+                if(!original)original=originalLua->followerStory(coupled);
+                if(original)coupled=*original;
+            }
         } catch (const std::exception& e) {
             __android_log_print(ANDROID_LOG_WARN, "IOracle", "Follower Lua: %s", e.what());
         }

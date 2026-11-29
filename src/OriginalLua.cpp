@@ -1,5 +1,8 @@
 #include "game/OriginalLua.h"
 #include "sys/res/Resources.h"
+#include "sys/res/LegacySpriteAnimation.h"
+#include <array>
+#include <set>
 #include "sys/menu_redux/MenuRuntime.h"
 #ifdef HYDRA_HAS_LUA
 #include "sys/script/LuaScript2.h"
@@ -61,7 +64,8 @@ namespace game {
         // The original message IDs are represented by local distinct tokens;
         // no network, economy or persistent writes take place inside this VM.
         constexpr auto entityBridge = R"LUA(
-function _ioracleRunEntity(wager, correct, coupled, story)
+local live = {}
+function _ioracleRunEntity(wager, correct, coupled, story, liveID, grown)
     local e = {state=story and 0 or 4, movement=0, anim={}, count=-1, deleted=false}
     local env = setmetatable({}, {__index=_G})
     local sys = {
@@ -137,13 +141,41 @@ function _ioracleRunEntity(wager, correct, coupled, story)
         assert(self.deleted and coroutine.status(co)=="dead")
     end
     if story then
-        setfenv(follower,env)
-        local co=coroutine.create(function() follower(e) end)
-        dispatch(resume(co),1)
-        dispatch(resume(co),2)
-        assert(e.centered and e.anim[#e.anim]=="STAND")
-        assert(e.popup=="story" or e.popup=="couplestory")
-        return e.popup=="couplestory" and 1 or 0
+        -- A fresh closure prevents one entity's environment replacing
+        -- another's while both original coroutines are suspended.
+        local original=assert(loadstring(string.dump(follower)))
+        setfenv(original,env)
+        local co=coroutine.create(function() original(e) end)
+        local waiting=resume(co)
+        assert(e.anim[#e.anim]=="SPROUT")
+        local ready=false
+        local function finish()
+            if not ready then
+                dispatch(waiting,1)
+                waiting=resume(co)
+                ready=true
+                assert(e.movement==sys.ENTITY_MOVEMENT_FREE)
+            end
+        end
+        local function touch(isCoupled)
+            assert(ready,"Follower is still sprouting")
+            coupled=isCoupled
+            e.popup=nil
+            e.centered=false
+            dispatch(waiting,2)
+            waiting=resume(co)
+            assert(e.centered and e.anim[#e.anim]=="STAND")
+            assert(e.popup=="story" or e.popup=="couplestory")
+            return e.popup=="couplestory" and 1 or 0
+        end
+        if liveID then
+            assert(not live[liveID])
+            live[liveID]={finish=finish,touch=touch}
+            if grown then finish() end
+            return 1
+        end
+        finish()
+        return touch(coupled)
     end
     setfenv(questioner,env)
     local co=coroutine.create(function() questioner(e) end)
@@ -160,9 +192,16 @@ function _ioracleRunEntity(wager, correct, coupled, story)
     else
         assert(e.deleted and e.anim[#e.anim]=="EXPLODE")
     end
-    assert(e.saved and coroutine.status(co)=="dead" and e.count>=0)
+    assert(e.saved and e.count>=0,"Original settlement did not save a reward")
+    -- questioner.lua checks kill at the top of its loop, but still
+    -- yields its message table once after checkAnswer2 sets kill.
+    if coroutine.status(co)=="suspended" then resume(co) end
+    assert(coroutine.status(co)=="dead","Original questioner did not terminate")
     return e.count
 end
+function _ioracleLiveFinish(id) assert(live[id]).finish() end
+function _ioracleLiveTouch(id,coupled) return assert(live[id]).touch(coupled) end
+function _ioracleLiveDrop(id) live[id]=nil end
 )LUA";
     } // namespace
     struct OriginalLua::Impl {
@@ -173,6 +212,8 @@ end
         std::string start, stop;
         std::map<int, std::string> editor;
         bool entityScriptsReady = false;
+        std::map<std::uint64_t,bool> liveFollowers;
+        std::array<float,3> sproutDuration{0,0,0};
         std::vector<std::pair<std::string, std::string>> navigation;
         size_t compiled = 0;
         std::vector<std::string> errors;
@@ -226,6 +267,11 @@ end
                 for (const auto* name : {"questioner.lua", "follower.lua", "killFollower.lua"})
                     lua.run(readScript(root / "scripts" / name));
                 lua.run(entityBridge);
+                const std::array<const char*,3> lists{"animlist.xml","player_02_animlist.xml","player_03_animlist.xml"};
+                for(size_t i=0;i<lists.size();++i) {
+                    auto list=sys::res::LegacySpriteAnimationList::load(root,root/"sprite_sheet_anim"/lists[i]);
+                    sproutDuration[i]=list.animations.at("SPROUT").duration();
+                }
                 entityScriptsReady = true;
             } catch (const std::exception& e) {
                 errors.emplace_back(std::string("Original entity scripts: ") + e.what());
@@ -303,6 +349,49 @@ end
 #endif
             return std::nullopt;
         }
+        void syncFollowers(const std::vector<objects::PersonObject::Visual>& followers) {
+#ifdef HYDRA_HAS_LUA
+            if(!entityScriptsReady)return;
+            std::set<std::uint64_t> seen;
+            for(const auto& p:followers) {
+                if(p.runtimeID==0 || p.question>=0 || p.state!=0)continue;
+                seen.insert(p.runtimeID);
+                const size_t level=p.denomination>=100?2:p.denomination>=10?1:0;
+                const bool grown=p.newbornAge<0 || p.newbornAge>=sproutDuration[level];
+                auto id=std::to_string(p.runtimeID);
+                auto it=liveFollowers.find(p.runtimeID);
+                if(it==liveFollowers.end()) {
+                    lua.run("_ioracleRunEntity(1,true,false,true,"+id+
+                            (grown?",true)":",false)"));
+                    liveFollowers.emplace(p.runtimeID,grown);
+                } else if(grown&&!it->second) {
+                    lua.run("_ioracleLiveFinish("+id+")");
+                    it->second=true;
+                }
+            }
+            for(auto it=liveFollowers.begin();it!=liveFollowers.end();) {
+                if(seen.count(it->first)){++it;continue;}
+                lua.run("_ioracleLiveDrop("+std::to_string(it->first)+")");
+                it=liveFollowers.erase(it);
+            }
+#else
+            (void)followers;
+#endif
+        }
+        std::optional<bool> liveFollowerStory(std::uint64_t id,bool coupled) {
+#ifdef HYDRA_HAS_LUA
+            auto it=liveFollowers.find(id);
+            if(it==liveFollowers.end()||!it->second)return std::nullopt;
+            lua.run("_ioracleStory=_ioracleLiveTouch("+std::to_string(id)+
+                    (coupled?",true)":",false)"));
+            auto value=lua.evaluate("_ioracleStory",menu.root());
+            if(value==0||value==1)return value==1;
+#else
+            (void)id;
+            (void)coupled;
+#endif
+            return std::nullopt;
+        }
         bool invoke(const std::string& call, int expected) {
 #ifdef HYDRA_HAS_LUA
             if (call.empty())
@@ -330,6 +419,13 @@ end
     std::optional<bool> OriginalLua::followerStory(bool coupled) {
         return impl_->followerStory(coupled);
     }
+    void OriginalLua::syncFollowers(const std::vector<objects::PersonObject::Visual>& followers) {
+        impl_->syncFollowers(followers);
+    }
+    std::optional<bool> OriginalLua::liveFollowerStory(std::uint64_t id,bool coupled) {
+        return impl_->liveFollowerStory(id,coupled);
+    }
+    size_t OriginalLua::liveFollowerCount() const { return impl_->liveFollowers.size(); }
     size_t OriginalLua::compiledScripts() const { return impl_->compiled; }
     const std::vector<std::string>& OriginalLua::diagnostics() const { return impl_->errors; }
 } // namespace game

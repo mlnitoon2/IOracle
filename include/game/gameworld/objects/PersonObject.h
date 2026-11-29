@@ -35,6 +35,7 @@ namespace game::objects {
             float newbornAge = -1;
             float animationAge = -1;
             int facing = 0;
+            std::uint64_t runtimeID = 0;
         };
         Visual visual() const;
         bool deleted() const { return markedForDelete_; }
@@ -55,6 +56,8 @@ namespace game::objects {
         bool touchEnabled() const { return touchEnabled_; }
 
       private:
+        static std::uint64_t nextRuntimeID();
+        std::uint64_t runtimeID_ = nextRuntimeID();
         FOLLOWER_STATES followerState_ = static_cast<FOLLOWER_STATES>(0);
         RELATIONSHIP_STATUS relationshipStatus_ = static_cast<RELATIONSHIP_STATUS>(0);
         ENTITY_MOVEMENT_STATES movementState_ = static_cast<ENTITY_MOVEMENT_STATES>(0);

@@ -4,6 +4,7 @@
 #include <optional>
 #include <string>
 #include <vector>
+#include "game/gameworld/objects/PersonObject.h"
 
 namespace game {
     // Narrow bridge for recovered game Lua callbacks. This is not the original SWIG ABI.
@@ -18,6 +19,10 @@ namespace game {
         std::optional<int> editorCommand(int mode);
         std::optional<int> wagerCount(int wager, bool correct);
         std::optional<bool> followerStory(bool coupled);
+        // Keep original follower coroutines alive while their native entity exists.
+        void syncFollowers(const std::vector<objects::PersonObject::Visual>& followers);
+        std::optional<bool> liveFollowerStory(std::uint64_t id,bool coupled);
+        size_t liveFollowerCount() const;
         size_t compiledScripts() const;
         const std::vector<std::string>& diagnostics() const;
 
