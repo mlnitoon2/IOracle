@@ -847,14 +847,17 @@ namespace game {
             const bool storePanel = answer < 0 && question->id < 0 && panelArt_ == "store";
             if (question->answers.empty() || question->answers.size() > (storePanel ? 10 : 4))
                 throw std::runtime_error("Unsupported question answer count");
-            const bool storyPanel=answer<0 && question->id<0 && panelArt_=="story";
-            const bool plantPanel=answer<0 && question->id<0 && panelArt_.rfind("plantstat:",0)==0;
+            const bool storyPanel = answer < 0 && question->id < 0 && panelArt_ == "story";
+            const bool plantPanel =
+                answer < 0 && question->id < 0 && panelArt_.rfind("plantstat:", 0) == 0;
             std::vector<std::string> detailLines;
-            if(storyPanel||plantPanel) {
+            if (storyPanel || plantPanel) {
                 std::istringstream lines(question->text);
                 std::string line;
-                while(std::getline(lines,line))detailLines.push_back(line);
-                if(detailLines.size()>6)detailLines.resize(6);
+                while (std::getline(lines, line))
+                    detailLines.push_back(line);
+                if (detailLines.size() > 6)
+                    detailLines.resize(6);
             }
             std::ostringstream xml;
             xml << "<menu name='" << (answer < 0 ? "question" : "wager") << "'>";
@@ -941,33 +944,46 @@ namespace game {
             } else if (storyPanel || plantPanel) {
                 // Preserve the original story/couplestory and plantstat2 hierarchy:
                 // separate fields, green box, plant art and a single Continue action.
-                const int first=plantPanel?360:115, step=65;
-                const int end=first+int(detailLines.size())*step+20;
-                xml<<"<boxComponent name='detail_box' boxName='boxes/textbox_green.xml' "
-                     "absoluteX='35' absoluteY='70' width='570' height='"<<end-70<<"' priority='20'/>";
-                if(plantPanel) {
-                    int type=std::stoi(panelArt_.substr(10));
-                    if(type<0||type>=12)throw std::runtime_error("Invalid plant artwork");
-                    const auto sprite="plant"+std::string(type+1<10?"0":"")+std::to_string(type+1);
-                    if(const auto* cell=plants_.sheet.findSpriteByName(sprite)) {
-                        float scale=std::min(250.f/std::max(1,cell->ow),240.f/std::max(1,cell->oh));
-                        int w=int(cell->ow*scale),h=int(cell->oh*scale);
-                        xml<<"<spriteSheetComponent name='plant_image' sheetName='sprite_sheets/plants_0_13.xml' "
-                             "spriteName='"<<sprite<<"' absoluteX='"<<(640-w)/2<<"' absoluteY='100' width='"
-                             <<w<<"' height='"<<h<<"' priority='0'/>";
+                const int first = plantPanel ? 360 : 115, step = 65;
+                const int end = first + int(detailLines.size()) * step + 20;
+                xml << "<boxComponent name='detail_box' boxName='boxes/textbox_green.xml' "
+                       "absoluteX='35' absoluteY='70' width='570' height='"
+                    << end - 70 << "' priority='20'/>";
+                if (plantPanel) {
+                    int type = std::stoi(panelArt_.substr(10));
+                    if (type < 0 || type >= 12)
+                        throw std::runtime_error("Invalid plant artwork");
+                    const auto sprite =
+                        "plant" + std::string(type + 1 < 10 ? "0" : "") + std::to_string(type + 1);
+                    if (const auto* cell = plants_.sheet.findSpriteByName(sprite)) {
+                        float scale =
+                            std::min(250.f / std::max(1, cell->ow), 240.f / std::max(1, cell->oh));
+                        int w = int(cell->ow * scale), h = int(cell->oh * scale);
+                        xml << "<spriteSheetComponent name='plant_image' "
+                               "sheetName='sprite_sheets/plants_0_13.xml' "
+                               "spriteName='"
+                            << sprite << "' absoluteX='" << (640 - w) / 2
+                            << "' absoluteY='100' width='" << w << "' height='" << h
+                            << "' priority='0'/>";
                     }
                 } else {
-                    xml<<"<spriteComponent name='speechhook' spriteName='gfx/box/textbox_green/speechhook' "
-                         "absoluteX='338' absoluteY='"<<end-24<<"' width='64' height='77' priority='10'/>";
+                    xml << "<spriteComponent name='speechhook' "
+                           "spriteName='gfx/box/textbox_green/speechhook' "
+                           "absoluteX='338' absoluteY='"
+                        << end - 24 << "' width='64' height='77' priority='10'/>";
                 }
-                for(size_t i=0;i<detailLines.size();++i)
-                    xml<<"<textComponent name='detail"<<i<<"' font='iOracle_font' alignment='"
-                       <<(plantPanel?1:0)<<"' size='0.85' autoScale='1' verticalCenter='1' absoluteX='70' absoluteY='"
-                       <<first+int(i)*step<<"' width='500' height='58' priority='0'/>";
-                const int y=plantPanel?810:740;
-                panel("answer0",y,110,"boxes/textbox_purple_oneline.xml",true);
-                xml<<"<spriteSheetComponent name='continue_icon' sheetName='sprite_sheets/buttons.xml' "
-                     "spriteName='confirm' absoluteX='80' absoluteY='"<<y+22<<"' width='66' height='66' priority='-1'/>";
+                for (size_t i = 0; i < detailLines.size(); ++i)
+                    xml << "<textComponent name='detail" << i << "' font='iOracle_font' alignment='"
+                        << (plantPanel ? 1 : 0)
+                        << "' size='0.85' autoScale='1' verticalCenter='1' absoluteX='70' "
+                           "absoluteY='"
+                        << first + int(i) * step << "' width='500' height='58' priority='0'/>";
+                const int y = plantPanel ? 810 : 740;
+                panel("answer0", y, 110, "boxes/textbox_purple_oneline.xml", true);
+                xml << "<spriteSheetComponent name='continue_icon' "
+                       "sheetName='sprite_sheets/buttons.xml' "
+                       "spriteName='confirm' absoluteX='80' absoluteY='"
+                    << y + 22 << "' width='66' height='66' priority='-1'/>";
             } else if (answer < 0 && question->id < 0 && !panelArt_.empty()) {
                 const bool title = panelArt_ == "gfx/menus/title";
                 panel("contents", 60, 170, "boxes/textbox_green.xml", false);
@@ -1040,12 +1056,16 @@ namespace game {
             auto runtime = std::make_unique<sys::menu_redux::MenuRuntime>(root_);
             runtime->resize(640, 960);
             runtime->load(sys::res::parseXML(xml.str()));
-            if(auto contents=runtime->find(1,"contents"))
-                runtime->node(contents).set("text",answer<0?question->text:std::string("What would you like to wager?"));
-            if(auto back=runtime->find(1,"back"))
-                runtime->node(back).set("text",std::string(panelArt_.empty()||storePanel?"Back":"Skip"));
-            for(size_t i=0;i<detailLines.size();++i)
-                runtime->node(runtime->find(1,"detail"+std::to_string(i))).set("text",detailLines[i]);
+            if (auto contents = runtime->find(1, "contents"))
+                runtime->node(contents).set(
+                    "text",
+                    answer < 0 ? question->text : std::string("What would you like to wager?"));
+            if (auto back = runtime->find(1, "back"))
+                runtime->node(back).set(
+                    "text", std::string(panelArt_.empty() || storePanel ? "Back" : "Skip"));
+            for (size_t i = 0; i < detailLines.size(); ++i)
+                runtime->node(runtime->find(1, "detail" + std::to_string(i)))
+                    .set("text", detailLines[i]);
             if (panelArt_ == "chart")
                 for (size_t i = 0; i < chartBars_.size(); ++i)
                     runtime->node(runtime->find(1, "chart_label" + std::to_string(i)))

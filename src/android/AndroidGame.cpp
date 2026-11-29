@@ -858,11 +858,13 @@ extern "C" JNIEXPORT jboolean JNICALL Java_com_bigbluebubble_ioracle_OracleActiv
         if (env->ExceptionCheck())
             return JNI_FALSE;
         auto artwork = fromJava(env, art);
-        bool plantArt=false;
-        for(int type=0;type<12;++type)
-            if(artwork=="plantstat:"+std::to_string(type))plantArt=true;
+        bool plantArt = false;
+        for (int type = 0; type < 12; ++type)
+            if (artwork == "plantstat:" + std::to_string(type))
+                plantArt = true;
         if (artwork != "gfx/menus/title" && artwork != "gfx/menus/help_screen_01" &&
-            artwork != "gfx/menus/help_screen_03" && artwork != "store" && artwork != "story" && !plantArt)
+            artwork != "gfx/menus/help_screen_03" && artwork != "store" && artwork != "story" &&
+            !plantArt)
             artwork.clear();
         world->setPanelArt(std::move(artwork));
         world->frame(&panel);
