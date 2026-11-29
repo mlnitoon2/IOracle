@@ -39,6 +39,7 @@ public final class OracleActivity extends Activity {
     private static native long[] nativePlantAction(int type,int x,int y,long balance);
     private volatile boolean plantSaveReady;
     private int plantToPlace=-1,plantPrice=0;
+    private static native void nativeSetPlacement(int type);
     private static native int nativeQuestionAt(int index);
     private static native int nativeResultAt(int index);
     private static native void nativeResolveAnimation(int id,boolean correct);
@@ -312,15 +313,14 @@ public final class OracleActivity extends Activity {
                         }else if(result==-4 && plantToPlace<0)showPlants();
                         else if(result==-5 && plantToPlace<0)showQuestions();
                         else if(result<=-3000 && result>=-3063){if(plantToPlace<0)plantAction(-1,-3000-result,0);}
-                        else if(result<=-1000 && result>=-2023 && plantToPlace>=0){
-                            int cell=-1000-result,type=plantToPlace,price=plantPrice;
-                            selectedCell=cell;
-                            panel("Place plant "+(type+1)+" for "+price+" rubies?",new String[]{"Buy","Choose another tile","Cancel placement"},new int[]{121,122,123});
-                        }else if(result==-3){
-                            selectedQuestion=null;
-                            if(plantToPlace>=0){
-                                panel("Tap an empty grass tile",new String[]{"Continue","Cancel placement"},new int[]{122,123});
-                            }else showGameMenu();
+                        else if(result==-7 && plantToPlace>=0){
+                            plantToPlace=-1;surface.queueEvent(()->nativeSetPlacement(-1));
+                        }else if(result<=-1000 && result>=-2023 && plantToPlace>=0){
+                            int cell=-1000-result,type=plantToPlace;
+                            plantToPlace=-1;surface.queueEvent(()->nativeSetPlacement(-1));
+                            plantAction(type,cell/32,cell%32);
+                        }else if(result==-3 && plantToPlace<0){
+                            selectedQuestion=null;showGameMenu();
                         }
                         else if(result==-2){selectedQuestion=null;resolutionID=-1;if(tutorialStage>0)finishTutorial();}
                         else if(result>=100 && selectedQuestion==null)panelAction(result);
@@ -484,13 +484,14 @@ public final class OracleActivity extends Activity {
                 int price=Integer.parseInt(row[1]);
                 if(rubies<price){notifyUser("Not enough rubies.");showPlantPage();return;}
                 plantToPlace=selectedPlant;plantPrice=price;selectedPlant=-1;
-                notifyUser("Tap an empty grass tile to place your plant.");return;
+                final int type=plantToPlace;
+                surface.queueEvent(()->nativeSetPlacement(type));return;
             }
         }
         else if(action==135){selectedPlant=-1;showPlantPage();}
         else if(action==121 && plantToPlace>=0){int type=plantToPlace;plantToPlace=-1;plantAction(type,selectedCell/32,selectedCell%32);}
         else if(action==122){notifyUser("Tap an empty grass tile.");}
-        else if(action==123){plantToPlace=-1;}
+        else if(action==123){plantToPlace=-1;surface.queueEvent(()->nativeSetPlacement(-1));}
         else if(action==124){questionPage++;showQuestionPage();}
         else if(action==125){resultPage++;showResultPage();}
         else if(action==126){showGameMenu();}

@@ -908,3 +908,8 @@ Java_com_bigbluebubble_ioracle_OracleActivity_nativeSavePopulation(JNIEnv*, jcla
     std::lock_guard<std::mutex> lock(networkMutex);
     trySavePopulation();
 }
+
+extern "C" JNIEXPORT void JNICALL
+Java_com_bigbluebubble_ioracle_OracleActivity_nativeSetPlacement(JNIEnv*,jclass,jint type) {
+    if(world)world->setPlacement(type);
+}

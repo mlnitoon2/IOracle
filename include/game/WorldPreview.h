@@ -26,6 +26,7 @@ namespace game {
         void resolveAnimation(int id, bool correct);
         void resize(int surfaceWidth, int surfaceHeight);
         void zoom(float factor);
+        void setPlacement(int type);
         void dismissPanel();
         bool firstQuestionVisible() const;
         std::uint64_t islandRevision() const { return islandRevision_; }
@@ -59,7 +60,10 @@ namespace game {
         };
         std::vector<StoryHit> storyHits_;
         std::optional<objects::PersonObject::Visual> selectedStory_;
-        std::shared_ptr<sys::gfx::Image> heart_;
+        std::shared_ptr<sys::gfx::Image> heart_,gridBlack_,gridRed_;
+        int placementType_=-1;
+        std::pair<int,int> placementCell_{2,2};
+        bool placementValid() const;
         sys::gfx::Image frame_, terrain_;
         sys::gfx::GfxManager graphics_;
         std::vector<Pathfinder2D::Pos> walkingPath_;
