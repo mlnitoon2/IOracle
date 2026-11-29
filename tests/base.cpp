@@ -118,32 +118,45 @@ int main() {
     if (data.numFollowers() != 0)
         return 25;
     ObjectContainer merged;
-    for(int i=0;i<10;++i)merged.addFollower(category,1,0,"","",0);
+    for (int i = 0; i < 10; ++i)
+        merged.addFollower(category, 1, 0, "", "", 0);
     merged.tick(5.f);
-    if(merged.people().size()!=10)return 26;
+    if (merged.people().size() != 10)
+        return 26;
     merged.tick(.01f);
-    if(merged.population()!=10)return 27;
+    if (merged.population() != 10)
+        return 27;
     merged.tick(0);
-    if(merged.people().size()!=1)return 28;
+    if (merged.people().size() != 1)
+        return 28;
     merged.halfSplit(merged.people().front().get());
-    if(merged.population()!=10 || merged.people().size()!=10)return 29;
+    if (merged.population() != 10 || merged.people().size() != 10)
+        return 29;
     ObjectContainer relatives;
-    auto* first=relatives.addFollower(category,1,0,"A","",0);
-    auto* second=relatives.addFollower(category,1,0,"B","",0);
+    auto* first = relatives.addFollower(category, 1, 0, "A", "", 0);
+    auto* second = relatives.addFollower(category, 1, 0, "B", "", 0);
     relatives.refreshRelationships();
-    if(first->getSoulMatePtr()!=second || second->getSoulMatePtr()!=first)return 30;
-    relatives.removePerson(first);relatives.tick(0);
-    if(second->getSoulMatePtr() || static_cast<int>(second->getRelationshipStatus())!=5)return 31;
+    if (first->getSoulMatePtr() != second || second->getSoulMatePtr() != first)
+        return 30;
+    relatives.removePerson(first);
+    relatives.tick(0);
+    if (second->getSoulMatePtr() || static_cast<int>(second->getRelationshipStatus()) != 5)
+        return 31;
     ObjectContainer restored;
-    auto* x=restored.addFollower(category,1,0,"X","Y",0);
-    auto* y=restored.addFollower(category,1,0,"Y","X",0);
+    auto* x = restored.addFollower(category, 1, 0, "X", "Y", 0);
+    auto* y = restored.addFollower(category, 1, 0, "Y", "X", 0);
     restored.linkSoulMates();
-    if(x->getSoulMatePtr()!=y || y->getSoulMatePtr()!=x)return 32;
-    auto before=restored.population();
+    if (x->getSoulMatePtr() != y || y->getSoulMatePtr() != x)
+        return 32;
+    auto before = restored.population();
     restored.spawnChildren();
-    if(restored.population()!=before)return 33;
-    restored.plantLove=2;restored.loveFactorDenom=2;restored.percentSpawnCap=1;
+    if (restored.population() != before)
+        return 33;
+    restored.plantLove = 2;
+    restored.loveFactorDenom = 2;
+    restored.percentSpawnCap = 1;
     restored.spawnChildren();
-    if(restored.population()!=before+2)return 34;
+    if (restored.population() != before + 2)
+        return 34;
     return 0;
 }

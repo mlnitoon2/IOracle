@@ -34,8 +34,8 @@ namespace game::objects {
             mergeCount_ = 0;
             relationshipStatus_ = static_cast<RELATIONSHIP_STATUS>(0);
             setDenomSize(denomSize_);
-            movementTarget_=nullptr;
-            birthTime_=static_cast<int>(std::time(nullptr));
+            movementTarget_ = nullptr;
+            birthTime_ = static_cast<int>(std::time(nullptr));
         }
     }
     void PersonObject::setQuestionMarkVisible(bool visible) { questionMark_ = visible; }
