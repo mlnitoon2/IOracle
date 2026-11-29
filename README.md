@@ -4,9 +4,9 @@ An unofficial reconstruction of Big Blue Bubble's I, Oracle, based on the surviv
 
 ## Current progress
 
-![Estimated reimplementation](https://img.shields.io/badge/reimplemented-45%25-blue)
+![Estimated reimplementation](https://img.shields.io/badge/reimplemented-48%25-blue)
 
-**Estimated game reconstruction: 45%.** Provisional estimate, not measured coverage. Pass 18 restores original world tree, cliff/roots/path visuals, screenshot-style HUD, preserves questioners across refresh, and configures persistent Android signing. Original terrain generation, complete population persistence, exact original UI Lua and GPU rendering remain incomplete.
+**Estimated game reconstruction: 48%.** Provisional estimate, not measured coverage. Pass 19 connects per-person path movement, exact category tints, denomination animation sets, relationship markers and base population capacity to the world. Original movement-state machine, persistent relationship history, reproduction, terrain expansion and Lua menus remain incomplete.
 
 `LOCALSERVER` defaults to ON: `http://192.168.1.207:9060/`. Copy the self-contained `server/` folder to your LAN host and run `python server.py` from it (or `start.bat`). A Git checkout supports `server/start.bat update`. See the server README before migrating an existing root database. [Server instructions](server/README.md).
 

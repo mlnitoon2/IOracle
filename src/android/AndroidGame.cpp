@@ -103,6 +103,7 @@ extern "C" JNIEXPORT void JNICALL Java_com_bigbluebubble_ioracle_OracleActivity_
             std::set<std::pair<int, int>> land;
             std::vector<PersistentData::PlantState> plants;
             std::vector<int> questionIDs, resultIDs;
+            std::vector<game::objects::PersonObject::Visual> followers;
             int population = 0, balance = 0;
             {
                 std::lock_guard<std::mutex> lock(networkMutex);
@@ -120,6 +121,8 @@ extern "C" JNIEXPORT void JNICALL Java_com_bigbluebubble_ioracle_OracleActivity_
                 for (const auto& plant : gameWorld.objects().plants())
                     plants.push_back(plant->state());
                 for (const auto& person : gameWorld.objects().people()) {
+                    if(person->deleted())continue;
+                    followers.push_back(person->visual());
                     if (person->getFollowerState() == game::objects::QUESTION_WAITING)
                         questionIDs.push_back(person->getQuestionID());
                     else if (person->getFollowerState() == game::objects::EXCLAMATION_WAITING)
@@ -147,6 +150,7 @@ extern "C" JNIEXPORT void JNICALL Java_com_bigbluebubble_ioracle_OracleActivity_
             }
             world->updateWorld(land, plants);
             world->updateHUD(population, balance, questionIDs, resultIDs);
+            world->updateFollowers(std::move(followers));
             world->resize(w, h);
             world->tick(dt);
             presenter.present(world->frame(selectedQuestion ? &*selectedQuestion : nullptr,

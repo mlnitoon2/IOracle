@@ -43,6 +43,9 @@ namespace game::objects {
         void handleDivorce(PersonObject* person);
         void findSoulMate(PersonObject* person);
         void refreshRelationships();
+        // Portable world/path integration, not original exported ABI.
+        void moveFollowers(float delta);
+        int maxNumPeople(const PersistentData& data) const;
         void linkSoulMates();
         // Original spawnChildren depends on plant-derived love and server settings.
         // Portable context inputs; no reproduction until configured.
@@ -63,6 +66,8 @@ namespace game::objects {
         std::unique_ptr<PlantObject> tempPlant_;
         std::set<std::pair<int, int>> land_;
         std::vector<NewPPLStruct> pending_;
+        std::uint32_t nextWanderSeed_=1;
+        float relationshipElapsed_=0;
         float spawnElapsed_ = 0, denomElapsed_ = 0;
     };
 } // namespace game::objects

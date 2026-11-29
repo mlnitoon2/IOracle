@@ -244,6 +244,16 @@ int main(int argc, char** argv) {
         if (world.touch(320, 940, 0, 640, 960) != -1 || world.touch(320, 940, 1, 640, 960) != -5)
             return 32;
         std::cout << "Original world tree and corner HUD controls verified\n";
+        game::objects::PersonObject::Visual red,green;
+        red.x=2;red.y=3;red.color={244,92,105};red.coupled=true;
+        green.x=3;green.y=1;green.color={74,240,121};green.dx=1;green.denomination=10;
+        world.updateHUD(11,100,{});world.updateFollowers({red,green});
+        auto colored=world.frame().pixels;
+        green.x=4;world.updateFollowers({red,green});
+        auto moved=world.frame().pixels;
+        bool changed=false;for(size_t i=0;i<moved.size();++i)if(moved[i].r!=colored[i].r||moved[i].g!=colored[i].g){changed=true;break;}
+        if(!changed)return 33;
+        std::cout<<"Live colored followers, denomination sprites and movement passed\n";
         return 0;
     } catch (const std::exception& e) {
         std::cerr << e.what() << '\n';

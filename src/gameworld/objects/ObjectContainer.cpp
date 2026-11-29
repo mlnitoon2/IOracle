@@ -262,6 +262,61 @@ namespace game::objects {
                 return;
             }
     }
+    int ObjectContainer::maxNumPeople(const PersistentData& data) const {
+        std::int64_t cap=100;
+        // getPlantStoreInfo is an original non-const export; this adapter
+        // computes capacity from the portable catalog in GameWorldContext instead.
+        auto& catalog=const_cast<PersistentData&>(data);
+        for(const auto& p:plants_)cap+=std::max(0,catalog.getPlantStoreInfo(p->state().type).pop);
+        return static_cast<int>(std::min<std::int64_t>(cap,2147483647));
+    }
+    void ObjectContainer::moveFollowers(float delta) {
+        if(!std::isfinite(delta)||delta<0)return;
+        Pathfinder2D::PathWorld grid(32,32);
+        grid.setArea(static_cast<Pathfinder2D::TILE_TYPE>(3),0,0,32,32);
+        std::vector<std::pair<int,int>> free;
+        for(auto [x,y]:land_)if((x!=0||y!=0)&&plantPlaceable(x,y)){
+            free.emplace_back(x,y);
+            grid.setArea(static_cast<Pathfinder2D::TILE_TYPE>(1),x,y,1,1);
+        }
+        if(free.empty())return;
+        auto random=[](std::uint32_t& state){
+            state=state*1664525u+1013904223u;return state;
+        };
+        for(auto& p:people_){
+            if(p->markedForDelete_)continue;
+            if(!p->wanderSeed_)p->wanderSeed_=nextWanderSeed_++;
+            auto& seed=p->wanderSeed_;
+            if(!p->placed_||!grid.movablePosition(p->x_,p->y_,false)){
+                auto [x,y]=free[random(seed)%free.size()];
+                p->x_=x;p->y_=y;p->px_=float(x);p->py_=float(y);p->placed_=true;
+                p->path_.clear();
+            }
+            bool valid=std::all_of(p->path_.begin(),p->path_.end(),[&](auto v){
+                return grid.movablePosition(int(v.x),int(v.y),false);
+            });
+            if(!valid){
+                p->px_=float(p->x_);p->py_=float(p->y_);p->path_.clear();
+            }
+            if(p->followerState_!=QUESTION_WAITING&&p->followerState_!=EXCLAMATION_WAITING&&
+               p->path_.empty()&&p->wait_<=0){
+                auto [x,y]=free[random(seed)%free.size()];
+                // Partners approach the same nearby destination, rather than
+                // following the previous shared route for the entire population.
+                if(p->movementTarget_&&p->movementTarget_->placed_&&
+                    !p->movementTarget_->markedForDelete_){
+                    x=p->movementTarget_->x_;y=p->movementTarget_->y_;
+                }
+                grid.getPath(p->x_,p->y_,x,y,p->path_,false);
+                p->wait_=1.f+float(random(seed)%300)/100.f;
+            }
+            p->tick(delta);
+        }
+        relationshipElapsed_+=delta;
+        if(relationshipElapsed_>=8.f){
+            relationshipElapsed_=0;refreshRelationships();
+        }
+    }
     void ObjectContainer::refreshRelationships() {
         for (auto& person : people_)
             findSoulMate(person.get());

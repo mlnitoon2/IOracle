@@ -2,6 +2,8 @@
 #include <stdexcept>
 #include <limits>
 #include <ctime>
+#include <algorithm>
+#include <cmath>
 
 namespace game::objects {
     void PersonObject::setRelationshipStatus(RELATIONSHIP_STATUS status) {
@@ -21,7 +23,44 @@ namespace game::objects {
         followerState_ = state;
         touchEnabled_ = true;
     }
-    void PersonObject::setCategory(int category) { category_ = category; }
+    void PersonObject::setCategory(int category) {
+        category_=category;
+        // Exact ARMv7 switch table in setCategory.
+        static constexpr std::array<std::array<unsigned char,3>,6> colors{{
+            {117,140,255},{74,240,121},{228,87,249},{255,227,95},{244,92,105},{255,173,185}
+        }};
+        color_=category>=0&&category<6?colors[category]:std::array<unsigned char,3>{255,255,255};
+    }
+    PersonObject::Visual PersonObject::visual() const {
+        return {px_,py_,dx_,dy_,category_,denomSize_,questionID_,int(followerState_),
+                soulMate_!=nullptr,color_};
+    }
+    void PersonObject::getMove() {
+        dx_=dy_=0;
+        if(!path_.empty()){
+            dx_=path_.front().x-px_;dy_=path_.front().y-py_;
+        }
+    }
+    void PersonObject::tick(float delta) {
+        if(!std::isfinite(delta)||delta<=0||!placed_)return;
+        wait_=std::max(0.f,wait_-delta);
+        if(followerState_==QUESTION_WAITING||followerState_==EXCLAMATION_WAITING){
+            dx_=dy_=0;return;
+        }
+        float remaining=std::min(delta,.25f)*.85f;
+        while(remaining>0&&!path_.empty()){
+            getMove();
+            float distance=std::hypot(dx_,dy_);
+            if(distance<=remaining||distance<.0001f){
+                px_=path_.front().x;py_=path_.front().y;path_.pop_front();
+                x_=int(std::lround(px_));y_=int(std::lround(py_));
+                remaining=std::max(0.f,remaining-distance);
+            }else{
+                px_+=dx_/distance*remaining;py_+=dy_/distance*remaining;remaining=0;
+            }
+        }
+        if(path_.empty())dx_=dy_=0;
+    }
     void PersonObject::setDenomSize(int size) {
         if (size <= 0)
             throw std::invalid_argument("Invalid follower denomination");

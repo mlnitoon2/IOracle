@@ -5,6 +5,7 @@
 #include "game/XMLToSQL.h"
 #include "game/PersistentData.h"
 #include "game/EyeInSky/EyeInSky.h"
+#include "game/gameworld/objects/PersonObject.h"
 #include <set>
 #include "game/gameworld/tools/pathworld.h"
 #include <filesystem>
@@ -17,6 +18,7 @@ namespace game {
         void tick(float seconds);
         void updateHUD(int population, int rubies, const std::vector<int>& questionIDs,
                        const std::vector<int>& resultIDs = {});
+        void updateFollowers(std::vector<objects::PersonObject::Visual> followers);
         int questionAt(size_t index) const { return questionIDs_.at(index); }
         int resultAt(size_t index) const { return resultIDs_.at(index); }
         void resolveAnimation(int id, bool correct);
@@ -37,10 +39,13 @@ namespace game {
             void load(const std::filesystem::path& root, const char* file);
             void submit(sys::gfx::GfxManager& manager, const std::string& name, float x, float y,
                         float scale, float priority, bool hflip = false, bool vflip = false,
-                        unsigned char alpha = 255) const;
+                        unsigned char alpha = 255, std::array<unsigned char,3> tint={255,255,255}) const;
         };
         Atlas ground_, people_, plants_, buttons_, tree_;
-        sys::res::LegacySpriteAnimationList animations_;
+        sys::res::LegacySpriteAnimationList animations_,level2_,level3_;
+        std::vector<objects::PersonObject::Visual> followers_;
+        bool liveFollowers_=false;
+        std::shared_ptr<sys::gfx::Image> heart_;
         sys::gfx::Image frame_, terrain_;
         sys::gfx::GfxManager graphics_;
         std::vector<Pathfinder2D::Pos> walkingPath_;

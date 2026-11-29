@@ -1,5 +1,9 @@
 #pragma once
 #include <string>
+#include <array>
+#include <cstdint>
+#include <list>
+#include "game/gameworld/tools/pathworld.h"
 namespace game {
     class GameWorldContext;
 }
@@ -17,6 +21,17 @@ namespace game::objects {
         PersonObject() = default;
         PersonObject(int x, int y) : x_(x), y_(y) {}
         void setCategory(int category);
+        void getMove();
+        void tick(float delta);
+        // Portable read-only renderer data.
+        struct Visual {
+            float x=0,y=0,dx=0,dy=0;
+            int category=0,denomination=1,question=-1,state=0;
+            bool coupled=false;
+            std::array<unsigned char,3> color{255,255,255};
+        };
+        Visual visual() const;
+        bool deleted() const { return markedForDelete_; }
         void setDenomSize(int size);
         void Merge(int amount);
         void setQuestionMarkVisible(bool visible);
@@ -43,6 +58,11 @@ namespace game::objects {
         int x_ = 0, y_ = 0, questionID_ = -1, category_ = 0, denomSize_ = 1, mergeCount_ = 0,
             birthTime_ = 0, field1dc_ = 0;
         bool markedForDelete_ = false, questionMark_ = false, exclamationMark_ = false;
+        std::array<unsigned char,3> color_{117,140,255};
+        std::list<Pathfinder2D::Pos> path_;
+        float px_=0,py_=0,dx_=0,dy_=0,wait_=0;
+        std::uint32_t wanderSeed_=0;
+        bool placed_=false;
         bool relationshipDirty_ = false, touchEnabled_ = false;
     };
 } // namespace game::objects

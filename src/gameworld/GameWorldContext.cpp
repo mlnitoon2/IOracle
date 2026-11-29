@@ -177,6 +177,7 @@ namespace game {
             return;
         objects_.tick(delta);
         tickPlants(delta);
+        objects_.moveFollowers(delta);
         if (!spawning_)
             return;
         questionSpawnElapsed_ += delta;
@@ -188,7 +189,7 @@ namespace game {
         for (auto [qid, category] : activeQuestioners_) {
             if (objects_.findPersonByQID(qid))
                 continue;
-            if (questionWaiting() >= 12)
+            if (questionWaiting() >= 12 || objects_.population() >= objects_.maxNumPeople(data_))
                 break;
             auto* p = objects_.addQuestionPerson(qid, objects::QUESTION_WAITING);
             p->setCategory(category);
