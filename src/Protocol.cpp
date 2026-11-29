@@ -1,6 +1,17 @@
 #include "game/Protocol.h"
 
 namespace game::protocol {
+    const char* baseURL() {
+#if LOCALSERVER
+        return "http://192.168.1.207:9060/";
+#else
+        return "http://webdev.bigbluebubble.com/iOracle/";
+#endif
+    }
+    std::string url(const HttpRequest& request) { return std::string(baseURL()) + request.endpoint; }
+    HttpRequest questionResults(int question,bool masters) {
+        return {masters?"questionmasters.php":"questionresults.php","qid="+std::to_string(question),"questionresults.xml"};
+    }
     // The native client concatenates these strings without URL escaping. Preserve
     // that wire layout; callers must supply form-safe or pre-escaped text.
     HttpRequest login(const std::string& name,const std::string& udid,bool preload) {

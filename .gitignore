@@ -14,3 +14,7 @@ __pycache__/
 /android/app/build/
 /android/local.properties
 /out/
+
+*.db
+*.db-shm
+*.db-wal

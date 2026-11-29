@@ -5,6 +5,8 @@ import android.os.Bundle;
 import android.opengl.GLSurfaceView;
 import android.widget.TextView;
 import java.io.*;
+import java.util.UUID;
+import org.hydralegacy.net.HttpTransport;
 import java.nio.charset.StandardCharsets;
 import javax.microedition.khronos.egl.EGLConfig;
 import javax.microedition.khronos.opengles.GL10;
@@ -14,6 +16,47 @@ public final class OracleActivity extends Activity {
     private GLSurfaceView surface;
     private static native String nativeStart(String root);
     private static native void nativeDraw(int width, int height);
+    private static native String[] nativeLoginRequest(String device);
+    private static native int nativeLoginReply(boolean ok, String xml);
+    private static native String[] nativeQuestionsRequest();
+    private static native int nativeQuestionsReply(String xml);
+    private boolean connecting;
+    private void connect() {
+        if (connecting) return;
+        connecting = true;
+        android.content.SharedPreferences prefs = getSharedPreferences("oracle", MODE_PRIVATE);
+        String device = prefs.getString("device", null);
+        if (device == null) {
+            device = UUID.randomUUID().toString();
+            prefs.edit().putString("device",device).apply();
+        }
+        final String id = device;
+        new Thread(() -> {
+            String status;
+            try {
+                String[] request = nativeLoginRequest(id);
+                HttpTransport.Response response = HttpTransport.request(request[0],request[1],1024*1024);
+                int state = nativeLoginReply(response.status==200,response.text());
+                if (state == 1) {
+                    String[] q = nativeQuestionsRequest();
+                    HttpTransport.Response questions = HttpTransport.request(q[0],q[1],4*1024*1024);
+                    if (questions.status!=200) throw new IOException("Questions HTTP "+questions.status);
+                    int count = nativeQuestionsReply(questions.text());
+                    if (count<0) throw new IOException("Invalid question XML");
+                    status = "Connected — "+count+" active questions";
+                } else status = state==2 ? "Server requires another version" : "Connection failed";
+            } catch (Exception ex) {
+                nativeLoginReply(false,"");
+                status = "Connection failed: "+ex.getMessage();
+            }
+            final String result = status;
+            runOnUiThread(() -> {
+                connecting=false;
+                if (!isFinishing() && !isDestroyed())
+                    android.widget.Toast.makeText(this,result,android.widget.Toast.LENGTH_LONG).show();
+            });
+        },"OracleNetwork").start();
+    }
 
     @Override public void onCreate(Bundle saved) {
         super.onCreate(saved);
@@ -37,6 +80,8 @@ public final class OracleActivity extends Activity {
             });
             surface.setRenderMode(GLSurfaceView.RENDERMODE_CONTINUOUSLY);
             setContentView(surface);
+            surface.setOnClickListener(v -> connect());
+            connect();
         } catch (IOException ex) { showError(ex.toString()); }
     }
 

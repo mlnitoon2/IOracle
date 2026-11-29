@@ -9,6 +9,9 @@ namespace game {
         bool isPost() const { return !body.empty(); }
     };
     namespace protocol {
+        const char* baseURL();
+        std::string url(const HttpRequest& request);
+        HttpRequest questionResults(int question, bool masters);
         HttpRequest login(const std::string& name,const std::string& udid,bool preload=true);
         HttpRequest questions();
         HttpRequest answers(const std::vector<int>& unanswered);

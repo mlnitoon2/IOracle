@@ -1,4 +1,5 @@
 #include "game/PreloadingContext.h"
+#include "game/ServerData.h"
 #include "game/LocalDB.h"
 #include "game/ActiveQuestions.h"
 int main(){
@@ -18,5 +19,13 @@ int main(){
     db.insertAnswers(a);db.insertAnswers(a);
     if(active.questions().size()!=1 || active.questions()[0].remaining!=20 || !db.unansweredQuestions().empty())return 5;
 #endif
+    auto settings=game::parseSettings("<s><d d='QuestionCost' v='10'/></s>");
+    if(settings.at("QuestionCost")!=10)return 6;
+    auto plants=game::parsePlantInfo("<ps><p i='1' pop='2' rr='3' rt='4' l='5' d='6'/></ps>");
+    if(plants.size()!=1 || plants[0].rt!=4)return 7;
+    auto rewards=game::parseRewards("<rewards><reward amount='4' message='Test'/></rewards>");
+    if(rewards.size()!=1 || rewards[0].amount!=4)return 8;
+    auto counts=game::parseLifeline("<lifeline><answer answerID='1' count='5'/></lifeline>");
+    if(counts.size()!=1 || counts[0].count!=5)return 9;
     return 0;
 }

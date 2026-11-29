@@ -15,6 +15,7 @@ android {
     }
     sourceSets {
         main {
+            java.srcDirs += ['../../../HydraLegacy/mobile/android/shared']
             assets.srcDirs = ['../../build/android-stage/assets']
             jniLibs.srcDirs = ['../../build/android-stage/jniLibs']
         }

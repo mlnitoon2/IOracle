@@ -4,9 +4,11 @@ An unofficial reconstruction of Big Blue Bubble's I, Oracle, based on the surviv
 
 ## Current progress
 
-![Estimated reimplementation](https://img.shields.io/badge/reimplemented-6%25-blue)
+![Estimated reimplementation](https://img.shields.io/badge/reimplemented-10%25-blue)
 
-**Estimated game reconstruction: 6%.** Provisional estimate, not measured coverage. Pass 4 adds recovered HTTP request builders, XML response decoders, preloading login state, active-question timers and optional host SQLite persistence. The Android startup preview builds; gameplay and live networking are not yet wired. [Original networking findings](docs/NETWORKING.md).
+**Estimated game reconstruction: 10%.** Provisional estimate, not measured coverage. Pass 5 adds the local-server build switch, Android login and question download, additional server XML decoders and a development Python backend. Original interactive menus and world simulation remain incomplete. [Network request reference](server/README.md).
+
+`LOCALSERVER` defaults to ON: `http://192.168.1.207:9060/`. Run `python server/server.py` on your LAN host. [Server instructions](server/README.md).
 
 [Android APK builds](https://github.com/mlnitoon2/IOracle/actions/workflows/android.yml)
 

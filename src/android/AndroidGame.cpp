@@ -6,6 +6,9 @@
 #include <memory>
 #include <chrono>
 #include <algorithm>
+#include "game/PreloadingContext.h"
+#include "game/ActiveQuestions.h"
+#include <mutex>
 
 namespace {
     sys::android::Presenter presenter;
@@ -51,4 +54,52 @@ Java_com_bigbluebubble_ioracle_OracleActivity_nativeDraw(JNIEnv*, jclass, jint w
         __android_log_print(ANDROID_LOG_ERROR,"IOracle","Frame: %s",e.what());
         startup.reset();
     }
+}
+
+namespace {
+    std::mutex networkMutex;
+    game::PreloadingContext preload;
+    game::ActiveQuestionList activeQuestions;
+    std::string fromJava(JNIEnv* env,jstring value) {
+        if (!value) return {};
+        auto raw=env->GetStringUTFChars(value,nullptr);
+        if (!raw) return {};
+        std::string result(raw);env->ReleaseStringUTFChars(value,raw);return result;
+    }
+    jobjectArray requestArray(JNIEnv* env,const game::HttpRequest& request) {
+        auto array=env->NewObjectArray(2,env->FindClass("java/lang/String"),nullptr);
+        if (!array) return nullptr;
+        auto url=env->NewStringUTF(game::protocol::url(request).c_str());
+        auto body=env->NewStringUTF(request.body.c_str());
+        env->SetObjectArrayElement(array,0,url);env->SetObjectArrayElement(array,1,body);
+        return array;
+    }
+}
+extern "C" JNIEXPORT jobjectArray JNICALL
+Java_com_bigbluebubble_ioracle_OracleActivity_nativeLoginRequest(JNIEnv* env,jclass,jstring device) {
+    std::lock_guard<std::mutex> lock(networkMutex);
+    return requestArray(env,preload.tryConnect("Oracle",fromJava(env,device)));
+}
+extern "C" JNIEXPORT jint JNICALL
+Java_com_bigbluebubble_ioracle_OracleActivity_nativeLoginReply(JNIEnv* env,jclass,jboolean ok,jstring xml) {
+    std::lock_guard<std::mutex> lock(networkMutex);
+    preload.gotLogin(ok,fromJava(env,xml));
+    using State=game::PreloadingContext::State;
+    return preload.state()==State::Ready?1:preload.state()==State::UpdateRequired?2:0;
+}
+extern "C" JNIEXPORT jobjectArray JNICALL
+Java_com_bigbluebubble_ioracle_OracleActivity_nativeQuestionsRequest(JNIEnv* env,jclass) {
+    return requestArray(env,game::protocol::questions());
+}
+extern "C" JNIEXPORT jint JNICALL
+Java_com_bigbluebubble_ioracle_OracleActivity_nativeQuestionsReply(JNIEnv* env,jclass,jstring xml) {
+    std::lock_guard<std::mutex> lock(networkMutex);
+    try {
+        auto questions=game::XMLToSQL::insertNewQuestions(fromJava(env,xml));
+        game::ActiveQuestionList next;
+        for (const auto& q:questions)
+            next.pushNewQuestion(q.id,float(double(q.expires)-double(preload.serverTime())));
+        activeQuestions=std::move(next);
+        return static_cast<jint>(questions.size());
+    } catch (const std::exception&) { return -1; }
 }
