@@ -210,7 +210,6 @@ public final class OracleActivity extends Activity {
 
     @Override public void onCreate(Bundle saved) {
         super.onCreate(saved);
-        immersive();
         // Original PersistentData fresh-save branch starts with 100 rubies.
         // Never overwrite an existing balance (including a legitimate zero).
         android.content.SharedPreferences initial=getSharedPreferences("oracle",MODE_PRIVATE);
@@ -219,6 +218,7 @@ public final class OracleActivity extends Activity {
         loading.setText("I, Oracle");
         loading.setGravity(android.view.Gravity.CENTER);
         setContentView(loading);
+        immersive();
         final File root=new File(getFilesDir(),"data");
         new Thread(()->{
             try {
@@ -295,6 +295,7 @@ public final class OracleActivity extends Activity {
             });
             surface.setRenderMode(GLSurfaceView.RENDERMODE_WHEN_DIRTY);
             setContentView(surface);
+            immersive();
             surface.setOnTouchListener((v,event)->{
                 int action=event.getActionMasked();
                 if(!renderReady){if(action==android.view.MotionEvent.ACTION_UP&&!connecting)connect();return true;}
@@ -989,15 +990,22 @@ public final class OracleActivity extends Activity {
     }
 
     private void immersive(){
+        // Install the decor before accessing insets. PhoneWindow's controller
+        // accessor can dereference a null DecorView during Activity.onCreate.
+        final android.view.Window window=getWindow();
+        final android.view.View decor=window.getDecorView();
         if(android.os.Build.VERSION.SDK_INT>=30){
-            getWindow().setDecorFitsSystemWindows(false);
-            android.view.WindowInsetsController controller=getWindow().getInsetsController();
+            window.setDecorFitsSystemWindows(false);
+            // An unattached view may not yet have a controller. Window focus
+            // and onResume reapply immersive mode when the decor is attached.
+            if(!decor.isAttachedToWindow())return;
+            android.view.WindowInsetsController controller=decor.getWindowInsetsController();
             if(controller!=null){
                 controller.hide(android.view.WindowInsets.Type.systemBars());
                 controller.setSystemBarsBehavior(android.view.WindowInsetsController.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE);
             }
         }else{
-            getWindow().getDecorView().setSystemUiVisibility(
+            decor.setSystemUiVisibility(
                 android.view.View.SYSTEM_UI_FLAG_IMMERSIVE_STICKY|
                 android.view.View.SYSTEM_UI_FLAG_FULLSCREEN|
                 android.view.View.SYSTEM_UI_FLAG_HIDE_NAVIGATION|
