@@ -136,6 +136,20 @@ public final class OracleActivity extends Activity {
         if(rows==null)throw new IOException("Invalid server response");
         return rows;
     }
+    private void downloadAnswers() throws IOException {
+        int[] ids=database.unanswered();
+        // The replacement server limits each form to 2048 fields. Keep
+        // the original request format but send bounded independent batches.
+        for(int offset=0;offset<ids.length;offset+=512){
+            int[] batch=java.util.Arrays.copyOfRange(ids,offset,Math.min(ids.length,offset+512));
+            String[] request=nativeAnswersRequest(batch);
+            HttpTransport.Response response=HttpTransport.request(request[0],request[1],4*1024*1024);
+            if(response.status!=200)throw new IOException("Answers HTTP "+response.status);
+            String[][] rows=nativeAnswerRows(response.body);
+            if(rows==null)throw new IOException("Invalid answer XML");
+            database.answers(rows);
+        }
+    }
     private long restorePopulation() throws IOException {
         long count=nativeRestorePopulation(database.populationRows());
         if(count<0)throw new IOException("Population save or prediction history could not be restored");
@@ -175,20 +189,10 @@ public final class OracleActivity extends Activity {
                     creditClaimRubies();
                     population=restorePopulation();
                     status = "Connected — "+count+" active questions";
-                    try {
-                        aux(0,null);
-                        aux(1,null);
-                        int[] ids=database.unanswered();
-                        if(ids.length>0){
-                            String[] requestAnswers=nativeAnswersRequest(ids);
-                            HttpTransport.Response answers=HttpTransport.request(requestAnswers[0],requestAnswers[1],4*1024*1024);
-                            if(answers.status==200){
-                                String[][] rows=nativeAnswerRows(answers.body);
-                                if(rows!=null)database.answers(rows);
-                            }
-                            population=restorePopulation();
-                        }
-                    }catch(Exception ex){android.util.Log.w("IOracle","Initial settings, plants or answers",ex);}
+                    try{aux(0,null);}catch(Exception ex){android.util.Log.w("IOracle","Settings refresh",ex);}
+                    try{aux(1,null);}catch(Exception ex){android.util.Log.w("IOracle","Plant refresh",ex);}
+                    try{downloadAnswers();creditClaimRubies();population=restorePopulation();}
+                    catch(Exception ex){android.util.Log.w("IOracle","Answer refresh",ex);}
                     try {
                         String[] store = nativeStoreRequest();
                         HttpTransport.Response catalog = HttpTransport.request(store[0],store[1],4*1024*1024);
@@ -1006,15 +1010,7 @@ public final class OracleActivity extends Activity {
         connecting=true;
         new Thread(()->{
             try {
-                int[] ids=database.unanswered();
-                if(ids.length>0) {
-                    String[] req=nativeAnswersRequest(ids);
-                    HttpTransport.Response response=HttpTransport.request(req[0],req[1],4*1024*1024);
-                    if(response.status!=200)throw new IOException("Answers HTTP "+response.status);
-                    String[][] rows=nativeAnswerRows(response.body);
-                    if(rows==null)throw new IOException("Invalid answer XML");
-                    database.answers(rows);
-                }
+                downloadAnswers();
                 creditClaimRubies();
                 population=restorePopulation();
                 String[] results=database.results();

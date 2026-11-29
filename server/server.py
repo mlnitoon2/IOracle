@@ -172,12 +172,17 @@ class Handler(BaseHTTPRequestHandler):
                     qid, aid, survey = int(get("questionID")), int(get("answerID")), int(get("surveyResult"))
                     if survey not in (0,1) or not db.execute("SELECT 1 FROM players WHERE device=?",(device,)).fetchone():
                         raise ValueError()
-                    if not db.execute("SELECT 1 FROM options JOIN questions ON questions.id=options.qid WHERE qid=? AND options.id=? AND expires>?",(qid,aid,now)).fetchone():
-                        raise ValueError()
-                    # Retries are idempotent; a conflicting second prediction cannot replace the first.
-                    db.execute("INSERT OR IGNORE INTO predictions VALUES(?,?,?,?)",(device,qid,survey,aid))
-                    if db.execute("SELECT answer FROM predictions WHERE device=? AND qid=? AND survey=?",(device,qid,survey)).fetchone()[0]!=aid:
-                        return self.send_xml(ET.Element("error"),409)
+                    # Serialize validation and insertion; retry an accepted vote even
+                    # after expiry, without accepting a new vote or changing the first.
+                    db.execute("BEGIN IMMEDIATE")
+                    prior=db.execute("SELECT answer FROM predictions WHERE device=? AND qid=? AND survey=?",(device,qid,survey)).fetchone()
+                    if prior is not None:
+                        if prior[0]!=aid:
+                            return self.send_xml(ET.Element("error"),409)
+                    else:
+                        if not db.execute("SELECT 1 FROM options JOIN questions ON questions.id=options.qid WHERE qid=? AND options.id=? AND expires>?",(qid,aid,now)).fetchone():
+                            raise ValueError()
+                        db.execute("INSERT INTO predictions VALUES(?,?,?,?)",(device,qid,survey,aid))
                     result = ET.Element("ok")  # provisional acknowledgement, not recovered
                 elif endpoint == "postuserquestions.php" and self.command == "POST":
                     values = [get("question")]+[get("answer"+str(i)) for i in range(1,5)]

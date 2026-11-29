@@ -72,6 +72,19 @@ class ServerTest(unittest.TestCase):
                     with self.assertRaises(HTTPError) as conflict:
                         fetch("postpredictions.php","answerID=2&questionID=1&UDID=test&surveyResult=0")
                     self.assertEqual(conflict.exception.code,409)
+                    with server.db() as db:
+                        db.execute("UPDATE questions SET expires=0 WHERE id=1")
+                    self.assertEqual(fetch("postpredictions.php","answerID=1&questionID=1&UDID=test&surveyResult=0").tag,"ok")
+                    with self.assertRaises(HTTPError) as expired:
+                        fetch("postpredictions.php","answerID=2&questionID=1&UDID=test&surveyResult=0")
+                    self.assertEqual(expired.exception.code,409)
+                    fetch("login.php","name=Other&udid=other")
+                    with self.assertRaises(HTTPError) as new_vote:
+                        fetch("postpredictions.php","answerID=1&questionID=1&UDID=other&surveyResult=0")
+                    self.assertEqual(new_vote.exception.code,400)
+                    with server.db() as db:
+                        db.execute("DELETE FROM players WHERE device='other'")
+                        db.execute("UPDATE questions SET expires=4102444800 WHERE id=1")
                     with urlopen(base+"admin",timeout=5) as reply:
                         page=reply.read().decode()
                     token=re.search(r'name="csrf" value="([^"]+)"',page).group(1)

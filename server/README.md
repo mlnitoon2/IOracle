@@ -38,7 +38,7 @@ Requests use HTTP GET with no body or POST with a nonempty form-encoded body. Fi
 | highscore.php | POST udid=DEVICE&days=7 or days=30 | highscores/highscore (user,count); user (position, zero-based) | yes, local score policy |
 | rewards.php | POST udid=DEVICE | rewards/reward, amount and message | yes, queued by admin |
 
-Original client polls questions and answers every six hours, settings every ten minutes and plant info every six hours. The Android Pass 5 preview performs initial login and questions only; recurring poll integration is pending.
+Original client polls questions and answers every six hours, settings every ten minutes and plant info every six hours. Android now polls on these intervals (30 seconds for an empty active catalog), isolates optional refresh failures, and splits answer requests into batches of 512 IDs. Accepted predictions may be retried after expiry without changing the answer. The native integration probe exercises all 13 endpoints against a temporary actual replacement server.
 
 ### Login
 
