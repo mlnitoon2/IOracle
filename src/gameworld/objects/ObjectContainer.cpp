@@ -24,7 +24,8 @@ namespace game::objects {
     PlantObject* ObjectContainer::addPlant(const std::string& animation, int x, int y, int type,
                                            int id, bool temporary, PersistentData& data,
                                            tools::ToolBox& clock) {
-        if (type < 0 || type >= 12 || !plantPlaceable(x, y) || plants_.size() >= 64 || (temporary&&x==0&&y==0))
+        if (type < 0 || type >= 12 || !plantPlaceable(x, y) || plants_.size() >= 64 ||
+            (temporary && x == 0 && y == 0))
             return nullptr;
         auto next = std::make_unique<PlantObject>(animation, x, y, type, id, data, clock);
         next->setTempObject(temporary);

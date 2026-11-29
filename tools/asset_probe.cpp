@@ -385,15 +385,21 @@ int main(int argc, char** argv) {
             return 47;
         world.dismissPanel();
         std::cout << "Follower story hit and native story panel passed\n";
-        world.dismissPanel();world.resize(640,960);world.frame();
-        world.setPlacement(0);world.frame();
-        world.touch(60,920,0,640,960,true);
-        int placed=world.touch(60,920,1,640,960,true);
-        if(placed>-1000||placed<-2023)return 48;
-        world.touch(580,920,0,640,960,true);
-        if(world.touch(580,920,1,640,960,true)!=-7)return 49;
-        world.setPlacement(-1);world.frame();
-        std::cout<<"Original placement grid and confirm/cancel controls verified\n";
+        world.dismissPanel();
+        world.resize(640, 960);
+        world.frame();
+        world.setPlacement(0);
+        world.frame();
+        world.touch(60, 920, 0, 640, 960, true);
+        int placed = world.touch(60, 920, 1, 640, 960, true);
+        if (placed > -1000 || placed < -2023)
+            return 48;
+        world.touch(580, 920, 0, 640, 960, true);
+        if (world.touch(580, 920, 1, 640, 960, true) != -7)
+            return 49;
+        world.setPlacement(-1);
+        world.frame();
+        std::cout << "Original placement grid and confirm/cancel controls verified\n";
         return 0;
     } catch (const std::exception& e) {
         std::cerr << e.what() << '\n';

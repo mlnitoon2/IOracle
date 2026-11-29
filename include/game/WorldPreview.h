@@ -60,9 +60,9 @@ namespace game {
         };
         std::vector<StoryHit> storyHits_;
         std::optional<objects::PersonObject::Visual> selectedStory_;
-        std::shared_ptr<sys::gfx::Image> heart_,gridBlack_,gridRed_;
-        int placementType_=-1;
-        std::pair<int,int> placementCell_{2,2};
+        std::shared_ptr<sys::gfx::Image> heart_, gridBlack_, gridRed_;
+        int placementType_ = -1;
+        std::pair<int, int> placementCell_{2, 2};
         bool placementValid() const;
         sys::gfx::Image frame_, terrain_;
         sys::gfx::GfxManager graphics_;

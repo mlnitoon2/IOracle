@@ -46,9 +46,9 @@ namespace game {
         islandDirty_ = true;
         islandDensity_ = 0;
         camera_ = EyeInSky(320, 480, 0);
-        gridBlack_=std::make_shared<Image>(loadAssetImage(root/"gfx/bg/grid_black.png"));
-        gridRed_=std::make_shared<Image>(loadAssetImage(root/"gfx/bg/grid_red.png"));
-        placementType_=-1;
+        gridBlack_ = std::make_shared<Image>(loadAssetImage(root / "gfx/bg/grid_black.png"));
+        gridRed_ = std::make_shared<Image>(loadAssetImage(root / "gfx/bg/grid_red.png"));
+        placementType_ = -1;
         ground_.load(root, "sprite_sheets/bg.xml");
         people_.load(root, "sprite_sheets/spritesheet.xml");
         plants_.load(root, "sprite_sheets/plants_0_13.xml");
@@ -343,15 +343,19 @@ namespace game {
         return false;
     }
     bool WorldPreview::placementValid() const {
-        return placementType_>=0 && placementCell_!=std::pair<int,int>{0,0} &&
+        return placementType_ >= 0 && placementCell_ != std::pair<int, int>{0, 0} &&
                land_.count(placementCell_) && !occupied_.count(placementCell_);
     }
     void WorldPreview::setPlacement(int type) {
-        placementType_=type>=0&&type<12?type:-1;
-        placementCell_={2,2};
-        if(placementType_>=0 && !placementValid())
-            for(auto p:land_){placementCell_=p;if(placementValid())break;}
-        modalDirty_=true;
+        placementType_ = type >= 0 && type < 12 ? type : -1;
+        placementCell_ = {2, 2};
+        if (placementType_ >= 0 && !placementValid())
+            for (auto p : land_) {
+                placementCell_ = p;
+                if (placementValid())
+                    break;
+            }
+        modalDirty_ = true;
     }
     void WorldPreview::dismissPanel() {
         menu_.reset();
@@ -409,23 +413,28 @@ namespace game {
                                 .6f * landScale_ * viewScale_, 20, false, false,
                                 std::max<unsigned char>(90, p.alpha));
         }
-        if(placementType_>=0){
-            auto [col,row]=placementCell_;
-            float x=landX_+((col-row)*32+32)*landScale_;
-            float y=landY_+((col+row)*16+16)*landScale_;
-            auto grid=placementValid()?gridBlack_:gridRed_;
-            if(grid){
-                GfxSprite cursor;cursor.init(grid);
-                cursor.SetPos(viewX_+(x-32*landScale_)*viewScale_,viewY_+(y-16*landScale_)*viewScale_);
-                cursor.SetScale(landScale_*viewScale_,landScale_*viewScale_);
-                cursor.SetPriority(1.99f);graphics_.submit(cursor);
+        if (placementType_ >= 0) {
+            auto [col, row] = placementCell_;
+            float x = landX_ + ((col - row) * 32 + 32) * landScale_;
+            float y = landY_ + ((col + row) * 16 + 16) * landScale_;
+            auto grid = placementValid() ? gridBlack_ : gridRed_;
+            if (grid) {
+                GfxSprite cursor;
+                cursor.init(grid);
+                cursor.SetPos(viewX_ + (x - 32 * landScale_) * viewScale_,
+                              viewY_ + (y - 16 * landScale_) * viewScale_);
+                cursor.SetScale(landScale_ * viewScale_, landScale_ * viewScale_);
+                cursor.SetPriority(1.99f);
+                graphics_.submit(cursor);
             }
-            const auto name="plant"+std::string(placementType_+1<10?"0":"")+std::to_string(placementType_+1);
-            if(const auto* cell=plants_.sheet.findSpriteByName(name)){
-                float scale=.38f*landScale_;
-                plants_.submit(graphics_,name,viewX_+(x-(cell->ox+cell->w*.5f)*scale)*viewScale_,
-                    viewY_+(y-(cell->oy+cell->h)*scale)*viewScale_,scale*viewScale_,2.f+(col+row)*.1f,
-                    false,false,180);
+            const auto name = "plant" + std::string(placementType_ + 1 < 10 ? "0" : "") +
+                              std::to_string(placementType_ + 1);
+            if (const auto* cell = plants_.sheet.findSpriteByName(name)) {
+                float scale = .38f * landScale_;
+                plants_.submit(graphics_, name,
+                               viewX_ + (x - (cell->ox + cell->w * .5f) * scale) * viewScale_,
+                               viewY_ + (y - (cell->oy + cell->h) * scale) * viewScale_,
+                               scale * viewScale_, 2.f + (col + row) * .1f, false, false, 180);
             }
         }
         // Stagger followers on a path through the temporary world grid.
@@ -679,17 +688,18 @@ namespace game {
             };
             overlay(0, 0, int(150 * u) + 2, int(65 * u) + 2);
             overlay(hw - int(150 * u) - 2, 0, int(150 * u) + 2, int(65 * u) + 2);
-            if(placementType_<0){
-            overlay(0, hh - int(115 * u) - 2, int(150 * u) + 2, int(115 * u) + 2);
-            overlay(hw - int(150 * u) - 2, hh - int(115 * u) - 2, int(150 * u) + 2,
-                    int(115 * u) + 2);
-            overlay(int(hw * .5f - 48 * u) - 2, hh - int(85 * u) - 2, int(96 * u) + 4,
-                    int(85 * u) + 2);
-            }else{
+            if (placementType_ < 0) {
+                overlay(0, hh - int(115 * u) - 2, int(150 * u) + 2, int(115 * u) + 2);
+                overlay(hw - int(150 * u) - 2, hh - int(115 * u) - 2, int(150 * u) + 2,
+                        int(115 * u) + 2);
+                overlay(int(hw * .5f - 48 * u) - 2, hh - int(85 * u) - 2, int(96 * u) + 4,
+                        int(85 * u) + 2);
+            } else {
                 // Original placeObjects.xml uses confirm at bottom-left
                 // and cancel at bottom-right; invalid placements dim confirm.
-                buttons_.submit(graphics_,"confirm",10*u,hh-110*u,2*u,100,false,false,placementValid()?255:64);
-                buttons_.submit(graphics_,"cancel",hw-110*u,hh-110*u,2*u,100);
+                buttons_.submit(graphics_, "confirm", 10 * u, hh - 110 * u, 2 * u, 100, false,
+                                false, placementValid() ? 255 : 64);
+                buttons_.submit(graphics_, "cancel", hw - 110 * u, hh - 110 * u, 2 * u, 100);
             }
             graphics_.RenderScreen(frame_);
         }
@@ -937,13 +947,17 @@ namespace game {
             const float fx = viewX_ + wx * viewScale_, fy = viewY_ + wy * viewScale_,
                         u = viewScale_ * .5f;
             auto hudHit = [&]() {
-                if(fy<terrain_.height-125*u||fy>terrain_.height+4*u)return -1;
-                if(placementType_>=0){
-                    if(fx>=0&&fx<=150*u)return -8;
-                    if(fx>=terrain_.width-150*u&&fx<=terrain_.width)return -7;
+                if (fy < terrain_.height - 125 * u || fy > terrain_.height + 4 * u)
+                    return -1;
+                if (placementType_ >= 0) {
+                    if (fx >= 0 && fx <= 150 * u)
+                        return -8;
+                    if (fx >= terrain_.width - 150 * u && fx <= terrain_.width)
+                        return -7;
                     return -1;
                 }
-                if(placing)return -1;
+                if (placing)
+                    return -1;
                 if (fx >= 0 && fx <= 164 * u)
                     return -4;
                 if (fx >= terrain_.width - 164 * u && fx <= terrain_.width)
@@ -952,15 +966,16 @@ namespace game {
                     return -5;
                 return -1;
             };
-            auto placeAt=[&](){
-                float a=(wx-landX_-32*landScale_)/(32*landScale_);
-                float b=(wy-landY_-16*landScale_)/(16*landScale_);
-                placementCell_={std::clamp(int(std::lround((a+b)*.5f)),0,31),
-                                std::clamp(int(std::lround((b-a)*.5f)),0,31)};
+            auto placeAt = [&]() {
+                float a = (wx - landX_ - 32 * landScale_) / (32 * landScale_);
+                float b = (wy - landY_ - 16 * landScale_) / (16 * landScale_);
+                placementCell_ = {std::clamp(int(std::lround((a + b) * .5f)), 0, 31),
+                                  std::clamp(int(std::lround((b - a) * .5f)), 0, 31)};
             };
             if (phase == 0) {
                 hudPressed_ = hudHit();
-                if(placementType_>=0&&hudPressed_==-1)placeAt();
+                if (placementType_ >= 0 && hudPressed_ == -1)
+                    placeAt();
                 worldTouch_ = true;
                 dragging_ = false;
                 touchX_ = lastTouchX_ = wx;
@@ -976,7 +991,10 @@ namespace game {
             if (phase == 3) {
                 if (!worldTouch_ || hudPressed_ != -1)
                     return -1;
-                if(placementType_>=0){placeAt();return -1;}
+                if (placementType_ >= 0) {
+                    placeAt();
+                    return -1;
+                }
                 if (!dragging_ && std::hypot(wx - touchX_, wy - touchY_) > 5)
                     dragging_ = true;
                 if (dragging_) {
@@ -992,12 +1010,19 @@ namespace game {
             worldTouch_ = false;
             int pressed = hudPressed_;
             hudPressed_ = -1;
-            if(pressed!=-1){
-                if(hudHit()!=pressed)return -1;
-                if(pressed==-8)return placementValid()?-1000-placementCell_.first*32-placementCell_.second:-1;
+            if (pressed != -1) {
+                if (hudHit() != pressed)
+                    return -1;
+                if (pressed == -8)
+                    return placementValid()
+                               ? -1000 - placementCell_.first * 32 - placementCell_.second
+                               : -1;
                 return pressed;
             }
-            if(placementType_>=0){placeAt();return -1;}
+            if (placementType_ >= 0) {
+                placeAt();
+                return -1;
+            }
             if (dragging_) {
                 dragging_ = false;
                 return -1;

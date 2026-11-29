@@ -910,6 +910,7 @@ Java_com_bigbluebubble_ioracle_OracleActivity_nativeSavePopulation(JNIEnv*, jcla
 }
 
 extern "C" JNIEXPORT void JNICALL
-Java_com_bigbluebubble_ioracle_OracleActivity_nativeSetPlacement(JNIEnv*,jclass,jint type) {
-    if(world)world->setPlacement(type);
+Java_com_bigbluebubble_ioracle_OracleActivity_nativeSetPlacement(JNIEnv*, jclass, jint type) {
+    if (world)
+        world->setPlacement(type);
 }
