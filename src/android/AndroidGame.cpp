@@ -167,11 +167,14 @@ Java_com_bigbluebubble_ioracle_OracleActivity_nativeQuestionsReply(JNIEnv* env, 
                                                                    jbyteArray xml) {
     std::lock_guard<std::mutex> lock(networkMutex);
     try {
-        if(!xml)return -1;
-        const auto size=env->GetArrayLength(xml);
-        std::string text(size,'\0');
-        if(size)env->GetByteArrayRegion(xml,0,size,reinterpret_cast<jbyte*>(text.data()));
-        if(env->ExceptionCheck())return -1;
+        if (!xml)
+            return -1;
+        const auto size = env->GetArrayLength(xml);
+        std::string text(size, '\0');
+        if (size)
+            env->GetByteArrayRegion(xml, 0, size, reinterpret_cast<jbyte*>(text.data()));
+        if (env->ExceptionCheck())
+            return -1;
         auto questions = game::XMLToSQL::insertNewQuestions(text);
         game::ActiveQuestionList next;
         for (const auto& q : questions)
