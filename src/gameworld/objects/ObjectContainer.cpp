@@ -9,29 +9,39 @@
 
 namespace game::objects {
     ObjectContainer::ObjectContainer() {
-        for(int x=0;x<5;++x)for(int y=0;y<5;++y)land_.emplace(x,y);
+        for (int x = 0; x < 5; ++x)
+            for (int y = 0; y < 5; ++y)
+                land_.emplace(x, y);
     }
-    bool ObjectContainer::plantPlaceable(int x,int y) const {
-        return land_.count({x,y}) && std::none_of(plants_.begin(),plants_.end(),[&](const auto& plant){
-            auto p=plant->state();return p.x==x && p.y==y;
-        });
+    bool ObjectContainer::plantPlaceable(int x, int y) const {
+        return land_.count({x, y}) &&
+               std::none_of(plants_.begin(), plants_.end(), [&](const auto& plant) {
+                   auto p = plant->state();
+                   return p.x == x && p.y == y;
+               });
     }
-    PlantObject* ObjectContainer::addPlant(const std::string& animation,int x,int y,int type,int id,
-                                            bool temporary,PersistentData& data,tools::ToolBox& clock) {
-        if(type<0 || type>=12 || !plantPlaceable(x,y) || plants_.size()>=64)return nullptr;
-        auto next=std::make_unique<PlantObject>(animation,x,y,type,id,data,clock);
+    PlantObject* ObjectContainer::addPlant(const std::string& animation, int x, int y, int type,
+                                           int id, bool temporary, PersistentData& data,
+                                           tools::ToolBox& clock) {
+        if (type < 0 || type >= 12 || !plantPlaceable(x, y) || plants_.size() >= 64)
+            return nullptr;
+        auto next = std::make_unique<PlantObject>(animation, x, y, type, id, data, clock);
         next->setTempObject(temporary);
-        auto* result=next.get();
-        if(temporary)tempPlant_=std::move(next);
-        else plants_.push_back(std::move(next));
+        auto* result = next.get();
+        if (temporary)
+            tempPlant_ = std::move(next);
+        else
+            plants_.push_back(std::move(next));
         return result;
     }
     void ObjectContainer::cancelTempObject() { tempPlant_.reset(); }
-    bool ObjectContainer::acceptTempObject(int price,PersistentData& data) {
-        if(!tempPlant_ || price<0 || price>data.rubies() || plants_.size()>=64)return false;
-        const auto p=tempPlant_->state();
-        if(!plantPlaceable(p.x,p.y) || data.getPlantStoreInfo(p.type).rt<=0)return false;
-        plants_.reserve(plants_.size()+1);
+    bool ObjectContainer::acceptTempObject(int price, PersistentData& data) {
+        if (!tempPlant_ || price < 0 || price > data.rubies() || plants_.size() >= 64)
+            return false;
+        const auto p = tempPlant_->state();
+        if (!plantPlaceable(p.x, p.y) || data.getPlantStoreInfo(p.type).rt <= 0)
+            return false;
+        plants_.reserve(plants_.size() + 1);
         tempPlant_->setTempObject(false);
         plants_.push_back(std::move(tempPlant_));
         data.addRubies(-price);
@@ -43,17 +53,24 @@ namespace game::objects {
         // Use deterministic nearest-frontier selection until randomEdge and
         // original saved terrain are recovered; rebuilding the same history
         // yields identical land without a second disk format.
-        const size_t target=25+12*plants_.size();
-        while(land_.size()<target){
-            std::set<std::pair<int,int>> edge;
-            for(auto [x,y]:land_)for(auto d:std::array<std::pair<int,int>,4>{{{1,0},{-1,0},{0,1},{0,-1}}}){
-                std::pair<int,int> n{x+d.first,y+d.second};
-                if(n.first>=0 && n.second>=0 && n.first<32 && n.second<32 && !land_.count(n))edge.insert(n);
-            }
-            if(edge.empty())break;
-            auto best=std::min_element(edge.begin(),edge.end(),[](auto a,auto b){
-                auto dist=[](auto p){return (p.first-2)*(p.first-2)+(p.second-2)*(p.second-2);};
-                return dist(a)<dist(b);
+        const size_t target = 25 + 12 * plants_.size();
+        while (land_.size() < target) {
+            std::set<std::pair<int, int>> edge;
+            for (auto [x, y] : land_)
+                for (auto d :
+                     std::array<std::pair<int, int>, 4>{{{1, 0}, {-1, 0}, {0, 1}, {0, -1}}}) {
+                    std::pair<int, int> n{x + d.first, y + d.second};
+                    if (n.first >= 0 && n.second >= 0 && n.first < 32 && n.second < 32 &&
+                        !land_.count(n))
+                        edge.insert(n);
+                }
+            if (edge.empty())
+                break;
+            auto best = std::min_element(edge.begin(), edge.end(), [](auto a, auto b) {
+                auto dist = [](auto p) {
+                    return (p.first - 2) * (p.first - 2) + (p.second - 2) * (p.second - 2);
+                };
+                return dist(a) < dist(b);
             });
             land_.insert(*best);
         }

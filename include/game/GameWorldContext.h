@@ -12,10 +12,10 @@ namespace game {
       public:
         void stopSpawning();
         void saveState();
-        bool addTemporaryPlant(int type,int x,int y);
+        bool addTemporaryPlant(int type, int x, int y);
         void cancelPlant();
         bool acceptPlant(int price);
-        void restorePlants(const std::vector<PersistentData::PlantState>& states,int rubies);
+        void restorePlants(const std::vector<PersistentData::PlantState>& states, int rubies);
         void tickPlants(float delta);
         void readHighScore(const std::string& xml, std::vector<std::pair<std::string, int>>& scores,
                            int& position);

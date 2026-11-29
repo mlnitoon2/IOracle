@@ -16,11 +16,11 @@ class PersistentData {
         std::string name, partnerName;
     };
     struct PlantState {
-        int type=0,x=0,y=0;
-        std::int64_t nextRuby=0;
+        int type = 0, x = 0, y = 0;
+        std::int64_t nextRuby = 0;
         // Transient renderer state; not part of recovered disk format.
-        bool rubyVisible=false;
-        unsigned char alpha=127;
+        bool rubyVisible = false;
+        unsigned char alpha = 127;
     };
     struct PlantStoreInfo {
         int i = 0, unknown = 0, pop = 0, rr = 0, rt = 0;

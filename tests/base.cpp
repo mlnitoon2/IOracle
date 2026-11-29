@@ -244,21 +244,30 @@ int main() {
         return 55;
     game::GameWorldContext garden;
     garden.persistentData().setRubies(40);
-    garden.persistentData().pushPlantStoreInfo({0,0,10,3,60,1,0});
-    if(!garden.addTemporaryPlant(0,2,2) || garden.acceptPlant(50))return 56;
+    garden.persistentData().pushPlantStoreInfo({0, 0, 10, 3, 60, 1, 0});
+    if (!garden.addTemporaryPlant(0, 2, 2) || garden.acceptPlant(50))
+        return 56;
     garden.cancelPlant();
-    if(garden.objects().plants().size()!=0 || garden.persistentData().rubies()!=40)return 57;
-    if(!garden.addTemporaryPlant(0,2,2)||!garden.acceptPlant(25))return 58;
-    if(garden.objects().land().size()!=37 || garden.persistentData().rubies()!=15 ||
-        garden.addTemporaryPlant(0,2,2))return 59;
+    if (garden.objects().plants().size() != 0 || garden.persistentData().rubies() != 40)
+        return 57;
+    if (!garden.addTemporaryPlant(0, 2, 2) || !garden.acceptPlant(25))
+        return 58;
+    if (garden.objects().land().size() != 37 || garden.persistentData().rubies() != 15 ||
+        garden.addTemporaryPlant(0, 2, 2))
+        return 59;
     garden.saveState();
-    auto saved=garden.persistentData().plants;
+    auto saved = garden.persistentData().plants;
     game::GameWorldContext loaded;
-    loaded.restorePlants(saved,15);
-    if(loaded.objects().land()!=garden.objects().land() || loaded.objects().plants().size()!=1 ||
-       loaded.persistentData().rubies()!=15)return 60;
-    try {loaded.restorePlants({saved.front(),saved.front()},0);return 61;}
-    catch(const std::invalid_argument&){}
-    if(loaded.objects().plants().size()!=1||loaded.persistentData().rubies()!=15)return 62;
+    loaded.restorePlants(saved, 15);
+    if (loaded.objects().land() != garden.objects().land() ||
+        loaded.objects().plants().size() != 1 || loaded.persistentData().rubies() != 15)
+        return 60;
+    try {
+        loaded.restorePlants({saved.front(), saved.front()}, 0);
+        return 61;
+    } catch (const std::invalid_argument&) {
+    }
+    if (loaded.objects().plants().size() != 1 || loaded.persistentData().rubies() != 15)
+        return 62;
     return 0;
 }

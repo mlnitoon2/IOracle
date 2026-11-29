@@ -68,6 +68,6 @@ namespace game::objects {
             ruby_.enable(true);
     }
     PersistentData::PlantState PlantObject::state() const {
-        return {type_,x_,y_,nextRubySpawn_,ruby_.enabled(),ruby_.alpha()};
+        return {type_, x_, y_, nextRubySpawn_, ruby_.enabled(), ruby_.alpha()};
     }
 } // namespace game::objects
