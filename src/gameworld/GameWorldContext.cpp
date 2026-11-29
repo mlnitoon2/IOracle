@@ -149,6 +149,7 @@ namespace game {
         }
         objects_.plants_ = std::move(next.plants_);
         objects_.land_ = std::move(next.land_);
+        objects_.recalculateEdges();
         objects_.cancelTempObject();
         data_.setRubies(rubies);
         saveState();

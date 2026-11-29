@@ -35,6 +35,8 @@ namespace game::objects {
         bool acceptTempObject(int price, PersistentData& data);
         void cancelTempObject();
         void expandWorld();
+        void recalculateEdges();
+        const auto& edges() const { return edges_; }
         const auto& land() const { return land_; }
         const auto& plants() const { return plants_; }
         bool plantPlaceable(int x, int y) const;
@@ -65,6 +67,7 @@ namespace game::objects {
         std::vector<std::unique_ptr<PlantObject>> plants_;
         std::unique_ptr<PlantObject> tempPlant_;
         std::set<std::pair<int, int>> land_;
+        std::vector<std::pair<int,int>> edges_;
         std::vector<NewPPLStruct> pending_;
         Pathfinder2D::PathWorld movementGrid_{32, 32};
         std::vector<std::pair<int, int>> walkable_;

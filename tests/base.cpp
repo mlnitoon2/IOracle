@@ -385,5 +385,14 @@ int main() {
     if (emptyTutorial.questionWaiting() != 1 || !emptyTutorial.objects().findPersonByQID(9021) ||
         emptyTutorial.objects().findPersonByQID(9020))
         return 91;
+    ObjectContainer frontier;
+    frontier.recalculateEdges();
+    if(frontier.edges().size()!=10)return 92;
+    for(auto [x,y]:frontier.edges()){
+        if(frontier.land().count({x,y}))return 93;
+        if(!frontier.land().count({x-1,y})&&!frontier.land().count({x+1,y})&&
+           !frontier.land().count({x,y-1})&&!frontier.land().count({x,y+1}))return 94;
+    }
+    if(garden.objects().land()!=loaded.objects().land())return 95;
     return 0;
 }

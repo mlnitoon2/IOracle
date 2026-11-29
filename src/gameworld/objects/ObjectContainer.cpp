@@ -12,6 +12,7 @@ namespace game::objects {
         for (int x = 0; x < 5; ++x)
             for (int y = 0; y < 5; ++y)
                 land_.emplace(x, y);
+        recalculateEdges();
     }
     bool ObjectContainer::plantPlaceable(int x, int y) const {
         return land_.count({x, y}) &&
@@ -48,31 +49,31 @@ namespace game::objects {
         expandWorld();
         return true;
     }
+    void ObjectContainer::recalculateEdges() {
+        // Original inserts a type-3 empty cell once for each type-1 cardinal
+        // neighbor (the original fine grid advances in steps of two).
+        edges_.clear();
+        std::set<std::pair<int,int>> candidates;
+        for(auto [x,y]:land_)for(auto [dx,dy]:std::array<std::pair<int,int>,4>{{{1,0},{-1,0},{0,1},{0,-1}}}){
+            int nx=x+dx,ny=y+dy;
+            if(nx>=0&&ny>=0&&nx<32&&ny<32&&!land_.count({nx,ny}))
+                candidates.emplace(nx,ny);
+        }
+        for(auto [x,y]:candidates)for(auto [dx,dy]:std::array<std::pair<int,int>,4>{{{1,0},{-1,0},{0,1},{0,-1}}})
+            if(land_.count({x+dx,y+dy}))edges_.emplace_back(x,y);
+    }
     void ObjectContainer::expandWorld() {
-        // Original expands to twelve grass additions per accepted plant.
-        // Use deterministic nearest-frontier selection until randomEdge and
-        // original saved terrain are recovered; rebuilding the same history
-        // yields identical land without a second disk format.
-        const size_t target = 25 + 12 * plants_.size();
-        while (land_.size() < target) {
-            std::set<std::pair<int, int>> edge;
-            for (auto [x, y] : land_)
-                for (auto d :
-                     std::array<std::pair<int, int>, 4>{{{1, 0}, {-1, 0}, {0, 1}, {0, -1}}}) {
-                    std::pair<int, int> n{x + d.first, y + d.second};
-                    if (n.first >= 0 && n.second >= 0 && n.first < 32 && n.second < 32 &&
-                        !land_.count(n))
-                        edge.insert(n);
-                }
-            if (edge.empty())
-                break;
-            auto best = std::min_element(edge.begin(), edge.end(), [](auto a, auto b) {
-                auto dist = [](auto p) {
-                    return (p.first - 2) * (p.first - 2) + (p.second - 2) * (p.second - 2);
-                };
-                return dist(a) < dist(b);
+        const size_t target=25+12*plants_.size();
+        recalculateEdges();
+        while(land_.size()<target&&!edges_.empty()){
+            // Retain the prior deterministic selection so existing saves,
+            // which persist plants rather than terrain, replay identically.
+            auto best=std::min_element(edges_.begin(),edges_.end(),[](auto a,auto b){
+                auto dist=[](auto p){return (p.first-2)*(p.first-2)+(p.second-2)*(p.second-2);};
+                return dist(a)<dist(b);
             });
             land_.insert(*best);
+            recalculateEdges();
         }
     }
 
