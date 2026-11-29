@@ -116,8 +116,12 @@ namespace game {
             questioner->setCategory(row[1]);
             questioner->setQuestionMarkVisible(false);
             questioner->setExclamationMarkVisible(false);
+            auto settle=[&](bool correct) {
+                if(liveWagerRule_)return liveWagerRule_(questioner->visual().runtimeID,wager,correct);
+                return wagerRule_?wagerRule_(wager,correct):correct?2*wager-1:wager-1;
+            };
             if (outcome == 1) {
-                const int count = wagerRule_ ? wagerRule_(wager, true) : 2 * wager - 1;
+                const int count = settle(true);
                 objects_.addPeople(qid, category, count);
                 // Historical database-only migrations settle immediately.
                 // Live results retain the original quarter-second spawn queue.
@@ -125,7 +129,7 @@ namespace game {
                     for (int i = 0; i < count; ++i)
                         objects_.tick(.26f);
             } else if (outcome == -1) {
-                objects_.removePeople(category, wagerRule_ ? wagerRule_(wager, false) : wager - 1);
+                objects_.removePeople(category, settle(false));
                 objects_.removePerson(questioner);
                 objects_.tick(0);
             } else if (outcome == 2) {

@@ -23,6 +23,10 @@ namespace game {
         void syncFollowers(const std::vector<objects::PersonObject::Visual>& followers);
         std::optional<bool> liveFollowerStory(std::uint64_t id, bool coupled);
         size_t liveFollowerCount() const;
+        void syncQuestions(const std::vector<objects::PersonObject::Visual>& followers);
+        std::optional<int> settleQuestion(std::uint64_t id,int wager,bool correct);
+        std::optional<int> questionPose(std::uint64_t id);
+        size_t liveQuestionCount() const;
         size_t compiledScripts() const;
         const std::vector<std::string>& diagnostics() const;
 

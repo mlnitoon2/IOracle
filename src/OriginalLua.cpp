@@ -65,6 +65,156 @@ namespace game {
         // no network, economy or persistent writes take place inside this VM.
         constexpr auto entityBridge = R"LUA(
 local live = {}
+local questions = {}
+-- The portable message tokens below are distinct within this adapter.
+-- Original script source is compiled into independent lexical closures.
+function _ioracleCreateQuestion(id,qid,category,state,grown)
+    local e={state=state,movement=0,anim="",visible=false,count=-1,deleted=false}
+    local wager,correct,hasAnswer=1,false,state==4
+    local env=setmetatable({playerPrediction=1,correctAnswer=2},{__index=_G})
+    local sys={FOLLOWER_DEFAULT=0,FOLLOWER_QUESTIONER_ACTIVE=1,
+        FOLLOWER_QUESTIONER_ANSWER_WAIT=2,FOLLOWER_QUESTIONER_ANSWER_SIT=3,
+        FOLLOWER_QUESTIONER_ANSWER_RECEIVED=4,ENTITY_MOVEMENT_STILL=0,
+        ENTITY_MOVEMENT_FREE=1,ENTITY_MOVEMENT_SIT=2,ENTITY_MOVEMENT_WAVE=3}
+    for i,name in ipairs({"PlayerAnimationDone","EntityTouchDown","PersonAnswerReceived",
+        "PersonAnswerDone","PersonPathDone","QuestionExpired","WagerSet"}) do
+        local token=i
+        sys["M_Msg"..name.."_GetMsgTypeId"]=function() return token end
+    end
+    function sys.engineReceiver() return 2 end
+    function sys.categoryByQuestionID(value) assert(value==qid);return category end
+    function sys.questionWager(value) assert(value==qid);return wager end
+    function sys.questionHasAnswer(value) assert(value==qid);return hasAnswer and 1 or 0 end
+    function sys.playSoundFx(path) e.sound=path end
+    env.lua_sys=sys
+    env.game={}
+    function env.game:tutorial() return false end
+    function env.game:save() e.saved=true end
+    function env.game:return2tree(entity) return 0 end
+    function env.game:outOfStuffToDo() return false end
+    function env.game:addPeople(value,cat,n)
+        assert(value==qid and cat==category and correct);e.count=n
+    end
+    function env.game:removePeople(cat,n)
+        assert(cat==category and not correct);e.count=n
+    end
+    function e:GetReceiver() return 1 end
+    function e:getQuestionID() return qid end
+    function e:getFollowerState() return self.state end
+    function e:setFollowerState(value) self.state=value end
+    function e:setCategory(value) assert(value==category) end
+    function e:setMovementState(value) self.movement=value end
+    function e:playAnim(name) self.anim=name end
+    function e:setQuestionMarkVisible(value) self.visible=value end
+    function e:markForDelete() self.deleted=true end
+    local function resume(co)
+        local ok,value=coroutine.resume(co)
+        assert(ok,tostring(value))
+        return value
+    end
+    local function dispatch(waiting,token,msg)
+        assert(type(waiting)=="table","missing original questioner wait")
+        for i=1,#waiting,3 do
+            if waiting[i+1]==token then
+                waiting[i+2](msg or {})
+                return
+            end
+        end
+        error("questioner message not registered")
+    end
+    function e:doSharedScript(path)
+        assert(path=="scripts/killFollower.lua")
+        local original=_ioracleNewKill()
+        setfenv(original,env)
+        local co=coroutine.create(function() original(self) end)
+        local waiting=resume(co)
+        assert(self.anim=="EXPLODE")
+        dispatch(waiting,1)
+        resume(co)
+        assert(self.deleted)
+    end
+    local original=_ioracleNewQuestioner()
+    setfenv(original,env)
+    local co=coroutine.create(function() original(e) end)
+    local waiting=resume(co)
+    local ready=state~=1
+    local function finish()
+        if not ready then
+            assert(e.anim=="SPROUT")
+            dispatch(waiting,1)
+            waiting=resume(co)
+            assert(e.anim=="WAVE" and e.visible)
+            ready=true
+        end
+    end
+    local function update(nextState,nextGrown)
+        if nextGrown or nextState~=1 then finish() end
+        if nextState==2 and state==1 then
+            hasAnswer=false
+            dispatch(waiting,7,{qID=qid})
+            waiting=resume(co)
+            assert(e.state==2 and e.anim=="STAND" and not e.visible)
+        elseif nextState==4 and state~=4 then
+            if state==1 then
+                dispatch(waiting,7,{qID=qid})
+                waiting=resume(co)
+            end
+            hasAnswer=true
+            dispatch(waiting,3)
+            waiting=resume(co)
+            assert(e.anim=="SIT" and e.state==3)
+        end
+        state=nextState
+    end
+    local function settle(amount,won)
+        wager,correct=amount,won
+        env.correctAnswer=won and 1 or 2
+        if state~=4 then update(4,true) end
+        dispatch(waiting,4)
+        waiting=resume(co)
+        assert(e.anim=="DELAY")
+        dispatch(waiting,1)
+        waiting=resume(co)
+        if won then
+            assert(e.anim=="BURST")
+            dispatch(waiting,1)
+            waiting=resume(co)
+            assert(e.sound=="audio/sfx/grow.wav")
+        else
+            assert(e.deleted and e.anim=="EXPLODE")
+        end
+        assert(e.saved and e.count>=0)
+        if coroutine.status(co)=="suspended" then resume(co) end
+        assert(coroutine.status(co)=="dead")
+        return e.count
+    end
+    local function expire()
+        if state==1 then
+            finish()
+            dispatch(waiting,6,{qID=qid})
+            resume(co)
+            assert(e.deleted and coroutine.status(co)=="dead")
+        end
+    end
+    local function pose()
+        return e.anim=="SPROUT" and 1 or e.anim=="WAVE" and 2 or
+               e.anim=="STAND" and 3 or e.anim=="SIT" and 4 or 0
+    end
+    questions[id]={update=update,settle=settle,expire=expire,pose=pose}
+    if grown then finish() end
+end
+function _ioracleQuestionUpdate(id,state,grown) assert(questions[id]).update(state,grown) end
+function _ioracleQuestionSettle(id,wager,correct)
+    local result=assert(questions[id]).settle(wager,correct)
+    questions[id]=nil
+    return result
+end
+function _ioracleQuestionDrop(id,expired)
+    local q=questions[id]
+    if q and expired then q.expire() end
+    questions[id]=nil
+end
+function _ioracleQuestionPose(id) return assert(questions[id]).pose() end
 function _ioracleRunEntity(wager, correct, coupled, story, liveID, grown)
     local e = {state=story and 0 or 4, movement=0, anim={}, count=-1, deleted=false}
     local env = setmetatable({}, {__index=_G})
@@ -213,6 +363,8 @@ function _ioracleLiveDrop(id) live[id]=nil end
         std::map<int, std::string> editor;
         bool entityScriptsReady = false;
         std::map<std::uint64_t, bool> liveFollowers;
+        struct QuestionState { int qid, category, state; bool grown; };
+        std::map<std::uint64_t, QuestionState> liveQuestions;
         std::array<float, 3> sproutDuration{0, 0, 0};
         std::vector<std::pair<std::string, std::string>> navigation;
         size_t compiled = 0;
@@ -270,6 +422,10 @@ function _ioracleLiveDrop(id) live[id]=nil end
                 // Hydra intentionally disables runtime bytecode loading.
                 lua.run("function _ioracleNewFollower()\nlocal follower\n" +
                         readScript(root / "scripts/follower.lua") + "\nreturn follower\nend");
+                lua.run("function _ioracleNewQuestioner()\nlocal questioner\n"+
+                        readScript(root/"scripts/questioner.lua")+"\nreturn questioner\nend");
+                lua.run("function _ioracleNewKill()\nlocal killFollower\n"+
+                        readScript(root/"scripts/killFollower.lua")+"\nreturn killFollower\nend");
                 lua.run(entityBridge);
                 const std::array<const char*, 3> lists{"animlist.xml", "player_02_animlist.xml",
                                                        "player_03_animlist.xml"};
@@ -389,6 +545,65 @@ function _ioracleLiveDrop(id) live[id]=nil end
             (void)followers;
 #endif
         }
+        void syncQuestions(const std::vector<objects::PersonObject::Visual>& followers) {
+#ifdef HYDRA_HAS_LUA
+            if(!entityScriptsReady)return;
+            std::set<std::uint64_t> seen;
+            for(const auto& p:followers) {
+                if(!p.runtimeID || p.question<0 || (p.state!=1 && p.state!=2 && p.state!=4))continue;
+                seen.insert(p.runtimeID);
+                bool grown=p.state!=1 || p.animationAge>=sproutDuration[0];
+                auto id=std::to_string(p.runtimeID);
+                auto it=liveQuestions.find(p.runtimeID);
+                if(it==liveQuestions.end()) {
+                    lua.run("_ioracleCreateQuestion("+id+","+std::to_string(p.question)+","+
+                        std::to_string(p.category)+","+std::to_string(p.state)+(grown?",true)":",false)"));
+                    liveQuestions.emplace(p.runtimeID,QuestionState{p.question,p.category,p.state,grown});
+                } else if(it->second.state!=p.state || it->second.grown!=grown) {
+                    lua.run("_ioracleQuestionUpdate("+id+","+std::to_string(p.state)+(grown?",true)":",false)"));
+                    it->second.state=p.state;it->second.grown=grown;
+                }
+            }
+            for(auto it=liveQuestions.begin();it!=liveQuestions.end();) {
+                if(seen.count(it->first)){++it;continue;}
+                lua.run("_ioracleQuestionDrop("+std::to_string(it->first)+(it->second.state==1?",true)":",false)"));
+                it=liveQuestions.erase(it);
+            }
+#else
+            (void)followers;
+#endif
+        }
+        std::optional<int> settleQuestion(std::uint64_t id,int wager,bool correct) {
+#ifdef HYDRA_HAS_LUA
+            auto it=liveQuestions.find(id);
+            if(it==liveQuestions.end() || wager<1 || wager>5)return std::nullopt;
+            try {
+                lua.run("_ioracleWagerCount=_ioracleQuestionSettle("+std::to_string(id)+","+
+                        std::to_string(wager)+(correct?",true)":",false)"));
+                liveQuestions.erase(it);
+                auto value=lua.evaluate("_ioracleWagerCount",menu.root());
+                if(std::isfinite(value)&&value>=0&&value<=9&&std::floor(value)==value)return int(value);
+            } catch(...) {
+                liveQuestions.erase(id);
+                lua.run("_ioracleQuestionDrop("+std::to_string(id)+",false)");
+                throw;
+            }
+#else
+            (void)id;(void)wager;(void)correct;
+#endif
+            return std::nullopt;
+        }
+        std::optional<int> questionPose(std::uint64_t id) {
+#ifdef HYDRA_HAS_LUA
+            if(liveQuestions.count(id)) {
+                auto pose=lua.evaluate("_ioracleQuestionPose("+std::to_string(id)+")",menu.root());
+                if(pose>=1&&pose<=4)return int(pose);
+            }
+#else
+            (void)id;
+#endif
+            return std::nullopt;
+        }
         std::optional<bool> liveFollowerStory(std::uint64_t id, bool coupled) {
 #ifdef HYDRA_HAS_LUA
             auto it = liveFollowers.find(id);
@@ -443,6 +658,10 @@ function _ioracleLiveDrop(id) live[id]=nil end
     std::optional<bool> OriginalLua::liveFollowerStory(std::uint64_t id, bool coupled) {
         return impl_->liveFollowerStory(id, coupled);
     }
+    void OriginalLua::syncQuestions(const std::vector<objects::PersonObject::Visual>& followers) {impl_->syncQuestions(followers);}
+    std::optional<int> OriginalLua::settleQuestion(std::uint64_t id,int wager,bool correct) {return impl_->settleQuestion(id,wager,correct);}
+    std::optional<int> OriginalLua::questionPose(std::uint64_t id) {return impl_->questionPose(id);}
+    size_t OriginalLua::liveQuestionCount() const {return impl_->liveQuestions.size();}
     size_t OriginalLua::liveFollowerCount() const { return impl_->liveFollowers.size(); }
     size_t OriginalLua::compiledScripts() const { return impl_->compiled; }
     const std::vector<std::string>& OriginalLua::diagnostics() const { return impl_->errors; }
