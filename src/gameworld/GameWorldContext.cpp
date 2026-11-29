@@ -292,7 +292,8 @@ namespace game {
             plant->setNextRubySpawn(static_cast<int>(p.nextRuby));
             if (p.rubyVisible)
                 plant->ruby().enable(true);
-            if (terrain.empty()) next.expandWorld();
+            if (terrain.empty())
+                next.expandWorld();
         }
         if (!terrain.empty() && !next.restoreTerrain(terrain))
             throw std::invalid_argument("Saved terrain overlaps a plant");

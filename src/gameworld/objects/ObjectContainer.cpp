@@ -17,48 +17,60 @@ namespace game::objects {
     }
     std::string ObjectContainer::saveTerrain() const {
         std::string result(1024, '0');
-        for (auto [x,y] : land_)
-            result[x*32+y] = paths_.count({x,y}) ? '2' : '1';
+        for (auto [x, y] : land_)
+            result[x * 32 + y] = paths_.count({x, y}) ? '2' : '1';
         return result;
     }
     bool ObjectContainer::restoreTerrain(const std::string& snapshot) {
-        if (snapshot.size() != 1024 || snapshot[0] != '1') return false;
-        std::set<std::pair<int,int>> land, paths;
-        for (int i=0; i<1024; ++i) {
-            if (snapshot[i] < '0' || snapshot[i] > '2') return false;
-            if (snapshot[i] != '0') land.emplace(i/32,i%32);
-            if (snapshot[i] == '2') paths.emplace(i/32,i%32);
+        if (snapshot.size() != 1024 || snapshot[0] != '1')
+            return false;
+        std::set<std::pair<int, int>> land, paths;
+        for (int i = 0; i < 1024; ++i) {
+            if (snapshot[i] < '0' || snapshot[i] > '2')
+                return false;
+            if (snapshot[i] != '0')
+                land.emplace(i / 32, i % 32);
+            if (snapshot[i] == '2')
+                paths.emplace(i / 32, i % 32);
         }
-        if (land.size()<2) return false;
-        size_t free=land.size()-1;
+        if (land.size() < 2)
+            return false;
+        size_t free = land.size() - 1;
         for (const auto& plant : plants_) {
-            auto p=plant->state();
-            if (!land.count({p.x,p.y}) || paths.count({p.x,p.y})) return false;
-            if (p.x!=0 || p.y!=0) --free;
+            auto p = plant->state();
+            if (!land.count({p.x, p.y}) || paths.count({p.x, p.y}))
+                return false;
+            if (p.x != 0 || p.y != 0)
+                --free;
         }
-        if (!free) return false;
-        std::set<std::pair<int,int>> visited{{0,0}};
-        std::vector<std::pair<int,int>> todo{{0,0}};
-        for (size_t i=0;i<todo.size();++i) {
-            auto [x,y]=todo[i];
-            for (auto [dx,dy] : std::array<std::pair<int,int>,4>{{{1,0},{-1,0},{0,1},{0,-1}}}) {
-                std::pair<int,int> p{x+dx,y+dy};
-                if (land.count(p) && visited.insert(p).second) todo.push_back(p);
+        if (!free)
+            return false;
+        std::set<std::pair<int, int>> visited{{0, 0}};
+        std::vector<std::pair<int, int>> todo{{0, 0}};
+        for (size_t i = 0; i < todo.size(); ++i) {
+            auto [x, y] = todo[i];
+            for (auto [dx, dy] :
+                 std::array<std::pair<int, int>, 4>{{{1, 0}, {-1, 0}, {0, 1}, {0, -1}}}) {
+                std::pair<int, int> p{x + dx, y + dy};
+                if (land.count(p) && visited.insert(p).second)
+                    todo.push_back(p);
             }
         }
-        if (visited.size()!=land.size()) return false;
-        land_=std::move(land);
-        paths_=std::move(paths);
+        if (visited.size() != land.size())
+            return false;
+        land_ = std::move(land);
+        paths_ = std::move(paths);
         recalculateEdges();
         return true;
     }
-    bool ObjectContainer::editTerrain(int mode,int x,int y) {
-        if (mode<1 || mode>3 || x<0 || y<0 || x>=32 || y>=32 || (x==0&&y==0))
+    bool ObjectContainer::editTerrain(int mode, int x, int y) {
+        if (mode < 1 || mode > 3 || x < 0 || y < 0 || x >= 32 || y >= 32 || (x == 0 && y == 0))
             return false;
-        auto snapshot=saveTerrain();
-        auto& tile=snapshot[x*32+y];
-        if (mode!=1 && tile=='0') return false;
-        tile=mode==1?'1':mode==2?'0':'2';
+        auto snapshot = saveTerrain();
+        auto& tile = snapshot[x * 32 + y];
+        if (mode != 1 && tile == '0')
+            return false;
+        tile = mode == 1 ? '1' : mode == 2 ? '0' : '2';
         return restoreTerrain(snapshot);
     }
     bool ObjectContainer::plantPlaceable(int x, int y) const {
@@ -72,9 +84,10 @@ namespace game::objects {
                                            int id, bool temporary, PersistentData& data,
                                            tools::ToolBox& clock) {
         if (type < 0 || type >= 12 || !plantPlaceable(x, y) || plants_.size() >= 64 ||
-            (temporary && ((x == 0 && y == 0) || paths_.count({x,y}))))
+            (temporary && ((x == 0 && y == 0) || paths_.count({x, y}))))
             return nullptr;
-        if (!temporary) paths_.erase({x,y});
+        if (!temporary)
+            paths_.erase({x, y});
         auto next = std::make_unique<PlantObject>(animation, x, y, type, id, data, clock);
         next->setTempObject(temporary);
         auto* result = next.get();
@@ -360,7 +373,8 @@ namespace game::objects {
             occupied.emplace(p.x, p.y);
         }
         // Avoid rebuilding A* obstacle data for every frame.
-        const bool gridChanged = land_ != movementLand_ || occupied != movementOccupied_ || paths_ != movementPaths_;
+        const bool gridChanged =
+            land_ != movementLand_ || occupied != movementOccupied_ || paths_ != movementPaths_;
         if (gridChanged) {
             movementLand_ = land_;
             movementPaths_ = paths_;
@@ -370,7 +384,9 @@ namespace game::objects {
             for (auto [x, y] : land_)
                 if (!movementOccupied_.count({x, y})) {
                     walkable_.emplace_back(x, y);
-                    movementGrid_.setArea(static_cast<Pathfinder2D::TILE_TYPE>(paths_.count({x,y}) ? 2 : 1), x, y, 1, 1);
+                    movementGrid_.setArea(
+                        static_cast<Pathfinder2D::TILE_TYPE>(paths_.count({x, y}) ? 2 : 1), x, y, 1,
+                        1);
                 }
         }
         auto& grid = movementGrid_;
