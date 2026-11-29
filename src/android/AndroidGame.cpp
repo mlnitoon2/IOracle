@@ -99,16 +99,16 @@ Java_com_bigbluebubble_ioracle_OracleActivity_nativeStart(JNIEnv* env, jclass, j
         {
             std::lock_guard<std::mutex> lock(networkMutex);
             originalLua.reset();
-            gameWorld.setWagerRule([](int wager,bool correct) {
+            gameWorld.setWagerRule([](int wager, bool correct) {
                 if (originalLua) {
                     try {
-                        if (auto value=originalLua->wagerCount(wager,correct))
+                        if (auto value = originalLua->wagerCount(wager, correct))
                             return *value;
                     } catch (const std::exception& e) {
-                        __android_log_print(ANDROID_LOG_WARN,"IOracle","Wager Lua: %s",e.what());
+                        __android_log_print(ANDROID_LOG_WARN, "IOracle", "Wager Lua: %s", e.what());
                     }
                 }
-                return correct?2*wager-1:wager-1;
+                return correct ? 2 * wager - 1 : wager - 1;
             });
             try {
                 originalLua = std::make_unique<game::OriginalLua>(path);
@@ -1022,12 +1022,13 @@ Java_com_bigbluebubble_ioracle_OracleActivity_nativeEditorMode(JNIEnv*, jclass, 
         std::lock_guard<std::mutex> lock(networkMutex);
         selectedQuestion.reset();
         selectedAnswer = -1;
-        int command=mode;
+        int command = mode;
         try {
             if (originalLua)
-                if (auto recovered=originalLua->editorCommand(mode)) command=*recovered;
+                if (auto recovered = originalLua->editorCommand(mode))
+                    command = *recovered;
         } catch (const std::exception& e) {
-            __android_log_print(ANDROID_LOG_WARN,"IOracle","Editor Lua: %s",e.what());
+            __android_log_print(ANDROID_LOG_WARN, "IOracle", "Editor Lua: %s", e.what());
         }
         world->setEditor(command);
     }

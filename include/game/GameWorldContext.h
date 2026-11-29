@@ -32,7 +32,7 @@ namespace game {
         void loadPopulation(const std::string& snapshot);
         bool reproduceIfDue();
         // Portable callback supplied by the original Lua adapter when available.
-        void setWagerRule(std::function<int(int,bool)> rule) { wagerRule_=std::move(rule); }
+        void setWagerRule(std::function<int(int, bool)> rule) { wagerRule_ = std::move(rule); }
         std::int64_t nextBirth() const { return nextBirth_; }
         void checkForNewQuestions();
         bool outOfStuffToDo();
@@ -60,7 +60,7 @@ namespace game {
         std::vector<std::pair<int, int>> activeQuestioners_;
         float questionSpawnElapsed_ = 0;
         bool historyLoaded_ = false;
-        std::function<int(int,bool)> wagerRule_;
+        std::function<int(int, bool)> wagerRule_;
         std::int64_t nextBirth_ = 0;
         std::vector<std::array<int, 4>> predictionHistory_;
     };
