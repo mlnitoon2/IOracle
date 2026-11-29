@@ -30,6 +30,8 @@ namespace game {
     }
     void WorldPreview::load(const std::filesystem::path& root) {
         root_ = root;
+        setLinearSpriteSampling(true);
+        hud_.reset();hudImage_.reset();hudDirty_=true;
         menu_.reset();
         menuImage_.reset();
         menuQuestion_ = -1;
@@ -48,7 +50,7 @@ namespace game {
                 initial.emplace(x, y);
         updateWorld(initial, {});
         terrain_ = Image();
-        resize(320, 480);
+        resize(640, 960);
         time_ = 0;
     }
     void WorldPreview::updateWorld(const std::set<std::pair<int, int>>& land,
@@ -102,7 +104,7 @@ namespace game {
             return;
         // Match device ratio while capping CPU texture size. Retain the
         // original 320x480 minimum design region on normal phone/tablet ratios.
-        const double scale = std::max(std::min(surfaceWidth / 320.0, surfaceHeight / 480.0),
+        const double scale = std::max(std::min(surfaceWidth / 640.0, surfaceHeight / 960.0),
                                       std::max(surfaceWidth, surfaceHeight) / 1920.0);
         const int width = std::clamp(int(std::lround(surfaceWidth / scale)), 1, 1920);
         const int height = std::clamp(int(std::lround(surfaceHeight / scale)), 1, 1920);
@@ -122,8 +124,14 @@ namespace game {
         terrainDirty_ = false;
         graphics_.RenderScreen(terrain_);
         frame_ = terrain_;
+        hudDirty_=true;
         if (menu_)
             menu_->touchCancel();
+    }
+    void WorldPreview::updateHUD(int population,int rubies,const std::vector<int>& questionIDs) {
+        if(population_!=population || rubies_!=rubies || questionIDs_.size()!=questionIDs.size())hudDirty_=true;
+        population_=population;rubies_=rubies;questionIDs_=questionIDs;
+        if(questionIDs_.size()>12)questionIDs_.resize(12);
     }
     void WorldPreview::tick(float seconds) {
         if (std::isfinite(seconds) && seconds > 0)
@@ -178,9 +186,81 @@ namespace game {
                                2.f + (px + py) * .1f, sprite->hFlip, sprite->vFlip);
             }
         }
-        buttons_.submit(graphics_, "menubutton_idle", viewX_ + 138 * viewScale_,
-                        frame_.height - 57 * viewScale_, .5f * viewScale_, 10);
+        // Questioners are separate from the settled population, as in questioner.lua.
+        // Each stands on an unoccupied tile and waves with a visible question mark.
+        questionLocations_.clear();
+        size_t slot=0;
+        for(auto [col,row]:land_) {
+            if(slot>=questionIDs_.size())break;
+            if(occupied_.count({col,row}) || (col+row)%2!=0)continue;
+            float x=landX_+((col-row)*32+32)*landScale_;
+            float y=landY_+((col+row)*16+16)*landScale_;
+            const auto& anim=animations_.animations.at("WAVE");
+            const auto* sprite=anim.at(std::fmod(time_,std::max(.01f,anim.duration())));
+            if(sprite) {
+                const auto* cell=people_.sheet.findSpriteByName(sprite->sprite);
+                if(cell)people_.submit(graphics_,sprite->sprite,
+                    viewX_+(x-cell->ow*.25f*landScale_)*viewScale_,
+                    viewY_+(y-cell->oh*.5f*landScale_)*viewScale_,
+                    .5f*landScale_*viewScale_,3.f+(col+row)*.1f,sprite->hFlip,sprite->vFlip);
+            }
+            buttons_.submit(graphics_,"question_active",viewX_+(x-10*landScale_)*viewScale_,
+                            viewY_+(y-55*landScale_)*viewScale_,.5f*viewScale_,30);
+            questionLocations_.emplace_back(x,y-25*landScale_);
+            ++slot;
+        }
         graphics_.RenderScreen(frame_);
+        // Original HUD uses smallgreen followbox and star counts, Store at
+        // bottom left and Menu at bottom center. Render at device canvas scale.
+        if(hudDirty_ || !hudImage_){
+            const int hw=frame_.width,hh=frame_.height;
+            const float u=viewScale_*.5f;
+            std::ostringstream xml;
+            xml<<"<menu name='hud'>";
+            auto box=[&](const char* name,float x,float y,float width,float height,const char* file){
+                xml<<"<boxComponent name='"<<name<<"_box' boxName='"<<file<<"' absoluteX='"<<x
+                   <<"' absoluteY='"<<y<<"' width='"<<width<<"' height='"<<height<<"' priority='20'/>"
+                   <<"<textComponent name='"<<name<<"' font='iOracle_font' size='"<<u*.9f
+                   <<"' alignment='1' verticalCenter='1' autoScale='1' absoluteX='"<<x+8*u
+                   <<"' absoluteY='"<<y+4*u<<"' width='"<<width-16*u<<"' height='"<<height-8*u
+                   <<"' priority='0'/>";
+            };
+            box("followers",12*u,12*u,210*u,66*u,"boxes/textbox_smallgreen.xml");
+            box("rubies",hw-222*u,12*u,210*u,66*u,"boxes/textbox_smallgreen.xml");
+            box("store",20*u,hh-108*u,186*u,88*u,"boxes/textbox_blue.xml");
+            box("options",hw*.5f-93*u,hh-108*u,186*u,88*u,"boxes/textbox_blue.xml");
+            xml<<"</menu>";
+            auto runtime=std::make_unique<sys::menu_redux::MenuRuntime>(root_);
+            runtime->resize(hw,hh);runtime->load(sys::res::parseXML(xml.str()));
+            runtime->node(runtime->find(1,"followers")).set("text",std::to_string(population_)+" followers");
+            runtime->node(runtime->find(1,"rubies")).set("text",std::to_string(rubies_)+" rubies");
+            runtime->node(runtime->find(1,"store")).set("text",std::string("Store"));
+            runtime->node(runtime->find(1,"options")).set("text",std::string("Menu"));
+            runtime->initialize();
+            auto image=std::make_shared<Image>(hw,hh,Color{0,0,0,0});
+            runtime->submit(graphics_);graphics_.RenderScreen(*image);
+            if(!runtime->diagnostics.empty())throw std::runtime_error(runtime->diagnostics.front());
+            hud_=std::move(runtime);hudImage_=std::move(image);hudDirty_=false;
+        }
+        if(!question){
+            // Composite only the four HUD rectangles, not a full-screen transparent sprite.
+            const int hw=frame_.width,hh=frame_.height;
+            const float u=viewScale_*.5f;
+            auto overlay=[&](int x,int y,int width,int height){
+                x=std::max(0,x);y=std::max(0,y);
+                width=std::min(width,hw-x);height=std::min(height,hh-y);
+                if(width<=0 || height<=0)return;
+                GfxSprite sprite;sprite.image=hudImage_;
+                sprite.cell.x=x;sprite.cell.y=y;sprite.cell.w=sprite.cell.ow=width;
+                sprite.cell.h=sprite.cell.oh=height;sprite.SetPos(float(x),float(y));
+                graphics_.submit(sprite);
+            };
+            overlay(0,0,int(230*u)+2,int(85*u)+2);
+            overlay(hw-int(230*u)-2,0,int(230*u)+2,int(85*u)+2);
+            overlay(0,hh-int(115*u)-2,int(215*u)+2,int(115*u)+2);
+            overlay(int(hw*.5f-100*u)-2,hh-int(115*u)-2,int(200*u)+4,int(115*u)+2);
+            graphics_.RenderScreen(frame_);
+        }
         if (!question) {
             menu_.reset();
             menuImage_.reset();
@@ -213,7 +293,7 @@ namespace game {
             };
             if (answer < 0) {
                 panel("contents", 70, 180, "boxes/textbox_green.xml", false);
-                xml << "<spriteComponent name='speechhook' "
+                if(question->id>=0)xml << "<spriteComponent name='speechhook' "
                        "spriteName='gfx/box/textbox_green/speechhook' absoluteX='338' "
                        "absoluteY='226' "
                        "width='64' height='77' priority='10'/>";
@@ -351,6 +431,17 @@ namespace game {
             if (phase != 1)
                 return -1;
             const float wx = x * .5f, wy = y * .5f;
+            if(!placing){
+                for(size_t i=0;i<questionLocations_.size();++i){
+                    auto [px,py]=questionLocations_[i];
+                    if(std::abs(wx-px)<22 && std::abs(wy-py)<34)return -4000-static_cast<int>(i);
+                }
+                const float fx=viewX_+wx*viewScale_,fy=viewY_+wy*viewScale_,u=viewScale_*.5f;
+                if(fy>=terrain_.height-112*u){
+                    if(fx>=10*u && fx<=216*u)return -4;
+                    if(std::abs(fx-terrain_.width*.5f)<=105*u)return -3;
+                }
+            }
             if (!placing) {
                 for (size_t i = 0; i < worldPlants_.size(); ++i) {
                     const auto& p = worldPlants_[i];
@@ -372,7 +463,7 @@ namespace game {
                         return -1000 - col * 32 - row;
                 }
             }
-            return -3;
+            return placing ? -3 : -1;
         }
         menuAction_ = -1;
         if (phase == 0)

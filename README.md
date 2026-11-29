@@ -4,9 +4,9 @@ An unofficial reconstruction of Big Blue Bubble's I, Oracle, based on the surviv
 
 ## Current progress
 
-![Estimated reimplementation](https://img.shields.io/badge/reimplemented-37%25-blue)
+![Estimated reimplementation](https://img.shields.io/badge/reimplemented-40%25-blue)
 
-**Estimated game reconstruction: 37%.** Provisional estimate, not measured coverage. Pass 15 adds native plant purchasing, persistent placement, twelve-tile expansion per purchase, ruby collection and a connected plant store. Original world generation, placement footprint, camera behavior, menu Lua and save serialization remain incomplete.
+**Estimated game reconstruction: 40%.** Provisional estimate, not measured coverage. Pass 16 increases world render resolution, enables filtered sampling, adds original-asset HUD, visible questioners and native menu/store panels. The original Lua menu execution, actual questioner spawning lifecycle, settlement animations, camera and save serialization remain incomplete.
 
 `LOCALSERVER` defaults to ON: `http://192.168.1.207:9060/`. Copy the self-contained `server/` folder to your LAN host and run `python server.py` from it (or `start.bat`). A Git checkout supports `server/start.bat update`. See the server README before migrating an existing root database. [Server instructions](server/README.md).
 
@@ -14,7 +14,7 @@ An unofficial reconstruction of Big Blue Bubble's I, Oracle, based on the surviv
 
 Start the server, then open **http://127.0.0.1:9060/admin** on the server PC. Run `python tools/format.py` to format tracked C++ files (clang-format 18 recommended); the Android workflow runs it automatically.
 
-Pass 1 establishes the repository, reproducible IPA inspection, original asset import and the first reconstructed PersistentData methods. The preview is a diagnostic executable, not a playable client. The original binary contains ARMv6 and ARMv7 slices with debug symbols. No Android APK is required.
+Pass 1 establishes the repository, reproducible IPA inspection, original asset import and the first reconstructed PersistentData methods. The Android client has a partial playable question/prediction and plant-purchasing loop; world and UI remain under reconstruction. The original binary contains ARMv6 and ARMv7 slices with debug symbols. No Android APK is required.
 
 See [binary findings](docs/REVERSE_ENGINEERING.md), [build instructions](docs/BUILDING.md) and [evidence](evidence/ipa.json).
 

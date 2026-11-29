@@ -33,6 +33,11 @@ public final class OracleActivity extends Activity {
     private static native long[] nativePlantAction(int type,int x,int y,long balance);
     private volatile boolean plantSaveReady;
     private int plantToPlace=-1,plantPrice=0;
+    private static native int nativeQuestionAt(int index);
+    private static native void nativeRubyBalance(long amount);
+    private static native boolean nativeShowPanel(String title,String[] labels,int[] ids);
+    private int shopPage;
+    private String[][] shopRows;
     private String[] selectedQuestion;
     private int selectedAnswer=-1;
     private static native long nativeRestorePopulation(int[] history);
@@ -186,9 +191,14 @@ public final class OracleActivity extends Activity {
                 surface.queueEvent(()->{
                     int result=nativeMenuTouch(x,y,phase,width,height,placing);
                     if(phase!=1)return;
+                    final int picked=result<=-4000 && result>=-4011?nativeQuestionAt(-4000-result):-1;
                     runOnUiThread(()->{
                         if(isFinishing()||isDestroyed())return;
-                        if(result<=-3000 && result>=-3063){if(plantToPlace<0)plantAction(-1,-3000-result,0);}
+                        if(picked>=0 && plantToPlace<0){
+                            String[][] rows=nativeQuestionRows();
+                            if(rows!=null)for(String[] row:rows)if(Integer.parseInt(row[0])==picked){showQuestion(row);break;}
+                        }else if(result==-4 && plantToPlace<0)showPlants();
+                        else if(result<=-3000 && result>=-3063){if(plantToPlace<0)plantAction(-1,-3000-result,0);}
                         else if(result<=-1000 && result>=-2023 && plantToPlace>=0){
                             int cell=-1000-result,type=plantToPlace,price=plantPrice;
                             new android.app.AlertDialog.Builder(this).setTitle("Place plant?")
@@ -204,6 +214,7 @@ public final class OracleActivity extends Activity {
                             }else showGameMenu();
                         }
                         else if(result==-2)selectedQuestion=null;
+                        else if(result>=100 && selectedQuestion==null)panelAction(result);
                         else if(result<=-11 && result>=-15 && selectedQuestion!=null && selectedAnswer>=0){
                             predict(Integer.parseInt(selectedQuestion[0]),selectedAnswer,-10-result);
                         }else if(result>=0 && selectedQuestion!=null){
@@ -227,28 +238,54 @@ public final class OracleActivity extends Activity {
         } catch (IOException ex) { showError(ex.toString()); }
     }
 
-    private void showGameMenu() {
-        new android.app.AlertDialog.Builder(this).setTitle("I, Oracle — "+Math.max(0,population)+" followers · "+rubies+" rubies")
-            .setItems(new String[]{"Active questions","My predictions","Refresh questions","Weekly leaderboard","Monthly leaderboard","Claim rewards","Submit question","Plant store"},(d,i)->{
-                if(i==0)showQuestions();else if(i==1)refreshAnswers();else if(i==2)connect();
-                else if(i==3||i==4)showAux(i==3?7:30,null);else if(i==5)showAux(2,null);else if(i==6)submitQuestion();else showPlants();
-            }).show();
+    private void panel(String title,String[] labels,int[] ids){
+        selectedQuestion=null;
+        surface.queueEvent(()->{
+            if(!nativeShowPanel(title,labels,ids))notifyUser("Unable to open menu.");
+        });
+    }
+    private void showGameMenu(){
+        panel("Menu",new String[]{"Active questions","My predictions","Refresh questions","More options"},new int[]{100,101,102,103});
+    }
+    private void panelAction(int action){
+        surface.queueEvent(()->nativeShowQuestion(0,-1));
+        if(action==100)showQuestions();
+        else if(action==101)refreshAnswers();
+        else if(action==102)connect();
+        else if(action==103)panel("Options",new String[]{"Weekly leaderboard","Monthly leaderboard","Claim rewards","Submit question"},new int[]{104,105,106,107});
+        else if(action==104)showAux(7,null);
+        else if(action==105)showAux(30,null);
+        else if(action==106)showAux(2,null);
+        else if(action==107)submitQuestion();
+        else if(action==120){shopPage++;showPlantPage();}
+        else if(action>=200 && action<212 && shopRows!=null){
+            for(String[] row:shopRows)if(Integer.parseInt(row[0])==action-200){
+                int price=Integer.parseInt(row[1]);
+                if(rubies<price){notifyUser("Not enough rubies.");showPlantPage();return;}
+                plantToPlace=action-200;plantPrice=price;
+                notifyUser("Tap an empty grass tile to place your plant.");return;
+            }
+        }
     }
     private void showPlants(){
-        if(connecting || !plantSaveReady)return;
-        String[][] rows=nativePlantCatalog();
-        if(rows==null || rows.length==0){notifyUser("Plant catalog unavailable. Refresh questions to reconnect.");return;}
-        String[] labels=new String[rows.length];
-        for(int i=0;i<rows.length;i++){
-            String[] row=rows[i];
-            labels[i]="Plant "+(Integer.parseInt(row[0])+1)+" — "+row[1]+" rubies\nPopulation: "+row[2]+" · "+row[3]+" rubies every "+row[4]+"s";
+        if(connecting||!plantSaveReady)return;
+        shopRows=nativePlantCatalog();shopPage=0;
+        if(shopRows==null||shopRows.length==0){notifyUser("Plant catalog unavailable. Refresh questions.");return;}
+        showPlantPage();
+    }
+    private void showPlantPage(){
+        int pages=(shopRows.length+2)/3;
+        shopPage%=pages;
+        java.util.ArrayList<String> labels=new java.util.ArrayList<>();
+        java.util.ArrayList<Integer> ids=new java.util.ArrayList<>();
+        for(int i=shopPage*3;i<Math.min(shopRows.length,shopPage*3+3);++i){
+            String[] row=shopRows[i];
+            labels.add("Plant "+(Integer.parseInt(row[0])+1)+" — "+row[1]+" rubies");
+            ids.add(200+Integer.parseInt(row[0]));
         }
-        new android.app.AlertDialog.Builder(this).setTitle("Plant store — "+rubies+" rubies").setItems(labels,(d,i)->{
-            int price=Integer.parseInt(rows[i][1]);
-            if(rubies<price){notifyUser("Not enough rubies.");return;}
-            plantToPlace=Integer.parseInt(rows[i][0]);plantPrice=price;
-            notifyUser("Tap an empty grass tile to place your plant.");
-        }).setNegativeButton("Back",null).show();
+        if(pages>1){labels.add("Next page");ids.add(120);}
+        int[] codes=new int[ids.size()];for(int i=0;i<codes.length;++i)codes[i]=ids.get(i);
+        panel("Store · "+rubies+" rubies ("+(shopPage+1)+"/"+pages+")",labels.toArray(new String[0]),codes);
     }
     private void plantAction(int type,int x,int y){
         if(connecting || !plantSaveReady)return;
@@ -318,6 +355,7 @@ public final class OracleActivity extends Activity {
                         if(!getSharedPreferences("oracle",MODE_PRIVATE).edit().putLong("rubies",updated).commit())
                             throw new IOException("Could not save ruby balance");
                         rubies=updated;
+                        nativeRubyBalance(updated);
                     }
                     title="Rewards";if(lines.isEmpty())lines.add("No pending rewards.");
                 }else if(kind==3){title="Question submitted";lines.add("Your question is awaiting admin review.");}
