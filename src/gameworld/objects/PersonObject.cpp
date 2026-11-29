@@ -20,10 +20,10 @@ namespace game::objects {
     }
     void PersonObject::setMovementState(ENTITY_MOVEMENT_STATES state) { movementState_ = state; }
     void PersonObject::setFollowerState(FOLLOWER_STATES state) {
-        if (followerState_!=state) {
-            animationAge_=0;
+        if (followerState_ != state) {
+            animationAge_ = 0;
             path_.clear();
-            dx_=dy_=0;
+            dx_ = dy_ = 0;
         }
         followerState_ = state;
         touchEnabled_ = true;
@@ -56,7 +56,9 @@ namespace game::objects {
                 birthTime_,
                 int(relationshipStatus_),
                 anniversary_,
-                newbornAge_, animationAge_, facing_};
+                newbornAge_,
+                animationAge_,
+                facing_};
     }
     void PersonObject::getMove() {
         dx_ = dy_ = 0;
@@ -68,17 +70,20 @@ namespace game::objects {
     void PersonObject::updateAnimation(float delta) {
         // Direction is retained while idle; changing states restarts the
         // original sprite sequence instead of sampling a shared world clock.
-        int state=0;
-        if (followerState_==QUESTION_WAITING) state=1;
-        else if(followerState_==EXCLAMATION_WAITING) state=4;
-        else if(std::abs(dx_)>.001f || std::abs(dy_)>.001f) {
-            facing_=std::abs(dx_)>=std::abs(dy_)?(dx_>0?1:2):(dy_>0?3:4);
-            state=4+facing_;
+        int state = 0;
+        if (followerState_ == QUESTION_WAITING)
+            state = 1;
+        else if (followerState_ == EXCLAMATION_WAITING)
+            state = 4;
+        else if (std::abs(dx_) > .001f || std::abs(dy_) > .001f) {
+            facing_ = std::abs(dx_) >= std::abs(dy_) ? (dx_ > 0 ? 1 : 2) : (dy_ > 0 ? 3 : 4);
+            state = 4 + facing_;
         }
-        if(state!=animationState_) {
-            animationState_=state;
-            animationAge_=0;
-        } else animationAge_=std::fmod(animationAge_+delta,1024.f);
+        if (state != animationState_) {
+            animationState_ = state;
+            animationAge_ = 0;
+        } else
+            animationAge_ = std::fmod(animationAge_ + delta, 1024.f);
     }
     void PersonObject::tick(float delta) {
         if (!std::isfinite(delta) || delta <= 0 || !placed_)
@@ -110,7 +115,8 @@ namespace game::objects {
         }
         if (path_.empty())
             dx_ = dy_ = 0;
-        else getMove();
+        else
+            getMove();
         updateAnimation(delta);
     }
     void PersonObject::setDenomSize(int size) {
@@ -125,7 +131,7 @@ namespace game::objects {
         if (++mergeCount_ == 9) {
             mergeCount_ = 0;
             setRelationshipStatus(static_cast<RELATIONSHIP_STATUS>(0));
-            animationAge_=0;
+            animationAge_ = 0;
             setDenomSize(denomSize_);
             movementTarget_ = nullptr;
             birthTime_ = static_cast<int>(std::time(nullptr));

@@ -98,7 +98,7 @@ namespace game {
         EyeInSky::Vec2 resolutionPosition_;
         bool resolutionCorrect_ = false;
         float resolutionDelay_ = 0;
-        void focusWorldPoint(float x,float y);
+        void focusWorldPoint(float x, float y);
         std::vector<std::pair<float, float>> questionLocations_;
         int population_ = 0, rubies_ = 0, capacity_ = 100;
         std::unique_ptr<sys::menu_redux::MenuRuntime> hud_;

@@ -243,8 +243,9 @@ int main(int argc, char** argv) {
         if (!resultHit || world.resultAt(0) != 123)
             return 27;
         world.resolveAnimation(123, true);
-        if(auto delay=list.animations.find("DELAY");delay!=list.animations.end())
-            std::cout<<"Recovered resolution DELAY duration: "<<delay->second.duration()<<'\n';
+        if (auto delay = list.animations.find("DELAY"); delay != list.animations.end())
+            std::cout << "Recovered resolution DELAY duration: " << delay->second.duration()
+                      << '\n';
         world.updateHUD(6, 101, {}, {});
         world.tick(.15f);
         world.frame(nullptr, -1, 6);
