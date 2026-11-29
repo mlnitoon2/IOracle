@@ -319,15 +319,20 @@ int main() {
         return 75;
     game::GameWorldContext refreshed;
     refreshed.startSpawning();
-    refreshed.syncQuestioners({{700,1},{701,2},{700,1}});
-    refreshed.tick(.25f);refreshed.tick(.25f);
-    auto* live=refreshed.objects().findPersonByQID(700);
-    if(!live||refreshed.questionWaiting()!=2)return 76;
+    refreshed.syncQuestioners({{700, 1}, {701, 2}, {700, 1}});
+    refreshed.tick(.25f);
+    refreshed.tick(.25f);
+    auto* live = refreshed.objects().findPersonByQID(700);
+    if (!live || refreshed.questionWaiting() != 2)
+        return 76;
     refreshed.restorePredictions({});
-    if(refreshed.objects().findPersonByQID(700)!=live||refreshed.questionWaiting()!=2)return 77;
+    if (refreshed.objects().findPersonByQID(700) != live || refreshed.questionWaiting() != 2)
+        return 77;
     refreshed.restorePredictions({});
-    if(refreshed.objects().findPersonByQID(700)!=live)return 78;
-    refreshed.restorePredictions({{701,2,1,0}});
-    if(refreshed.objects().findPersonByQID(700)!=live||refreshed.questionWaiting()!=1)return 79;
+    if (refreshed.objects().findPersonByQID(700) != live)
+        return 78;
+    refreshed.restorePredictions({{701, 2, 1, 0}});
+    if (refreshed.objects().findPersonByQID(700) != live || refreshed.questionWaiting() != 1)
+        return 79;
     return 0;
 }

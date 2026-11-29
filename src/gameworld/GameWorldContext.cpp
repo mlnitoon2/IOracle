@@ -67,12 +67,14 @@ namespace game {
                 throw std::invalid_argument("Invalid prediction history");
         }
         // Refreshing identical SQL rows must not rebuild or despawn the world.
-        if(historyLoaded_ && rows==predictionHistory_)return;
+        if (historyLoaded_ && rows == predictionHistory_)
+            return;
         std::vector<std::unique_ptr<objects::PersonObject>> liveQuestioners;
-        for(auto& person:objects_.people_){
-            if(person->getFollowerState()==objects::QUESTION_WAITING && !person->markedForDelete_ &&
-               !seen.count(person->questionID_) &&
-               std::any_of(activeQuestioners_.begin(),activeQuestioners_.end(),[&](auto q){return q.first==person->questionID_;}))
+        for (auto& person : objects_.people_) {
+            if (person->getFollowerState() == objects::QUESTION_WAITING &&
+                !person->markedForDelete_ && !seen.count(person->questionID_) &&
+                std::any_of(activeQuestioners_.begin(), activeQuestioners_.end(),
+                            [&](auto q) { return q.first == person->questionID_; }))
                 liveQuestioners.push_back(std::move(person));
         }
         data_.setSelectedEntity(nullptr);
@@ -102,8 +104,10 @@ namespace game {
             }
         }
         objects_.tick(0);
-        for(auto& person:liveQuestioners)objects_.people_.push_back(std::move(person));
-        predictionHistory_=rows;historyLoaded_=true;
+        for (auto& person : liveQuestioners)
+            objects_.people_.push_back(std::move(person));
+        predictionHistory_ = rows;
+        historyLoaded_ = true;
         saveState();
     }
     bool GameWorldContext::addTemporaryPlant(int type, int x, int y) {
@@ -152,11 +156,14 @@ namespace game {
     }
     void GameWorldContext::syncQuestioners(const std::vector<std::pair<int, int>>& active) {
         // De-duplicate server rows without reordering existing entities.
-        std::vector<std::pair<int,int>> next;
+        std::vector<std::pair<int, int>> next;
         std::set<int> seen;
-        for(auto q:active)if(seen.insert(q.first).second)next.push_back(q);
-        if(next==activeQuestioners_)return;
-        activeQuestioners_=std::move(next);
+        for (auto q : active)
+            if (seen.insert(q.first).second)
+                next.push_back(q);
+        if (next == activeQuestioners_)
+            return;
+        activeQuestioners_ = std::move(next);
         for (auto& person : objects_.people_) {
             if (person->getFollowerState() != objects::QUESTION_WAITING)
                 continue;
