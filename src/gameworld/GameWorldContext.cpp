@@ -136,29 +136,37 @@ namespace game {
             objects_.plantLove += data_.getPlantStoreInfo(plant->state().type).l;
         }
     }
-    void GameWorldContext::syncQuestioners(const std::vector<std::pair<int,int>>& active) {
-        if(active==activeQuestioners_)return;
-        activeQuestioners_=active;
-        for(auto& person:objects_.people_){
-            if(person->getFollowerState()!=objects::QUESTION_WAITING)continue;
-            if(std::none_of(active.begin(),active.end(),[&](const auto& q){return q.first==person->questionID_;}))
+    void GameWorldContext::syncQuestioners(const std::vector<std::pair<int, int>>& active) {
+        if (active == activeQuestioners_)
+            return;
+        activeQuestioners_ = active;
+        for (auto& person : objects_.people_) {
+            if (person->getFollowerState() != objects::QUESTION_WAITING)
+                continue;
+            if (std::none_of(active.begin(), active.end(),
+                             [&](const auto& q) { return q.first == person->questionID_; }))
                 objects_.removePerson(person.get());
         }
     }
     void GameWorldContext::tick(float delta) {
-        if(!std::isfinite(delta)||delta<0)return;
+        if (!std::isfinite(delta) || delta < 0)
+            return;
         objects_.tick(delta);
         tickPlants(delta);
-        if(!spawning_)return;
-        questionSpawnElapsed_+=delta;
+        if (!spawning_)
+            return;
+        questionSpawnElapsed_ += delta;
         // The original pops one queued ID and disarms the spawn gate.
         // The portable scheduler rearms at .25s until the displayed cap.
-        if(questionSpawnElapsed_<.25f)return;
-        questionSpawnElapsed_=0;
-        for(auto [qid,category]:activeQuestioners_){
-            if(objects_.findPersonByQID(qid))continue;
-            if(questionWaiting()>=12)break;
-            auto* p=objects_.addQuestionPerson(qid,objects::QUESTION_WAITING);
+        if (questionSpawnElapsed_ < .25f)
+            return;
+        questionSpawnElapsed_ = 0;
+        for (auto [qid, category] : activeQuestioners_) {
+            if (objects_.findPersonByQID(qid))
+                continue;
+            if (questionWaiting() >= 12)
+                break;
+            auto* p = objects_.addQuestionPerson(qid, objects::QUESTION_WAITING);
             p->setCategory(category);
             p->setQuestionMarkVisible(true);
             data_.removeQuestionID(qid);

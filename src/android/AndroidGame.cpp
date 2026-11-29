@@ -106,24 +106,29 @@ extern "C" JNIEXPORT void JNICALL Java_com_bigbluebubble_ioracle_OracleActivity_
             int population = 0, balance = 0;
             {
                 std::lock_guard<std::mutex> lock(networkMutex);
-                const auto serverNow=gameWorld.toolBox().getServerTime();
-                std::vector<std::pair<int,int>> active;
-                for(const auto& q:downloadedQuestions){
-                    if(q.expires>serverNow && !predictedIDs.count(q.id))active.emplace_back(q.id,q.category);
-                    if(active.size()==12)break;
+                const auto serverNow = gameWorld.toolBox().getServerTime();
+                std::vector<std::pair<int, int>> active;
+                for (const auto& q : downloadedQuestions) {
+                    if (q.expires > serverNow && !predictedIDs.count(q.id))
+                        active.emplace_back(q.id, q.category);
+                    if (active.size() == 12)
+                        break;
                 }
                 gameWorld.syncQuestioners(active);
                 gameWorld.tick(dt);
-                land=gameWorld.objects().land();
-                for(const auto& plant:gameWorld.objects().plants())plants.push_back(plant->state());
-                for(const auto& person:gameWorld.objects().people()){
-                    if(person->getFollowerState()==game::objects::QUESTION_WAITING)
+                land = gameWorld.objects().land();
+                for (const auto& plant : gameWorld.objects().plants())
+                    plants.push_back(plant->state());
+                for (const auto& person : gameWorld.objects().people()) {
+                    if (person->getFollowerState() == game::objects::QUESTION_WAITING)
                         questionIDs.push_back(person->getQuestionID());
-                    else ++followerSprites;
+                    else
+                        ++followerSprites;
                 }
-                followerSprites=std::min(24,followerSprites);
-                population=static_cast<int>(std::min<std::int64_t>(INT32_MAX,gameWorld.objects().population()));
-                balance=displayedRubies;
+                followerSprites = std::min(24, followerSprites);
+                population = static_cast<int>(
+                    std::min<std::int64_t>(INT32_MAX, gameWorld.objects().population()));
+                balance = displayedRubies;
                 if (serverNow > lastQuestionTick) {
                     activeQuestions.tick(float(serverNow - lastQuestionTick), [](int id) {
                         gameWorld.persistentData().removeQuestionID(id);
