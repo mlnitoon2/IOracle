@@ -597,6 +597,9 @@ Java_com_bigbluebubble_ioracle_OracleActivity_nativePlantAction(JNIEnv* env, jcl
             const auto& plants = gameWorld.objects().plants();
             if (x < 0 || size_t(x) >= plants.size())
                 return nullptr;
+            // Do not consume a saved visible ruby before the plant catalog arrives.
+            if (data.getPlantStoreInfo(plants[x]->state().type).rt <= 0)
+                return nullptr;
             gameWorld.tickPlants(0);
             if (!plants[x]->ruby().enabled())
                 return nullptr;
