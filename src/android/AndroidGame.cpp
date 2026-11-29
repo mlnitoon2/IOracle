@@ -42,24 +42,33 @@ namespace {
     int displayedRubies = 0;
     std::int64_t lastQuestionTick = 0;
     std::filesystem::path populationPath;
-    bool populationLoaded=false,settingsLoaded=false,plantsLoaded=false;
+    bool populationLoaded = false, settingsLoaded = false, plantsLoaded = false;
     std::chrono::steady_clock::time_point nextPopulationSave;
     void savePopulation() {
-        if(!populationLoaded||populationPath.empty())return;
-        auto contents=gameWorld.savePopulation();
-        if(contents.empty())return;
-        auto tmp=populationPath;tmp+=".tmp";
+        if (!populationLoaded || populationPath.empty())
+            return;
+        auto contents = gameWorld.savePopulation();
+        if (contents.empty())
+            return;
+        auto tmp = populationPath;
+        tmp += ".tmp";
         {
-            std::ofstream out(tmp,std::ios::binary|std::ios::trunc);
-            out.write(contents.data(),static_cast<std::streamsize>(contents.size()));out.flush();
-            if(!out)throw std::runtime_error("Population save write failed");
-            out.close();if(!out)throw std::runtime_error("Population save close failed");
+            std::ofstream out(tmp, std::ios::binary | std::ios::trunc);
+            out.write(contents.data(), static_cast<std::streamsize>(contents.size()));
+            out.flush();
+            if (!out)
+                throw std::runtime_error("Population save write failed");
+            out.close();
+            if (!out)
+                throw std::runtime_error("Population save close failed");
         }
-        std::filesystem::rename(tmp,populationPath);
+        std::filesystem::rename(tmp, populationPath);
     }
     void trySavePopulation() {
-        try{savePopulation();}catch(const std::exception& e){
-            __android_log_print(ANDROID_LOG_WARN,"IOracle","Population save: %s",e.what());
+        try {
+            savePopulation();
+        } catch (const std::exception& e) {
+            __android_log_print(ANDROID_LOG_WARN, "IOracle", "Population save: %s", e.what());
         }
     }
 } // namespace
@@ -139,9 +148,10 @@ extern "C" JNIEXPORT void JNICALL Java_com_bigbluebubble_ioracle_OracleActivity_
                 }
                 gameWorld.syncQuestioners(active);
                 gameWorld.tick(dt);
-                bool birth=settingsLoaded&&plantsLoaded&&gameWorld.reproduceIfDue();
-                if(birth || now>=nextPopulationSave){
-                    trySavePopulation();nextPopulationSave=now+std::chrono::seconds(60);
+                bool birth = settingsLoaded && plantsLoaded && gameWorld.reproduceIfDue();
+                if (birth || now >= nextPopulationSave) {
+                    trySavePopulation();
+                    nextPopulationSave = now + std::chrono::seconds(60);
                 }
                 land = gameWorld.objects().land();
                 for (const auto& plant : gameWorld.objects().plants())
@@ -510,18 +520,19 @@ Java_com_bigbluebubble_ioracle_OracleActivity_nativeRestorePopulation(JNIEnv* en
         for (int i = 0; i < size; i += 4)
             records.push_back({values[i], values[i + 1], values[i + 2], values[i + 3]});
         std::lock_guard<std::mutex> lock(networkMutex);
-        if(!populationLoaded && !populationPath.empty()){
-            if(std::filesystem::exists(populationPath)){
-                if(std::filesystem::file_size(populationPath)>16*1024*1024)
+        if (!populationLoaded && !populationPath.empty()) {
+            if (std::filesystem::exists(populationPath)) {
+                if (std::filesystem::file_size(populationPath) > 16 * 1024 * 1024)
                     throw std::runtime_error("Population save too large");
-                std::ifstream in(populationPath,std::ios::binary);
-                if(!in)throw std::runtime_error("Cannot read population save");
-                std::string snapshot((std::istreambuf_iterator<char>(in)),{});
+                std::ifstream in(populationPath, std::ios::binary);
+                if (!in)
+                    throw std::runtime_error("Cannot read population save");
+                std::string snapshot((std::istreambuf_iterator<char>(in)), {});
                 gameWorld.loadPopulation(snapshot);
             }
         }
         gameWorld.restorePredictions(records);
-        populationLoaded=true;
+        populationLoaded = true;
         trySavePopulation();
         predictedIDs.clear();
         for (const auto& row : records)
@@ -590,7 +601,7 @@ Java_com_bigbluebubble_ioracle_OracleActivity_nativeAuxReply(JNIEnv* env, jclass
                 it != settings.end() && it->second >= 0 && double(it->second) <= 2147483647.0)
                 gameWorld.setQuestionCost(static_cast<int>(it->second));
             game::XMLToSQL::adjustSettings(text, data);
-            settingsLoaded=true;
+            settingsLoaded = true;
             if (auto it = settings.find("LoveFactorDenom"); it != settings.end())
                 gameWorld.objects().loveFactorDenom = it->second;
             if (auto it = settings.find("PercentSpawnCap"); it != settings.end())
@@ -599,7 +610,7 @@ Java_com_bigbluebubble_ioracle_OracleActivity_nativeAuxReply(JNIEnv* env, jclass
         }
         case 1:
             game::XMLToSQL::adjustPlantInfo(text, data);
-            plantsLoaded=true;
+            plantsLoaded = true;
             break;
         case 7:
         case 30: {
@@ -883,16 +894,17 @@ Java_com_bigbluebubble_ioracle_OracleActivity_nativeFollowerStory(JNIEnv* env, j
 }
 
 extern "C" JNIEXPORT void JNICALL
-Java_com_bigbluebubble_ioracle_OracleActivity_nativePopulationPath(JNIEnv* env,jclass,jstring path) {
+Java_com_bigbluebubble_ioracle_OracleActivity_nativePopulationPath(JNIEnv* env, jclass,
+                                                                   jstring path) {
     std::lock_guard<std::mutex> lock(networkMutex);
-    auto next=std::filesystem::path(fromJava(env,path));
-    if(next!=populationPath){
-        populationPath=std::move(next);
-        populationLoaded=false;
+    auto next = std::filesystem::path(fromJava(env, path));
+    if (next != populationPath) {
+        populationPath = std::move(next);
+        populationLoaded = false;
     }
 }
 extern "C" JNIEXPORT void JNICALL
-Java_com_bigbluebubble_ioracle_OracleActivity_nativeSavePopulation(JNIEnv*,jclass) {
+Java_com_bigbluebubble_ioracle_OracleActivity_nativeSavePopulation(JNIEnv*, jclass) {
     std::lock_guard<std::mutex> lock(networkMutex);
     trySavePopulation();
 }
