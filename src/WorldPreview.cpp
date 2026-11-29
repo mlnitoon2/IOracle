@@ -251,6 +251,15 @@ namespace game {
         resolutionCorrect_ = correct;
         resolutionTime_ = 0;
     }
+    bool WorldPreview::firstQuestionVisible() const {
+        const auto duration=animations_.animations.at("SPROUT").duration();
+        for(size_t i=0;i<questionIDs_.size()&&i<questionLocations_.size();++i){
+            auto age=questionAge_.find(questionIDs_[i]);
+            if(age!=questionAge_.end()&&age->second>=duration&&questionLocations_[i].first>-9999)
+                return true;
+        }
+        return false;
+    }
     void WorldPreview::dismissPanel() {
         menu_.reset();
         menuImage_.reset();

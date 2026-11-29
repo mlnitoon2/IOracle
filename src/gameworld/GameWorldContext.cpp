@@ -7,11 +7,17 @@
 
 namespace game {
     void GameWorldContext::stopSpawning() { spawning_ = false; }
-    void GameWorldContext::startSpawning() { spawning_ = true; }
+    void GameWorldContext::startSpawning() { startSpawning(false); }
+    void GameWorldContext::startSpawning(bool firstOnly) {
+        firstQuestionOnly_=firstOnly;
+        spawning_=!firstOnly || questionWaiting()==0;
+        // First eligible question spawns on the next simulation tick.
+        questionSpawnElapsed_=.25f;
+    }
     int GameWorldContext::questionWaiting() {
         return static_cast<int>(
             std::count_if(objects_.people_.begin(), objects_.people_.end(), [](const auto& p) {
-                return p->getFollowerState() == objects::QUESTION_WAITING;
+                return !p->markedForDelete_ && p->getFollowerState() == objects::QUESTION_WAITING;
             }));
     }
     int GameWorldContext::exclamationWaiting() {
@@ -197,6 +203,7 @@ namespace game {
             objects_.moveFollowers(0);
             data_.removeQuestionID(qid);
             checkForNewQuestions();
+            if(firstQuestionOnly_)stopSpawning();
             break;
         }
     }

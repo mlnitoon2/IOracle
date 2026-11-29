@@ -29,6 +29,7 @@ namespace game {
         PersistentData& persistentData() { return data_; }
         tools::ToolBox& toolBox() { return toolBox_; }
         void startSpawning();
+        void startSpawning(bool firstOnly);
         objects::ObjectContainer& objects() { return objects_; }
         int questionWaiting();
         int exclamationWaiting();
@@ -38,6 +39,7 @@ namespace game {
 
       private:
         bool spawning_ = false;
+        bool firstQuestionOnly_=false;
         objects::ObjectContainer objects_;
         PersistentData data_;
         tools::ToolBox toolBox_;

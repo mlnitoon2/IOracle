@@ -45,6 +45,11 @@ public final class OracleActivity extends Activity {
     private android.media.MediaPlayer music;
     private volatile boolean tutorialSeen,tutorialScheduled;
     private int tutorialStage=0;
+    private volatile boolean waitingForFirstQuestion,firstWagerPending;
+    private volatile int eligibleQuestions;
+    private static native int nativeBeginWorld(int gate);
+    private static native void nativeStartSpawning(boolean firstOnly);
+    private static native boolean nativeFirstQuestionVisible();
     private volatile boolean musicEnabled=true,soundEnabled=true;
     private static native boolean nativeIsReady();
     private static native void nativeRubyBalance(long amount);
@@ -164,6 +169,9 @@ public final class OracleActivity extends Activity {
                     } catch (IOException ex) {
                         android.util.Log.w("IOracle","Store refresh unavailable",ex);
                     }
+                    eligibleQuestions=nativeBeginWorld(waitingForFirstQuestion||firstWagerPending?2:tutorialSeen?0:1);
+                    if(eligibleQuestions<0)throw new IOException("World initialization failed");
+                    status="Connected — "+eligibleQuestions+" unanswered questions";
                 } else status = state==2 ? "Server requires another version" : "Connection failed";
             } catch (Exception ex) {
                 nativeLoginReply(false,"");
@@ -172,8 +180,8 @@ public final class OracleActivity extends Activity {
             final String result = status;
             runOnUiThread(() -> {
                 connecting=false;
-                connected=result.startsWith("Connected —") || (connected && renderReady);
-                if(connected){long now=android.os.SystemClock.elapsedRealtime();nextSettings=now+600000;nextFullPoll=now+21600000;}
+                connected=result.startsWith("Connected —");
+                if(connected){long now=android.os.SystemClock.elapsedRealtime();nextSettings=now+600000;nextFullPoll=now+(eligibleQuestions==0?30000:21600000L);}
                 if (!isFinishing() && !isDestroyed())
                     android.widget.Toast.makeText(this,result,android.widget.Toast.LENGTH_LONG).show();
             });
@@ -218,9 +226,14 @@ public final class OracleActivity extends Activity {
                 @Override public void onDrawFrame(GL10 gl) {
                     nativeDraw(width,height);
                     renderReady=nativeIsReady();
-                    if(renderReady&&!tutorialSeen&&!tutorialScheduled){
+                    if(renderReady&&connected&&!tutorialSeen&&!tutorialScheduled){
                         tutorialScheduled=true;
                         runOnUiThread(()->{if(!isFinishing()&&!isDestroyed())showTutorial(1);});
+                    }
+                    if(renderReady&&connected&&waitingForFirstQuestion&&nativeFirstQuestionVisible()){
+                        waitingForFirstQuestion=false;
+                        firstWagerPending=true;
+                        runOnUiThread(()->{if(!isFinishing()&&!isDestroyed())showTutorial(2);});
                     }
                 }
             });
@@ -269,8 +282,7 @@ public final class OracleActivity extends Activity {
                     runOnUiThread(()->{
                         inputPending=false;
                         if(isFinishing()||isDestroyed())return;
-                        if(picked==-999 && plantToPlace<0){showPractice();}
-                        else if(resolved>=0 && plantToPlace<0){showResolution(resolved);}
+                        if(resolved>=0 && plantToPlace<0){showResolution(resolved);}
                         else if(picked>=0 && plantToPlace<0){
                             String[][] rows=nativeQuestionRows();
                             if(rows!=null)for(String[] row:rows)if(Integer.parseInt(row[0])==picked){showQuestion(row);break;}
@@ -331,7 +343,8 @@ public final class OracleActivity extends Activity {
         });
     }
     private void finishTutorial(){
-        tutorialStage=0;tutorialSeen=true;
+        tutorialStage=0;tutorialSeen=true;waitingForFirstQuestion=false;firstWagerPending=false;
+        nativeStartSpawning(false);
         getSharedPreferences("oracle",MODE_PRIVATE).edit().putBoolean("tutorial_seen",true).apply();
     }
     private void creditClaimRubies() throws IOException {
@@ -425,16 +438,16 @@ public final class OracleActivity extends Activity {
         }
         else if(action==133)showTutorial(1);
         else if(action==128){
-            if(tutorialStage==1)showTutorial(2);
-            else if(tutorialStage==2){finishTutorial();showQuestions();}
-            else finishTutorial();
+            if(tutorialStage==1){
+                tutorialStage=0;waitingForFirstQuestion=true;firstWagerPending=false;
+                nativeStartSpawning(true);
+                if(eligibleQuestions==0)panel("No active server questions. Ask the server admin to publish a question.",
+                    new String[]{"Refresh questions","Menu"},new int[]{102,126});
+            }else if(tutorialStage==2){
+                tutorialStage=0;tutorialSeen=true;
+                getSharedPreferences("oracle",MODE_PRIVATE).edit().putBoolean("tutorial_seen",true).apply();
+            }else finishTutorial();
         }
-        else if(action==140)showPractice();
-        else if(action==141 || action==142){
-            panel(action==141?"Correct! A practice prediction is now resolved.":"Not quite! A real prediction is resolved when its answer arrives.",
-                new String[]{"Finish practice","Try again"},new int[]{143,140});
-        }
-        else if(action==143){finishTutorial();showGameMenu();}
         else if(action==104)showAux(7,null);
         else if(action==105)showAux(30,null);
         else if(action==106)showAux(2,null);
@@ -581,18 +594,14 @@ public final class OracleActivity extends Activity {
             finally{runOnUiThread(()->connecting=false);}
         },"OracleAux").start();
     }
-    private void showPractice(){
-        panel("Practice question (no rewards): Which direction does the sun rise from?",
-            new String[]{"East","West","Back to menu"},new int[]{141,142,126});
-    }
     private void showQuestions(){
         String[][] rows=nativeQuestionRows();
         java.util.ArrayList<String[]> available=new java.util.ArrayList<>();
         if(rows!=null)for(String[] row:rows)if(database.prediction(Integer.parseInt(row[0]))==null)available.add(row);
         listedQuestions=available.toArray(new String[0][]);questionPage=0;
         if(listedQuestions.length==0){
-            panel("No unanswered questions yet. You can practice or refresh.",
-                new String[]{"Practice question","Refresh questions","Menu"},new int[]{140,102,126});return;
+            panel("No unanswered server questions. Refresh after the admin publishes more.",
+                new String[]{"Refresh questions","Menu"},new int[]{102,126});return;
         }
         showQuestionPage();
     }
@@ -644,7 +653,7 @@ public final class OracleActivity extends Activity {
         runOnUiThread(()->{if(!isFinishing()&&!isDestroyed())android.widget.Toast.makeText(this,message,android.widget.Toast.LENGTH_LONG).show();});
     }
     private void predict(int qid,int aid,int wager) {
-        if(!connected){notifyUser("Connect to the server before making a real prediction.");return;}
+        if(!connected){notifyUser("Connect to the server before making a prediction.");return;}
         if(connecting){notifyUser("Connection in progress. Try again shortly.");return;}
         connecting=true;
         new Thread(()->{
@@ -659,6 +668,8 @@ public final class OracleActivity extends Activity {
                 surface.queueEvent(()->nativeShowQuestion(0,-1));
                 runOnUiThread(()->{
                     selectedQuestion=null;
+                    firstWagerPending=false;waitingForFirstQuestion=false;
+                    nativeStartSpawning(false);
                     android.content.SharedPreferences prefs=getSharedPreferences("oracle",MODE_PRIVATE);
                     if(!prefs.getBoolean("tutorial_first_wager",false)){
                         prefs.edit().putBoolean("tutorial_first_wager",true).apply();

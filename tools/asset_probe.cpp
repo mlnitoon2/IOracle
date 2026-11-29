@@ -306,17 +306,24 @@ int main(int argc, char** argv) {
         world.frame();
         // A marker covering the HUD cannot steal a Store or Menu tap.
         game::objects::PersonObject::Visual guide;
-        guide.question = -999;
+        guide.question = 9020;
         guide.state = 1;
         guide.x = 2;
         guide.y = 2;
-        world.updateHUD(0, 0, {-999});
+        world.updateHUD(1, 0, {9020});
         world.updateFollowers({guide});
         world.resize(640, 960);
         world.frame();
         if (world.touch(580, 920, 0, 640, 960) != -1 || world.touch(580, 920, 1, 640, 960) != -3)
             return 41;
-        std::cout << "Cached modal, move-event, practice marker and HUD priority tests passed\n";
+        std::cout << "Cached modal, move-event, server question marker and HUD priority tests passed\n";
+        world.updateHUD(1,0,{9020});
+        guide.question=9020;guide.state=1;
+        world.updateFollowers({guide});
+        world.tick(10.f);
+        world.frame();
+        if(!world.firstQuestionVisible())return 42;
+        std::cout<<"First real questioner visibility verified\n";
         return 0;
     } catch (const std::exception& e) {
         std::cerr << e.what() << '\n';
