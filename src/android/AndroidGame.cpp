@@ -39,6 +39,17 @@ namespace {
     game::GameWorldContext gameWorld;
     std::unique_ptr<game::OriginalLua> originalLua;
     bool liveLuaEnabled = true;
+    std::uint64_t luaTouchedQuestion=0;
+    // Called under networkMutex. Java remains authoritative for actual charges and UI navigation.
+    void closeLuaQuestion() {
+        if(originalLua && luaTouchedQuestion) {
+            try {originalLua->closeQuestion(luaTouchedQuestion);}
+            catch(const std::exception& e) {
+                __android_log_print(ANDROID_LOG_WARN,"IOracle","Question close Lua: %s",e.what());
+            }
+        }
+        luaTouchedQuestion=0;
+    }
     std::vector<game::Question> downloadedQuestions;
     std::set<int> predictedIDs;
     int panelSerial = -100;
@@ -100,6 +111,7 @@ Java_com_bigbluebubble_ioracle_OracleActivity_nativeStart(JNIEnv* env, jclass, j
         {
             std::lock_guard<std::mutex> lock(networkMutex);
             originalLua.reset();
+            luaTouchedQuestion=0;
             liveLuaEnabled = true;
             gameWorld.setLiveWagerRule([](std::uint64_t id, int wager, bool correct) {
                 if (originalLua) {
@@ -528,6 +540,9 @@ Java_com_bigbluebubble_ioracle_OracleActivity_nativeShowQuestion(JNIEnv*, jclass
         return JNI_FALSE;
     world->setPanelArt({});
     if (id == 0) {
+        std::lock_guard<std::mutex> lock(networkMutex);
+        closeLuaQuestion();
+        gameWorld.objects().endFollowerStory();
         selectedQuestion.reset();
         selectedAnswer = -1;
         world->dismissPanel();
@@ -561,9 +576,34 @@ extern "C" JNIEXPORT jint JNICALL Java_com_bigbluebubble_ioracle_OracleActivity_
         return -1;
     try {
         int action = world->touch(x, y, phase, width, height, placing);
+        if (phase==1 && ((action<=-4000 && action>=-4011) ||
+                        (action<=-5000 && action>=-5011))) {
+            std::lock_guard<std::mutex> lock(networkMutex);
+            if(originalLua && liveLuaEnabled) {
+                const bool answer=action<=-5000;
+                int qid=answer?world->resultAt(-5000-action):world->questionAt(-4000-action);
+                auto* p=gameWorld.objects().findPersonByQID(qid);
+                if(p && !p->deleted()) {
+                    try {
+                        closeLuaQuestion();
+                        auto id=p->visual().runtimeID;
+                        auto route=originalLua->questionTouch(id,displayedRubies,
+                                                            gameWorld.getQuestionCost(),false);
+                        if(route) {
+                            if(*route==1||*route==4)luaTouchedQuestion=id;
+                            // Respect a pending animation's ignored-touch result.
+                            if(*route==0)return -1;
+                        }
+                    } catch(const std::exception& e) {
+                        __android_log_print(ANDROID_LOG_WARN,"IOracle","Question touch Lua: %s",e.what());
+                    }
+                }
+            }
+        }
         if (action == -2 || action == 137) {
             std::lock_guard<std::mutex> lock(networkMutex);
             gameWorld.objects().endFollowerStory();
+            closeLuaQuestion();
             if (action == -2) {
                 selectedQuestion.reset();
                 world->dismissPanel();
@@ -1029,6 +1069,18 @@ Java_com_bigbluebubble_ioracle_OracleActivity_nativeFollowerStory(JNIEnv* env, j
         return nullptr;
     const auto& p = *world->selectedStory();
     bool coupled = p.coupled;
+    if(p.question>=0) {
+        std::lock_guard<std::mutex> lock(networkMutex);
+        if(originalLua && liveLuaEnabled) {
+            try {
+                closeLuaQuestion();
+                if(auto route=originalLua->questionTouch(p.runtimeID,displayedRubies,gameWorld.getQuestionCost()))
+                    if(*route==3)luaTouchedQuestion=p.runtimeID;
+            } catch(const std::exception& e) {
+                __android_log_print(ANDROID_LOG_WARN,"IOracle","Question story Lua: %s",e.what());
+            }
+        }
+    }
     if (p.question < 0) {
         std::lock_guard<std::mutex> lock(networkMutex);
         try {

@@ -71,6 +71,7 @@ local questions = {}
 function _ioracleCreateQuestion(id,qid,category,state,grown)
     local e={state=state,movement=0,anim="",visible=false,count=-1,deleted=false}
     local wager,correct,hasAnswer=1,false,state==4
+    local balance,cost,locked=0,0,false
     local env=setmetatable({playerPrediction=1,correctAnswer=2},{__index=_G})
     local sys={FOLLOWER_DEFAULT=0,FOLLOWER_QUESTIONER_ACTIVE=1,
         FOLLOWER_QUESTIONER_ANSWER_WAIT=2,FOLLOWER_QUESTIONER_ANSWER_SIT=3,
@@ -86,9 +87,20 @@ function _ioracleCreateQuestion(id,qid,category,state,grown)
     function sys.questionWager(value) assert(value==qid);return wager end
     function sys.questionHasAnswer(value) assert(value==qid);return hasAnswer and 1 or 0 end
     function sys.playSoundFx(path) e.sound=path end
+    function sys.getCurrency(name) assert(name=="rubies");return balance end
+    function sys.addCurrency(amount) e.currency=amount end
+    function sys.setSelectedEntity(entity) assert(entity==e);e.selected=true end
+    function sys.setActiveQuestion(value) assert(value==qid);e.active=true end
     env.lua_sys=sys
+    env.menu={}
+    function env.menu:pushPopUp(name) e.popup=name end
+    function env.menu:popUpLevel() return 0 end
     env.game={}
     function env.game:tutorial() return false end
+    function env.game:getQuestionCost() return cost end
+    function env.game:isMenuLocked() return locked end
+    function env.game:setMenuLocked(value) locked=value end
+    function env.game:centerStoryCam(pos) e.centered=true end
     function env.game:save() e.saved=true end
     function env.game:return2tree(entity) return 0 end
     function env.game:outOfStuffToDo() return false end
@@ -106,6 +118,9 @@ function _ioracleCreateQuestion(id,qid,category,state,grown)
     function e:setMovementState(value) self.movement=value end
     function e:playAnim(name) self.anim=name end
     function e:setQuestionMarkVisible(value) self.visible=value end
+    function e:setExclamationMarkVisible(value) self.exclamation=value end
+    function e:clicked(value) self.clickedState=value end
+    function e:getScreenPos() return {x=0,y=0} end
     function e:markForDelete() self.deleted=true end
     local function resume(co)
         local ok,value=coroutine.resume(co)
@@ -166,6 +181,37 @@ function _ioracleCreateQuestion(id,qid,category,state,grown)
         end
         state=nextState
     end
+    local function touch(rubies,questionCost,isLocked)
+        if not ready then return 0 end
+        balance,cost,locked=rubies,questionCost,isLocked
+        e.popup,e.currency,e.active,e.selected,e.centered=nil,nil,false,false,false
+        -- The original native answer-notification stage promotes SIT to
+        -- ANSWER_RECEIVED; C++ state 4 is the corresponding UI-ready state.
+        if state==4 then e.state=4 end
+        dispatch(waiting,2)
+        waiting=resume(co)
+        if e.popup=="question" then
+            assert(e.selected and e.active and e.currency==-cost and locked)
+            return 1
+        elseif e.popup=="nostars" then
+            assert(not e.currency)
+            return 2
+        elseif e.popup=="story" then
+            assert(e.active and e.centered)
+            return 3
+        elseif e.popup=="answer" then
+            assert(e.active and e.selected and e.exclamation==false and locked)
+            return 4
+        end
+        assert(not e.popup and not e.currency)
+        return 0
+    end
+    local function close()
+        locked=false
+        if state==1 and ready then e.anim="WAVE"
+        elseif state==2 then e.anim="STAND"
+        elseif state==4 then e.anim="SIT" end
+    end
     local function settle(amount,won)
         wager,correct=amount,won
         env.correctAnswer=won and 1 or 2
@@ -200,7 +246,7 @@ function _ioracleCreateQuestion(id,qid,category,state,grown)
         return e.anim=="SPROUT" and 1 or e.anim=="WAVE" and 2 or
                e.anim=="STAND" and 3 or e.anim=="SIT" and 4 or 0
     end
-    questions[id]={update=update,settle=settle,expire=expire,pose=pose}
+    questions[id]={update=update,settle=settle,expire=expire,pose=pose,touch=touch,close=close}
     if grown then finish() end
 end
 function _ioracleQuestionUpdate(id,state,grown) assert(questions[id]).update(state,grown) end
@@ -215,6 +261,12 @@ function _ioracleQuestionDrop(id,expired)
     questions[id]=nil
 end
 function _ioracleQuestionPose(id) return assert(questions[id]).pose() end
+function _ioracleQuestionTouch(id,rubies,cost,locked)
+    return assert(questions[id]).touch(rubies,cost,locked)
+end
+function _ioracleQuestionClose(id)
+    if questions[id] then questions[id].close() end
+end
 function _ioracleRunEntity(wager, correct, coupled, story, liveID, grown)
     local e = {state=story and 0 or 4, movement=0, anim={}, count=-1, deleted=false}
     local env = setmetatable({}, {__index=_G})
@@ -631,6 +683,34 @@ function _ioracleLiveDrop(id) live[id]=nil end
                 return it->second.pose;
             return std::nullopt;
         }
+        std::optional<int> questionTouch(std::uint64_t id,int rubies,int cost,bool locked) {
+#ifdef HYDRA_HAS_LUA
+            auto it=liveQuestions.find(id);
+            if(it==liveQuestions.end())return std::nullopt;
+            auto key=std::to_string(id);
+            lua.run("_ioracleTouch=_ioracleQuestionTouch("+key+","+std::to_string(rubies)+","+
+                    std::to_string(cost)+(locked?",true)":",false)"));
+            auto value=lua.evaluate("_ioracleTouch",menu.root());
+            auto pose=lua.evaluate("_ioracleQuestionPose("+key+")",menu.root());
+            if(pose>=1&&pose<=4)it->second.pose=int(pose);
+            if(value>=0&&value<=4&&std::floor(value)==value)return int(value);
+#else
+            (void)id;(void)rubies;(void)cost;(void)locked;
+#endif
+            return std::nullopt;
+        }
+        void closeQuestion(std::uint64_t id) {
+#ifdef HYDRA_HAS_LUA
+            auto it=liveQuestions.find(id);
+            if(it==liveQuestions.end())return;
+            auto key=std::to_string(id);
+            lua.run("_ioracleQuestionClose("+key+")");
+            auto pose=lua.evaluate("_ioracleQuestionPose("+key+")",menu.root());
+            if(pose>=1&&pose<=4)it->second.pose=int(pose);
+#else
+            (void)id;
+#endif
+        }
         std::optional<bool> liveFollowerStory(std::uint64_t id, bool coupled) {
 #ifdef HYDRA_HAS_LUA
             auto it = liveFollowers.find(id);
@@ -694,6 +774,10 @@ function _ioracleLiveDrop(id) live[id]=nil end
     std::optional<int> OriginalLua::questionPose(std::uint64_t id) {
         return impl_->questionPose(id);
     }
+    std::optional<int> OriginalLua::questionTouch(std::uint64_t id,int rubies,int cost,bool locked) {
+        return impl_->questionTouch(id,rubies,cost,locked);
+    }
+    void OriginalLua::closeQuestion(std::uint64_t id) {impl_->closeQuestion(id);}
     size_t OriginalLua::liveQuestionCount() const { return impl_->liveQuestions.size(); }
     size_t OriginalLua::liveFollowerCount() const { return impl_->liveFollowers.size(); }
     size_t OriginalLua::compiledScripts() const { return impl_->compiled; }
