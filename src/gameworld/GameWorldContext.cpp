@@ -1,6 +1,8 @@
 #include "game/GameWorldContext.h"
 #include <algorithm>
 #include <utility>
+#include <stdexcept>
+#include <set>
 
 namespace game {
     void GameWorldContext::stopSpawning() { spawning_ = false; }
@@ -51,5 +53,38 @@ namespace game {
             state.partnerName = p->partnerName_;
             data_.pushFollower(std::move(state));
         }
+    }
+    void GameWorldContext::restorePredictions(const std::vector<std::array<int,4>>& rows) {
+        // Replay immutable local predictions in answer activation order.
+        // This is a migration/testing adapter until original disk saves work.
+        std::set<int> seen;
+        for(const auto& row:rows) {
+            if(row[0]<0 || row[2]<1 || row[2]>5 || row[3]<-1 || row[3]>1 ||
+               !seen.insert(row[0]).second)throw std::invalid_argument("Invalid prediction history");
+        }
+        data_.setSelectedEntity(nullptr);
+        objects_.people_.clear();
+        objects_.pending_.clear();
+        objects_.spawnElapsed_=0;
+        objects_.denomElapsed_=0;
+        for(const auto& row:rows) {
+            int qid=row[0],wager=row[2],outcome=row[3];
+            auto category=static_cast<objects::CATEGORIES>(row[1]);
+            auto* questioner=objects_.addQuestionPerson(qid,objects::QUESTION_WAITING);
+            questioner->setCategory(row[1]);
+            if(outcome==1) {
+                objects_.addPeople(qid,category,2*wager-1);
+                for(int i=0;i<2*wager-1;++i)objects_.tick(.26f);
+            }else if(outcome==-1) {
+                objects_.removePeople(category,wager-1);
+                objects_.removePerson(questioner);
+                objects_.tick(0);
+            }else {
+                // Original questioner.lua waits for an answer after the wager.
+                questioner->setFollowerState(static_cast<objects::FOLLOWER_STATES>(2));
+            }
+        }
+        objects_.tick(0);
+        saveState();
     }
 } // namespace game

@@ -67,6 +67,16 @@ final class OracleDatabase extends SQLiteOpenHelper {
             db.setTransactionSuccessful();
         }finally{db.endTransaction();}
     }
+    int[] populationRows() {
+        ArrayList<Integer> rows=new ArrayList<>();
+        String sql="SELECT P.QuestionID,Q.Category,P.Wager,CASE WHEN K.QuestionID IS NULL THEN 0 WHEN P.AnswerID=K.AnswerID THEN 1 ELSE -1 END FROM Predictions P JOIN Questions Q ON Q.QuestionID=P.QuestionID LEFT JOIN AnswerKey K ON K.QuestionID=P.QuestionID WHERE P.Survey=0 AND P.Wager BETWEEN 1 AND 5 ORDER BY K.QuestionID IS NULL,K.ActivationDate,P.DateAnswered,P.QuestionID";
+        try(Cursor c=getReadableDatabase().rawQuery(sql,null)){
+            while(c.moveToNext())for(int i=0;i<4;i++)rows.add(c.getInt(i));
+        }
+        int[] result=new int[rows.size()];
+        for(int i=0;i<result.length;i++)result[i]=rows.get(i);
+        return result;
+    }
     String[] results() {
         ArrayList<String> rows=new ArrayList<>();
         String sql="SELECT Q.Question,P.AnswerID,K.AnswerID,A.Answer,B.Answer,P.Wager FROM Predictions P JOIN Questions Q ON Q.QuestionID=P.QuestionID LEFT JOIN AnswerKey K ON K.QuestionID=P.QuestionID LEFT JOIN Answers A ON A.QuestionID=P.QuestionID AND A.AnswerID=P.AnswerID LEFT JOIN Answers B ON B.QuestionID=P.QuestionID AND B.AnswerID=K.AnswerID WHERE P.Survey=0 ORDER BY P.DateAnswered DESC";

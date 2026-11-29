@@ -6,6 +6,7 @@
 namespace game::objects {
     void PersonObject::setRelationshipStatus(RELATIONSHIP_STATUS status) {
         relationshipStatus_ = status;
+        field1dc_=static_cast<int>(status);
         relationshipDirty_ = false;
     }
     PersonObject* PersonObject::getSoulMatePtr() { return soulMate_; }

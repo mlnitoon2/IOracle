@@ -94,8 +94,11 @@ extern "C" JNIEXPORT void JNICALL Java_com_bigbluebubble_ioracle_OracleActivity_
         startup->tick(dt);
         previous = now;
         if (world && worldReady.load() && startup->phase() == iOracleStartup::Phase::Ready) {
+            int followerSprites=0;
             {
                 std::lock_guard<std::mutex> lock(networkMutex);
+                gameWorld.objects().tick(dt);
+                followerSprites=static_cast<int>(std::min<size_t>(24,gameWorld.objects().people().size()));
                 auto serverNow = gameWorld.toolBox().getServerTime();
                 if (serverNow > lastQuestionTick) {
                     activeQuestions.tick(float(serverNow - lastQuestionTick), [](int id) {
@@ -113,7 +116,7 @@ extern "C" JNIEXPORT void JNICALL Java_com_bigbluebubble_ioracle_OracleActivity_
             }
             world->tick(dt);
             presenter.present(
-                world->frame(selectedQuestion ? &*selectedQuestion : nullptr, selectedAnswer), w,
+                world->frame(selectedQuestion ? &*selectedQuestion : nullptr, selectedAnswer,followerSprites), w,
                 h);
         } else
             presenter.present(startup->frame(), w, h);
@@ -389,6 +392,27 @@ extern "C" JNIEXPORT jint JNICALL Java_com_bigbluebubble_ioracle_OracleActivity_
         return action;
     } catch (const std::exception& e) {
         __android_log_print(ANDROID_LOG_WARN, "IOracle", "Touch: %s", e.what());
+        return -1;
+    }
+}
+
+extern "C" JNIEXPORT jlong JNICALL
+Java_com_bigbluebubble_ioracle_OracleActivity_nativeRestorePopulation(JNIEnv* env,jclass,jintArray history) {
+    if(!history)return -1;
+    try{
+        const auto size=env->GetArrayLength(history);
+        if(size%4 || size>400000)return -1;
+        std::vector<jint> values(size);
+        if(size)env->GetIntArrayRegion(history,0,size,values.data());
+        if(env->ExceptionCheck())return -1;
+        std::vector<std::array<int,4>> records;
+        records.reserve(size/4);
+        for(int i=0;i<size;i+=4)records.push_back({values[i],values[i+1],values[i+2],values[i+3]});
+        std::lock_guard<std::mutex> lock(networkMutex);
+        gameWorld.restorePredictions(records);
+        return static_cast<jlong>(gameWorld.objects().population());
+    }catch(const std::exception& e){
+        __android_log_print(ANDROID_LOG_WARN,"IOracle","Population restore: %s",e.what());
         return -1;
     }
 }

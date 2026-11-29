@@ -30,6 +30,8 @@ public final class OracleActivity extends Activity {
     private static native int nativeMenuTouch(float x,float y,int phase);
     private String[] selectedQuestion;
     private int selectedAnswer=-1;
+    private static native long nativeRestorePopulation(int[] history);
+    private volatile long population;
     private OracleDatabase database;
     private boolean connected;
     private String deviceId;
@@ -58,6 +60,7 @@ public final class OracleActivity extends Activity {
                     int count = nativeQuestionsReply(questions.body);
                     if (count<0) throw new IOException("Invalid question XML");
                     database.questions(nativeQuestionRows());
+                    population=nativeRestorePopulation(database.populationRows());
                     status = "Connected — "+count+" active questions";
                     try {
                         String[] store = nativeStoreRequest();
@@ -143,7 +146,7 @@ public final class OracleActivity extends Activity {
     }
 
     private void showGameMenu() {
-        new android.app.AlertDialog.Builder(this).setTitle("I, Oracle")
+        new android.app.AlertDialog.Builder(this).setTitle("I, Oracle — "+Math.max(0,population)+" followers")
             .setItems(new String[]{"Active questions","My predictions","Refresh questions"},(d,i)->{
                 if(i==0)showQuestions();else if(i==1)refreshAnswers();else connect();
             }).show();
@@ -195,6 +198,7 @@ public final class OracleActivity extends Activity {
                 HttpTransport.Response response=HttpTransport.request(req[0],req[1],1024*1024);
                 if(response.status!=200)throw new IOException("Prediction HTTP "+response.status);
                 database.predict(qid,aid,0,wager);
+                population=nativeRestorePopulation(database.populationRows());
                 surface.queueEvent(()->nativeShowQuestion(0,-1));
                 runOnUiThread(()->selectedQuestion=null);
                 notifyUser("Prediction submitted — "+wager+" follower wager");
@@ -216,10 +220,11 @@ public final class OracleActivity extends Activity {
                     if(rows==null)throw new IOException("Invalid answer XML");
                     database.answers(rows);
                 }
+                population=nativeRestorePopulation(database.populationRows());
                 String[] results=database.results();
                 runOnUiThread(()->{
                     if(isFinishing()||isDestroyed())return;
-                    android.app.AlertDialog.Builder builder=new android.app.AlertDialog.Builder(this).setTitle("My predictions").setPositiveButton("OK",null);
+                    android.app.AlertDialog.Builder builder=new android.app.AlertDialog.Builder(this) .setTitle("My predictions — "+Math.max(0,population)+" followers").setPositiveButton("OK",null);
                     if(results.length==0)builder.setMessage("No predictions yet.");else builder.setItems(results,null);
                     builder.show();
                 });

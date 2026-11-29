@@ -4,9 +4,9 @@ An unofficial reconstruction of Big Blue Bubble's I, Oracle, based on the surviv
 
 ## Current progress
 
-![Estimated reimplementation](https://img.shields.io/badge/reimplemented-25%25-blue)
+![Estimated reimplementation](https://img.shields.io/badge/reimplemented-28%25-blue)
 
-**Estimated game reconstruction: 25%.** Provisional estimate, not measured coverage. Pass 11 adds the original ObjectContainer class foundation, question-person lookup, deferred deletion, staged follower creation and denomination-aware removal. Population settlement is not yet connected to Android prediction results. Terrain, movement, relationship simulation and original save format remain incomplete.
+**Estimated game reconstruction: 28%.** Provisional estimate, not measured coverage. Pass 12 adds original denomination merging, splitting, relationship methods, plant-dependent reproduction foundation and a local prediction settlement preview. Android restores its partial population from immutable prediction history. Original save serialization, terrain, pathfinding and animation-driven settlement remain incomplete.
 
 `LOCALSERVER` defaults to ON: `http://192.168.1.207:9060/`. Run `python server/server.py` on your LAN host. [Server instructions](server/README.md).
 
