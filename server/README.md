@@ -6,6 +6,12 @@ Run `python server/server.py` on 192.168.1.207. Python 3.9+, standard library on
 
 CMake: `-DLOCALSERVER=ON` (default) selects `http://192.168.1.207:9060/`; OFF selects the original `http://webdev.bigbluebubble.com/iOracle/`. The Android workflow exposes a boolean LOCALSERVER input for manual builds; push builds always default ON. Android permits HTTP because both original and local URLs use HTTP. The Android startup sends a generated persistent UUID and the temporary name Oracle, then downloads questions. Tap the splash to retry. The original UI is not implemented.
 
+## Admin panel
+
+Run `python server/server.py`, then open [http://127.0.0.1:9060/admin](http://127.0.0.1:9060/admin) on the server PC. Create questions with 2–4 answers, choose category/type IDs and expiry, approve or reject player submissions, see prediction counts, close and resolve questions, and change settings. Resolving inserts an immutable answer key and closes the question. The page is localhost-only; LAN players cannot access it. No public Internet exposure is supported.
+
+For Android testing, connect to the server and tap the world to open the temporary question menu. Refresh questions after publishing, select an answer, submit a prediction, then resolve the question in the admin panel and select My predictions on the device. The Android database uses the original four table definitions. The UI is a testing adapter, not the original Hydra menu layout, and scoring/wagers are not yet implemented.
+
 ## Request and response reference
 
 Requests use HTTP GET with no body or POST with a nonempty form-encoded body. Field names are case-sensitive. The original URL and destination files are recorded in [binary evidence](../docs/NETWORKING.md). Examples are synthetic, not captured original server replies.

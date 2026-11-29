@@ -22,6 +22,13 @@ public final class OracleActivity extends Activity {
     private static native int nativeQuestionsReply(String xml);
     private static native String[] nativeStoreRequest();
     private static native boolean nativeStoreReply(byte[] data);
+    private static native String[][] nativeQuestionRows();
+    private static native String[] nativePredictionRequest(int question,int answer,String device,int survey);
+    private static native String[] nativeAnswersRequest(int[] questions);
+    private static native String[][] nativeAnswerRows(byte[] xml);
+    private OracleDatabase database;
+    private boolean connected;
+    private String deviceId;
     private boolean connecting;
     private void connect() {
         if (connecting) return;
@@ -33,6 +40,7 @@ public final class OracleActivity extends Activity {
             prefs.edit().putString("device",device).apply();
         }
         final String id = device;
+        deviceId=id;
         new Thread(() -> {
             String status;
             try {
@@ -45,6 +53,7 @@ public final class OracleActivity extends Activity {
                     if (questions.status!=200) throw new IOException("Questions HTTP "+questions.status);
                     int count = nativeQuestionsReply(questions.text());
                     if (count<0) throw new IOException("Invalid question XML");
+                    database.questions(nativeQuestionRows());
                     status = "Connected — "+count+" active questions";
                     try {
                         String[] store = nativeStoreRequest();
@@ -62,6 +71,7 @@ public final class OracleActivity extends Activity {
             final String result = status;
             runOnUiThread(() -> {
                 connecting=false;
+                connected=result.startsWith("Connected —");
                 if (!isFinishing() && !isDestroyed())
                     android.widget.Toast.makeText(this,result,android.widget.Toast.LENGTH_LONG).show();
             });
@@ -70,6 +80,7 @@ public final class OracleActivity extends Activity {
 
     @Override public void onCreate(Bundle saved) {
         super.onCreate(saved);
+        database=new OracleDatabase(getApplicationContext());
         try {
             File root = new File(getFilesDir(), "data");
             extractAssets(root);
@@ -90,9 +101,85 @@ public final class OracleActivity extends Activity {
             });
             surface.setRenderMode(GLSurfaceView.RENDERMODE_CONTINUOUSLY);
             setContentView(surface);
-            surface.setOnClickListener(v -> connect());
+            surface.setOnClickListener(v -> { if(connected) showGameMenu(); else connect(); });
             connect();
         } catch (IOException ex) { showError(ex.toString()); }
+    }
+
+    private void showGameMenu() {
+        new android.app.AlertDialog.Builder(this).setTitle("I, Oracle")
+            .setItems(new String[]{"Active questions","My predictions","Refresh questions"},(d,i)->{
+                if(i==0)showQuestions();else if(i==1)refreshAnswers();else connect();
+            }).show();
+    }
+    private void showQuestions() {
+        String[][] rows=nativeQuestionRows();
+        if(rows==null || rows.length==0) {
+            new android.app.AlertDialog.Builder(this).setMessage("No active questions. Refresh after publishing one on the server.").setPositiveButton("OK",null).show();
+            return;
+        }
+        String[] labels=new String[rows.length];
+        for(int i=0;i<rows.length;i++)labels[i]=rows[i][1];
+        new android.app.AlertDialog.Builder(this).setTitle("Active questions")
+            .setItems(labels,(d,i)->showQuestion(rows[i])).show();
+    }
+    private void showQuestion(String[] row) {
+        int qid=Integer.parseInt(row[0]);
+        String[] choices=new String[(row.length-5)/2];
+        for(int i=0;i<choices.length;i++)choices[i]=row[6+i*2];
+        Integer previous=database.prediction(qid);
+        if(previous!=null) {
+            new android.app.AlertDialog.Builder(this).setTitle(row[1]).setMessage("You have already made a prediction. View My predictions for results.").setPositiveButton("OK",null).show();
+            return;
+        }
+        new android.app.AlertDialog.Builder(this).setTitle(row[1]).setItems(choices,(d,i)->{
+            int aid=Integer.parseInt(row[5+i*2]);
+            new android.app.AlertDialog.Builder(this).setTitle("Confirm prediction").setMessage(choices[i])
+                .setNegativeButton("Cancel",null).setPositiveButton("Predict",(confirm,which)->predict(qid,aid)).show();
+        }).show();
+    }
+    private void notifyUser(String message) {
+        runOnUiThread(()->{if(!isFinishing()&&!isDestroyed())android.widget.Toast.makeText(this,message,android.widget.Toast.LENGTH_LONG).show();});
+    }
+    private void predict(int qid,int aid) {
+        if(connecting)return;
+        connecting=true;
+        new Thread(()->{
+            try {
+                String[] req=nativePredictionRequest(qid,aid,deviceId,0);
+                if(req==null)throw new IOException("Question expired; refresh questions");
+                HttpTransport.Response response=HttpTransport.request(req[0],req[1],1024*1024);
+                if(response.status!=200)throw new IOException("Prediction HTTP "+response.status);
+                database.predict(qid,aid,0);
+                notifyUser("Prediction submitted");
+            }catch(Exception e){notifyUser("Prediction failed: "+e.getMessage());}
+            finally{runOnUiThread(()->connecting=false);}
+        },"OraclePrediction").start();
+    }
+    private void refreshAnswers() {
+        if(connecting)return;
+        connecting=true;
+        new Thread(()->{
+            try {
+                int[] ids=database.unanswered();
+                if(ids.length>0) {
+                    String[] req=nativeAnswersRequest(ids);
+                    HttpTransport.Response response=HttpTransport.request(req[0],req[1],4*1024*1024);
+                    if(response.status!=200)throw new IOException("Answers HTTP "+response.status);
+                    String[][] rows=nativeAnswerRows(response.body);
+                    if(rows==null)throw new IOException("Invalid answer XML");
+                    database.answers(rows);
+                }
+                String[] results=database.results();
+                runOnUiThread(()->{
+                    if(isFinishing()||isDestroyed())return;
+                    android.app.AlertDialog.Builder builder=new android.app.AlertDialog.Builder(this).setTitle("My predictions").setPositiveButton("OK",null);
+                    if(results.length==0)builder.setMessage("No predictions yet.");else builder.setItems(results,null);
+                    builder.show();
+                });
+            }catch(Exception e){notifyUser("Result refresh failed: "+e.getMessage());}
+            finally{runOnUiThread(()->connecting=false);}
+        },"OracleAnswers").start();
     }
 
     private void showError(String message) {

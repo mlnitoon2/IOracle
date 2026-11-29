@@ -4,13 +4,15 @@ An unofficial reconstruction of Big Blue Bubble's I, Oracle, based on the surviv
 
 ## Current progress
 
-![Estimated reimplementation](https://img.shields.io/badge/reimplemented-13%25-blue)
+![Estimated reimplementation](https://img.shields.io/badge/reimplemented-18%25-blue)
 
-**Estimated game reconstruction: 13%.** Provisional estimate, not measured coverage. Pass 6 reconstructs the original store catalog reader and server download, and adds an asset-based terrain/character rendering preview after login. Original world layout, interactive menus, purchases and full simulation remain incomplete. [Store evidence](docs/STORE.md) · [Network request reference](server/README.md).
+**Estimated game reconstruction: 18%.** Provisional estimate, not measured symbol coverage. Pass 7 adds original world and clock methods, a localhost web admin panel, an Android question/prediction/results testing interface, and Android SQLite persistence. The original menus, world simulation, rewards, and full game behavior remain incomplete.
 
 `LOCALSERVER` defaults to ON: `http://192.168.1.207:9060/`. Run `python server/server.py` on your LAN host. [Server instructions](server/README.md).
 
-[Android APK builds](https://github.com/mlnitoon2/IOracle/actions/workflows/android.yml)
+[Download IOracle.apk](https://github.com/mlnitoon2/IOracle/raw/refs/heads/main/IOracle.apk) (published after a verified default build) · [Android build logs](https://github.com/mlnitoon2/IOracle/actions/workflows/android.yml)
+
+Start the server, then open **http://127.0.0.1:9060/admin** on the server PC. Run `python tools/format.py` to format tracked C++ files (clang-format 18 recommended); the Android workflow runs it automatically.
 
 Pass 1 establishes the repository, reproducible IPA inspection, original asset import and the first reconstructed PersistentData methods. The preview is a diagnostic executable, not a playable client. The original binary contains ARMv6 and ARMv7 slices with debug symbols. No Android APK is required.
 
