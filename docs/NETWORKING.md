@@ -38,8 +38,10 @@ XMLToSQL::insertNewAnswers at 0x19a3d8 reads answers/answer attributes questionI
 <answers><answer questionID="10" answerID="1" activationDate="1700000600" source="Example"/></answers>
 ```
 
-LocalDB uses the original four-table schema; the unanswered query selects Predictions with no matching AnswerKey. The portable SQLite adapter uses bound SQL parameters, transactions, and insert-or-ignore for existing keys. Original update/replace semantics and date storage encoding remain to be verified. ActiveQuestion::addThink 0x1c0cac schedules expiry; onExpired 0x1c0ce8 emits MsgQuestionExpired with the question ID. The portable list uses a frame tick with one-shot callbacks rather than the original TimerDispatch object lifecycle.
+LocalDB uses the original four-table schema; the unanswered query selects Predictions with no matching AnswerKey. The portable SQLite adapter uses bound SQL parameters, transactions, and insert-or-ignore for existing keys. Original iOracleDBHelper::insertRecord (0x196f14) checks recordCount, inserts only when zero, and returns whether inserted. Date storage encoding remains to be verified. ActiveQuestion::addThink 0x1c0cac schedules expiry; onExpired 0x1c0ce8 emits MsgQuestionExpired with the question ID. The portable list uses a frame tick with one-shot callbacks rather than the original TimerDispatch object lifecycle.
 
 ## Current limitations
 
-Protocol request builders are not yet wired to live HTTP transport, nor to Android startup. XML parsing uses HydraLegacy. LocalDB currently builds only on hosts with SQLite3 installed (Android integration pending). The examples are synthetic test fixtures based on recovered tags, not captured server responses. Actual menu interaction, world initialization, and original response edge cases remain pending.
+Host integration uses HydraLegacy's shared native HTTP GET/POST adapter and a synthetic loopback fixture. The Android startup is not wired to transport yet. No original live service is contacted. XML parsing uses HydraLegacy. LocalDB currently builds only on hosts with SQLite3 installed (Android integration pending). The examples are synthetic test fixtures based on recovered tags, not captured server responses. Actual menu interaction, world initialization, and original response edge cases remain pending.
+
+The original postPrediction(int,int,int) passes question ID first, answer ID second, survey flag third; the portable protocol::prediction helper names its arguments in wire field order (answer, question, device, survey).

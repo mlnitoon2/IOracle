@@ -63,3 +63,8 @@ elseif(IORACLE_USE_HYDRA)
     add_executable(ioracle_asset_probe tools/asset_probe.cpp)
     target_link_libraries(ioracle_asset_probe PRIVATE ioracle_game)
 endif()
+
+if(TARGET hydra_http AND IORACLE_USE_HYDRA)
+    add_executable(ioracle_http_probe tools/http_probe.cpp)
+    target_link_libraries(ioracle_http_probe PRIVATE ioracle_game hydra_http)
+endif()

@@ -1,0 +1,28 @@
+name: Hydra protocol integration
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+permissions:
+  contents: read
+jobs:
+  protocol:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          path: IOracle
+      - uses: actions/checkout@v4
+        with:
+          repository: mlnitoon2/HydraLegacy
+          ref: 1df431755353cbaf730a0683741ae58168601397
+          token: ${{ secrets.HYDRA_REPO_TOKEN || github.token }}
+          path: HydraLegacy
+          persist-credentials: false
+      - run: sudo apt-get update && sudo apt-get install -y ninja-build zlib1g-dev libexpat1-dev libpng-dev liblua5.1-0-dev libfreetype6-dev libsqlite3-dev libcurl4-openssl-dev
+      - working-directory: IOracle
+        run: |
+          cmake -S . -B build/integration -G Ninja -DIORACLE_USE_HYDRA=ON -DHYDRA_NATIVE_HTTP=ON -DHYDRA_TOOLS=OFF -DCMAKE_BUILD_TYPE=Release
+          cmake --build build/integration --target ioracle_tests ioracle_base_tests ioracle_protocol_tests ioracle_xml_tests ioracle_http_probe --parallel 4
+          ctest --test-dir build/integration -R '^ioracle_' --output-on-failure
+          python3 tests/http_fixture.py build/integration/ioracle_http_probe
