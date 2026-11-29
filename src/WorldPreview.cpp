@@ -251,6 +251,10 @@ namespace game {
         resolutionCorrect_ = correct;
         resolutionTime_ = 0;
     }
+    void WorldPreview::dismissPanel() {
+        menu_.reset();menuImage_.reset();menuQuestion_=-1;menuAnswer_=-1;
+        modalDirty_=true;menuImageDirty_=false;panelArt_.clear();
+    }
     void WorldPreview::zoom(float factor) {
         if (menu_)
             return;
@@ -552,9 +556,7 @@ namespace game {
             graphics_.RenderScreen(frame_);
         }
         if (!question) {
-            menu_.reset();
-            menuImage_.reset();
-            menuQuestion_ = -1;
+            dismissPanel();
             return frame_;
         }
         if (!menuImage_ || menuQuestion_ != question->id || menuAnswer_ != answer) {

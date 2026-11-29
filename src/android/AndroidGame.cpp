@@ -47,6 +47,7 @@ Java_com_bigbluebubble_ioracle_OracleActivity_nativeStart(JNIEnv* env, jclass, j
     presentedRevision = 0;
     startup.reset();
     world.reset();
+    worldReady.store(false);
     selectedQuestion.reset();
     const char* raw = env->GetStringUTFChars(root, nullptr);
     if (!raw)
@@ -65,13 +66,12 @@ Java_com_bigbluebubble_ioracle_OracleActivity_nativeStart(JNIEnv* env, jclass, j
             __android_log_print(ANDROID_LOG_INFO, "IOracle", "Store groups: %zu",
                                 catalog.itemGroup.size());
         }
-        try {
-            auto preview = std::make_unique<game::WorldPreview>();
-            preview->load(path);
-            world = std::move(preview);
-        } catch (const std::exception& e) {
-            __android_log_print(ANDROID_LOG_WARN, "IOracle", "World preview: %s", e.what());
-        }
+        auto preview=std::make_unique<game::WorldPreview>();
+        preview->load(path);
+        world=std::move(preview);
+        // Rendering readiness is local; do not require a server response
+        // before showing the world and its practice interaction.
+        worldReady.store(true);
         for (const auto& path : game->missingImages())
             __android_log_print(ANDROID_LOG_WARN, "IOracle", "Missing startup texture: %s",
                                 path.c_str());
@@ -429,7 +429,7 @@ Java_com_bigbluebubble_ioracle_OracleActivity_nativeShowQuestion(JNIEnv*, jclass
     if (id == 0) {
         selectedQuestion.reset();
         selectedAnswer = -1;
-        world->frame();
+        world->dismissPanel();
         return JNI_TRUE;
     }
     std::lock_guard<std::mutex> lock(networkMutex);
@@ -461,7 +461,7 @@ extern "C" JNIEXPORT jint JNICALL Java_com_bigbluebubble_ioracle_OracleActivity_
         int action = world->touch(x, y, phase, width, height, placing);
         if (action == -2) {
             selectedQuestion.reset();
-            world->frame();
+            world->dismissPanel();
         }
         return action;
     } catch (const std::exception& e) {

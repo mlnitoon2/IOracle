@@ -24,6 +24,7 @@ namespace game {
         void resolveAnimation(int id, bool correct);
         void resize(int surfaceWidth, int surfaceHeight);
         void zoom(float factor);
+        void dismissPanel();
         bool frameChanged() const { return frameChanged_; }
         std::uint64_t frameRevision() const { return frameRevision_; }
         void setPanelArt(std::string art) { panelArt_ = std::move(art); }

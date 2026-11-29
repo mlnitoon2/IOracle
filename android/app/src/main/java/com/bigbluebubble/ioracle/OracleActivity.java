@@ -66,6 +66,15 @@ public final class OracleActivity extends Activity {
     private volatile boolean renderReady;
     private boolean inputPending;
     private long lastMoveTime;
+    private boolean renderingActive;
+    private final android.os.Handler frameHandler=new android.os.Handler(android.os.Looper.getMainLooper());
+    private final Runnable renderPump=new Runnable(){
+        @Override public void run(){
+            if(!renderingActive || surface==null || isFinishing() || isDestroyed())return;
+            surface.requestRender();
+            frameHandler.postDelayed(this,33);
+        }
+    };
     private static native String[] nativeAuxRequest(int kind,String device,String[] fields);
     private static native String[][] nativeAuxReply(int kind,byte[] xml);
     private volatile long rubies;
@@ -215,7 +224,7 @@ public final class OracleActivity extends Activity {
                     }
                 }
             });
-            surface.setRenderMode(GLSurfaceView.RENDERMODE_CONTINUOUSLY);
+            surface.setRenderMode(GLSurfaceView.RENDERMODE_WHEN_DIRTY);
             setContentView(surface);
             surface.setOnTouchListener((v,event)->{
                 int action=event.getActionMasked();
@@ -635,7 +644,8 @@ public final class OracleActivity extends Activity {
         runOnUiThread(()->{if(!isFinishing()&&!isDestroyed())android.widget.Toast.makeText(this,message,android.widget.Toast.LENGTH_LONG).show();});
     }
     private void predict(int qid,int aid,int wager) {
-        if(connecting)return;
+        if(!connected){notifyUser("Connect to the server before making a real prediction.");return;}
+        if(connecting){notifyUser("Connection in progress. Try again shortly.");return;}
         connecting=true;
         new Thread(()->{
             try {
@@ -725,16 +735,20 @@ public final class OracleActivity extends Activity {
 
     @Override protected void onDestroy() {
         pollHandler.removeCallbacks(pollTask);
+        renderingActive=false;frameHandler.removeCallbacks(renderPump);
         if(music!=null){music.release();music=null;}
         if(soundPool!=null){soundPool.release();soundPool=null;}
         super.onDestroy();
     }
     @Override protected void onPause() {
+        renderingActive=false;frameHandler.removeCallbacks(renderPump);
+        inputPending=false;pinching=false;pinchDistance=0;
         super.onPause(); if (surface != null) surface.onPause();
         if(music!=null)try{music.pause();}catch(IllegalStateException ignored){}
     }
     @Override protected void onResume() {
         super.onResume(); if (surface != null) surface.onResume();
+        renderingActive=true;frameHandler.removeCallbacks(renderPump);frameHandler.post(renderPump);
         if(musicEnabled&&music!=null)try{music.start();}catch(IllegalStateException ignored){}
     }
 }
