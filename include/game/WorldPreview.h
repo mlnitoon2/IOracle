@@ -15,10 +15,12 @@ namespace game {
         void load(const std::filesystem::path& root);
         void tick(float seconds);
         void resize(int surfaceWidth, int surfaceHeight);
-        void updateWorld(const std::set<std::pair<int,int>>& land,const std::vector<PersistentData::PlantState>& plants);
+        void updateWorld(const std::set<std::pair<int, int>>& land,
+                         const std::vector<PersistentData::PlantState>& plants);
         const sys::gfx::Image& frame(const Question* question = nullptr, int answer = -1,
                                      int followerSprites = 1);
-        int touch(float x, float y, int phase, int surfaceWidth = 0, int surfaceHeight = 0,bool placing=false);
+        int touch(float x, float y, int phase, int surfaceWidth = 0, int surfaceHeight = 0,
+                  bool placing = false);
 
       private:
         struct Atlas {
@@ -26,17 +28,18 @@ namespace game {
             std::shared_ptr<const sys::gfx::Image> image;
             void load(const std::filesystem::path& root, const char* file);
             void submit(sys::gfx::GfxManager& manager, const std::string& name, float x, float y,
-                        float scale, float priority, bool hflip = false, bool vflip = false,unsigned char alpha=255) const;
+                        float scale, float priority, bool hflip = false, bool vflip = false,
+                        unsigned char alpha = 255) const;
         };
         Atlas ground_, people_, plants_, buttons_;
         sys::res::LegacySpriteAnimationList animations_;
         sys::gfx::Image frame_, terrain_;
         sys::gfx::GfxManager graphics_;
         std::vector<Pathfinder2D::Pos> walkingPath_;
-        std::set<std::pair<int,int>> land_,occupied_;
+        std::set<std::pair<int, int>> land_, occupied_;
         std::vector<PersistentData::PlantState> worldPlants_;
-        float landScale_=1,landX_=128,landY_=135;
-        bool terrainDirty_=true;
+        float landScale_ = 1, landX_ = 128, landY_ = 135;
+        bool terrainDirty_ = true;
         float time_ = 0;
         float viewScale_ = 1, viewX_ = 0, viewY_ = 0;
         std::filesystem::path root_;

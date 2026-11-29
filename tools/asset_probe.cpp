@@ -137,24 +137,34 @@ int main(int argc, char** argv) {
             world.frame();
         }
         std::cout << "Wide, tall, tablet and original-aspect viewport/hit tests passed\n";
-        std::set<std::pair<int,int>> land;
-        for(int x=0;x<5;++x)for(int y=0;y<5;++y)land.emplace(x,y);
-        land.emplace(5,2);
-        world.updateWorld(land,{{0,2,2,100,true,200}});
-        world.resize(640,960);
-        const auto& garden=world.frame(nullptr,-1,2);
-        if(garden.pixels.empty())return 19;
+        std::set<std::pair<int, int>> land;
+        for (int x = 0; x < 5; ++x)
+            for (int y = 0; y < 5; ++y)
+                land.emplace(x, y);
+        land.emplace(5, 2);
+        world.updateWorld(land, {{0, 2, 2, 100, true, 200}});
+        world.resize(640, 960);
+        const auto& garden = world.frame(nullptr, -1, 2);
+        if (garden.pixels.empty())
+            return 19;
         // Center of the original ruby cell over the purchased plant.
         // Test placement mode on at least one rendered tile and ensure a ruby
         // can be picked independently of the menu action.
-        bool picked=false,ruby=false;
-        for(int y=100;y<800;y+=4)for(int x=20;x<620;x+=4){
-            if(!picked){int a=world.touch(float(x),float(y),1,640,960,true);picked=a<=-1000&&a>=-2023;}
-            if(!ruby)ruby=world.touch(float(x),float(y),1,640,960,false)==-3000;
-            if(picked&&ruby)break;
-        }
-        if(!picked||!ruby)return 20;
-        std::cout<<"Plant sprites, expanded land and ruby/placement picking passed\n";
+        bool picked = false, ruby = false;
+        for (int y = 100; y < 800; y += 4)
+            for (int x = 20; x < 620; x += 4) {
+                if (!picked) {
+                    int a = world.touch(float(x), float(y), 1, 640, 960, true);
+                    picked = a <= -1000 && a >= -2023;
+                }
+                if (!ruby)
+                    ruby = world.touch(float(x), float(y), 1, 640, 960, false) == -3000;
+                if (picked && ruby)
+                    break;
+            }
+        if (!picked || !ruby)
+            return 20;
+        std::cout << "Plant sprites, expanded land and ruby/placement picking passed\n";
         return 0;
     } catch (const std::exception& e) {
         std::cerr << e.what() << '\n';
