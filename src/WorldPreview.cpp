@@ -37,18 +37,33 @@ namespace game {
         buttons_.load(root, "sprite_sheets/buttons.xml");
         animations_ = sys::res::LegacySpriteAnimationList::load(
             root, root / "sprite_sheet_anim/animlist.xml");
-        terrain_ = Image(320, 480, {143, 197, 220, 255});
-        frame_ = terrain_;
-        // Original tiles are 128x64. This 5x5 grid is a temporary render fixture,
-        // not the saved world or original terrain generator.
-        for (int row = 0; row < 5; ++row)
-            for (int col = 0; col < 5; ++col) {
-                float x = 128.f + (col - row) * 32.f, y = 135.f + (col + row) * 16.f;
-                ground_.submit(graphics_, "grass_tile_0" + std::to_string(1 + (row + col) % 8), x,
-                               y, .5f, float(row + col));
-            }
+        terrain_=Image();
+        resize(320,480);
+        time_=0;
+    }
+    void WorldPreview::resize(int surfaceWidth,int surfaceHeight) {
+        if(surfaceWidth<=0 || surfaceHeight<=0)return;
+        // Match device ratio while capping CPU texture size. Retain the
+        // original 320x480 minimum design region on normal phone/tablet ratios.
+        const double scale=std::max(std::min(surfaceWidth/320.0,surfaceHeight/480.0),
+                                    std::max(surfaceWidth,surfaceHeight)/1920.0);
+        const int width=std::clamp(int(std::lround(surfaceWidth/scale)),1,1920);
+        const int height=std::clamp(int(std::lround(surfaceHeight/scale)),1,1920);
+        if(terrain_.width==width && terrain_.height==height)return;
+        viewScale_=std::min(width/320.f,height/480.f);
+        viewX_=(width-320*viewScale_)*.5f;
+        viewY_=(height-480*viewScale_)*.5f;
+        terrain_=Image(width,height,{143,197,220,255});
+        // Preserve the temporary island geometry; expose more of the
+        // surrounding ocean on wide screens, rather than magnifying it.
+        for(int row=0;row<5;++row)for(int col=0;col<5;++col){
+            float x=128.f+(col-row)*32.f,y=135.f+(col+row)*16.f;
+            ground_.submit(graphics_,"grass_tile_0"+std::to_string(1+(row+col)%8),
+                           viewX_+x*viewScale_,viewY_+y*viewScale_,.5f*viewScale_,float(row+col));
+        }
         graphics_.RenderScreen(terrain_);
-        time_ = 0;
+        frame_=terrain_;
+        if(menu_)menu_->touchCancel();
     }
     void WorldPreview::tick(float seconds) {
         if (std::isfinite(seconds) && seconds > 0)
@@ -56,7 +71,7 @@ namespace game {
     }
     const Image& WorldPreview::frame(const Question* question, int answer, int followerSprites) {
         frame_ = terrain_;
-        plants_.submit(graphics_, "plant01", 138, 145, .5f, 1);
+        plants_.submit(graphics_, "plant01", viewX_+138*viewScale_, viewY_+145*viewScale_, .5f*viewScale_, 1);
         // Existing preview paths, staggered to represent the native container.
         // Actual pathfinding/terrain and denomination-specific animations remain pending.
         for (int i = 0; i < std::clamp(followerSprites, 0, 24); ++i) {
@@ -67,12 +82,12 @@ namespace game {
             if (frame) {
                 float travel = right ? walk / 8.f : (16.f - walk) / 8.f;
                 people_.submit(graphics_, frame->sprite,
-                               72 + travel * 112 + frame->xOffset * .5f + (i % 4) * 5,
-                               145 + travel * 56 + frame->yOffset * .5f + (i % 6) * 6, .5f,
+                               viewX_+(72 + travel * 112 + frame->xOffset * .5f + (i % 4) * 5)*viewScale_,
+                               viewY_+(145 + travel * 56 + frame->yOffset * .5f + (i % 6) * 6)*viewScale_, .5f*viewScale_,
                                2.f + travel, frame->hFlip, frame->vFlip);
             }
         }
-        buttons_.submit(graphics_, "menubutton_idle", 138, 423, .5f, 10);
+        buttons_.submit(graphics_, "menubutton_idle", viewX_+138*viewScale_, frame_.height-57*viewScale_, .5f*viewScale_, 10);
         graphics_.RenderScreen(frame_);
         if (!question) {
             menu_.reset();
@@ -212,14 +227,29 @@ namespace game {
         }
         GfxSprite overlay;
         overlay.init(menuImage_);
-        overlay.SetScale(.5f, .5f);
+        // Dim the exposed canvas outside the centered original modal too.
+        for(int y=0;y<frame_.height;++y)for(int x=0;x<frame_.width;++x){
+            if(x>=viewX_ && x<viewX_+320*viewScale_ && y>=viewY_ && y<viewY_+480*viewScale_)continue;
+            auto& pixel=frame_.at(x,y);
+            pixel.r=static_cast<unsigned char>(pixel.r*150/255);
+            pixel.g=static_cast<unsigned char>(pixel.g*150/255);
+            pixel.b=static_cast<unsigned char>(pixel.b*150/255);
+        }
+        overlay.SetScale(.5f*viewScale_, .5f*viewScale_);
+        overlay.SetPos(viewX_,viewY_);
         graphics_.submit(overlay);
         graphics_.RenderScreen(frame_);
         return frame_;
     }
-    int WorldPreview::touch(float x, float y, int phase) {
+    int WorldPreview::touch(float x, float y, int phase,int surfaceWidth,int surfaceHeight) {
+        if(surfaceWidth>0 && surfaceHeight>0){
+            resize(surfaceWidth,surfaceHeight);
+            const float scale=std::min(float(surfaceWidth)/terrain_.width,float(surfaceHeight)/terrain_.height);
+            x=((x-(surfaceWidth-terrain_.width*scale)*.5f)/scale-viewX_)*2/viewScale_;
+            y=((y-(surfaceHeight-terrain_.height*scale)*.5f)/scale-viewY_)*2/viewScale_;
+        }
         if (!menu_)
-            return phase == 1 && x >= 0 && y >= 0 ? -3 : -1;
+            return phase == 1 ? -3 : -1;
         menuAction_ = -1;
         if (phase == 0)
             menu_->touchDown(x, y);

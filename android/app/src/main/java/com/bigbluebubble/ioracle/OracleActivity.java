@@ -27,7 +27,7 @@ public final class OracleActivity extends Activity {
     private static native String[] nativeAnswersRequest(int[] questions);
     private static native String[][] nativeAnswerRows(byte[] xml);
     private static native boolean nativeShowQuestion(int id,int answer);
-    private static native int nativeMenuTouch(float x,float y,int phase);
+    private static native int nativeMenuTouch(float x,float y,int phase,int width,int height);
     private String[] selectedQuestion;
     private int selectedAnswer=-1;
     private static native long nativeRestorePopulation(int[] history);
@@ -156,23 +156,7 @@ public final class OracleActivity extends Activity {
                 @Override public void onDrawFrame(GL10 gl) { nativeDraw(width, height); }
             });
             surface.setRenderMode(GLSurfaceView.RENDERMODE_CONTINUOUSLY);
-            // Keep the original 320x480 / 640x960 design space. The surface
-            // itself is fitted, so existing touch coordinates stay accurate.
-            android.widget.FrameLayout viewport=new android.widget.FrameLayout(this);
-            viewport.setBackgroundColor(android.graphics.Color.BLACK);
-            android.widget.FrameLayout.LayoutParams fit=new android.widget.FrameLayout.LayoutParams(1,1,android.view.Gravity.CENTER);
-            viewport.addView(surface,fit);
-            viewport.addOnLayoutChangeListener((v,l,t,r,b,ol,ot,or,ob)->{
-                int w=r-l,h=b-t;
-                if(w<=0 || h<=0)return;
-                int fittedW=Math.min(w,(int)((long)h*2/3));
-                int fittedH=(int)((long)fittedW*3/2);
-                if(fit.width!=fittedW || fit.height!=fittedH){
-                    fit.width=fittedW;fit.height=fittedH;
-                    surface.setLayoutParams(fit);
-                }
-            });
-            setContentView(viewport);
+            setContentView(surface);
             surface.setOnTouchListener((v,event)->{
                 int action=event.getActionMasked();
                 if(!connected){if(action==android.view.MotionEvent.ACTION_UP)connect();return true;}
@@ -180,9 +164,10 @@ public final class OracleActivity extends Activity {
                     action==android.view.MotionEvent.ACTION_UP?1:
                     action==android.view.MotionEvent.ACTION_CANCEL?2:-1;
                 if(phase<0 || v.getWidth()==0 || v.getHeight()==0)return true;
-                float x=event.getX()*640f/v.getWidth(),y=event.getY()*960f/v.getHeight();
+                float x=event.getX(),y=event.getY();
+                int width=v.getWidth(),height=v.getHeight();
                 surface.queueEvent(()->{
-                    int result=nativeMenuTouch(x,y,phase);
+                    int result=nativeMenuTouch(x,y,phase,width,height);
                     if(phase!=1)return;
                     runOnUiThread(()->{
                         if(isFinishing()||isDestroyed())return;

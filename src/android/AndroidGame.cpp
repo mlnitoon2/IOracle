@@ -116,6 +116,7 @@ extern "C" JNIEXPORT void JNICALL Java_com_bigbluebubble_ioracle_OracleActivity_
                                  [](const auto& q) { return q.id == selectedQuestion->id; }))
                     selectedQuestion.reset();
             }
+            world->resize(w,h);
             world->tick(dt);
             presenter.present(world->frame(selectedQuestion ? &*selectedQuestion : nullptr,
                                            selectedAnswer, followerSprites),
@@ -381,12 +382,12 @@ Java_com_bigbluebubble_ioracle_OracleActivity_nativeShowQuestion(JNIEnv*, jclass
     return JNI_FALSE;
 }
 extern "C" JNIEXPORT jint JNICALL Java_com_bigbluebubble_ioracle_OracleActivity_nativeMenuTouch(
-    JNIEnv*, jclass, jfloat x, jfloat y, jint phase) {
+    JNIEnv*, jclass, jfloat x, jfloat y, jint phase,jint width,jint height) {
     if (!world || !worldReady.load() || !startup ||
         startup->phase() != iOracleStartup::Phase::Ready)
         return -1;
     try {
-        int action = world->touch(x, y, phase);
+        int action = world->touch(x, y, phase,width,height);
         if (action == -2) {
             selectedQuestion.reset();
             world->frame();

@@ -1,6 +1,7 @@
 #include "game/iOracleStartup.h"
 #include "sys/res/LegacySpriteAnimation.h"
 #include <iostream>
+#include <cmath>
 #include <array>
 #include "sys/store/StoreData.h"
 #include "game/WorldPreview.h"
@@ -120,6 +121,18 @@ int main(int argc, char** argv) {
         world.frame();
         std::cout << "Original wager assets and native wager selection passed\n";
         std::cout << "Original bitmap-font question panel and native hit testing passed\n";
+        for(const auto dims:std::array<std::array<int,2>,4>{{{1920,1080},{1080,2400},{1280,800},{640,960}}}) {
+            world.resize(dims[0],dims[1]);
+            const auto& rendered=world.frame(&question);
+            if(std::abs(double(rendered.width)/rendered.height-double(dims[0])/dims[1])>.005)return 17;
+            // Centered menu at uniform scale: first answer at canonical 320,340.
+            float scale=std::min(dims[0]/640.f,dims[1]/960.f);
+            float x=dims[0]*.5f,y=dims[1]*.5f+(340-480)*scale;
+            world.touch(x,y,0,dims[0],dims[1]);
+            if(world.touch(x,y,1,dims[0],dims[1])!=1)return 18;
+            world.frame();
+        }
+        std::cout<<"Wide, tall, tablet and original-aspect viewport/hit tests passed\n";
         return 0;
     } catch (const std::exception& e) {
         std::cerr << e.what() << '\n';

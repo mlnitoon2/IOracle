@@ -8,7 +8,7 @@ An unofficial reconstruction of Big Blue Bubble's I, Oracle, based on the surviv
 
 **Estimated game reconstruction: 31%.** Provisional estimate, not measured coverage. Pass 13 implements every known server route, adds plant/settings and leaderboard decoding, original version metadata, aspect-ratio correction, and Android leaderboard/reward/submission adapters. Original plant balance, ranking policies, menu execution, world pathfinding and save serialization remain incomplete.
 
-`LOCALSERVER` defaults to ON: `http://192.168.1.207:9060/`. Run `python server/server.py` on your LAN host (Windows: `server\\start.bat update` to pull and start without copying files). [Server instructions](server/README.md).
+`LOCALSERVER` defaults to ON: `http://192.168.1.207:9060/`. Copy the self-contained `server/` folder to your LAN host and run `python server.py` from it (or `start.bat`). A Git checkout supports `server/start.bat update`. See the server README before migrating an existing root database. [Server instructions](server/README.md).
 
 [Download IOracle.apk](https://github.com/mlnitoon2/IOracle/raw/refs/heads/main/IOracle.apk) (published after a verified default build) · [Android build logs](https://github.com/mlnitoon2/IOracle/actions/workflows/android.yml)
 
