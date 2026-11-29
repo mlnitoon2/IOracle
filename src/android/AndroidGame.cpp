@@ -102,7 +102,7 @@ extern "C" JNIEXPORT void JNICALL Java_com_bigbluebubble_ioracle_OracleActivity_
             int followerSprites = 0;
             std::set<std::pair<int, int>> land;
             std::vector<PersistentData::PlantState> plants;
-            std::vector<int> questionIDs,resultIDs;
+            std::vector<int> questionIDs, resultIDs;
             int population = 0, balance = 0;
             {
                 std::lock_guard<std::mutex> lock(networkMutex);
@@ -122,7 +122,7 @@ extern "C" JNIEXPORT void JNICALL Java_com_bigbluebubble_ioracle_OracleActivity_
                 for (const auto& person : gameWorld.objects().people()) {
                     if (person->getFollowerState() == game::objects::QUESTION_WAITING)
                         questionIDs.push_back(person->getQuestionID());
-                    else if(person->getFollowerState()==game::objects::EXCLAMATION_WAITING)
+                    else if (person->getFollowerState() == game::objects::EXCLAMATION_WAITING)
                         resultIDs.push_back(person->getQuestionID());
                     else
                         ++followerSprites;
@@ -146,7 +146,7 @@ extern "C" JNIEXPORT void JNICALL Java_com_bigbluebubble_ioracle_OracleActivity_
                     selectedQuestion.reset();
             }
             world->updateWorld(land, plants);
-            world->updateHUD(population, balance, questionIDs,resultIDs);
+            world->updateHUD(population, balance, questionIDs, resultIDs);
             world->resize(w, h);
             world->tick(dt);
             presenter.present(world->frame(selectedQuestion ? &*selectedQuestion : nullptr,
@@ -702,10 +702,16 @@ Java_com_bigbluebubble_ioracle_OracleActivity_nativeCameraZoom(JNIEnv*, jclass, 
 }
 
 extern "C" JNIEXPORT jint JNICALL
-Java_com_bigbluebubble_ioracle_OracleActivity_nativeResultAt(JNIEnv*,jclass,jint index) {
-    try{return world?world->resultAt(static_cast<size_t>(index)):-1;}catch(...){return -1;}
+Java_com_bigbluebubble_ioracle_OracleActivity_nativeResultAt(JNIEnv*, jclass, jint index) {
+    try {
+        return world ? world->resultAt(static_cast<size_t>(index)) : -1;
+    } catch (...) {
+        return -1;
+    }
 }
 extern "C" JNIEXPORT void JNICALL
-Java_com_bigbluebubble_ioracle_OracleActivity_nativeResolveAnimation(JNIEnv*,jclass,jint id,jboolean correct) {
-    if(world)world->resolveAnimation(id,correct);
+Java_com_bigbluebubble_ioracle_OracleActivity_nativeResolveAnimation(JNIEnv*, jclass, jint id,
+                                                                     jboolean correct) {
+    if (world)
+        world->resolveAnimation(id, correct);
 }

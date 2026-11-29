@@ -204,15 +204,22 @@ int main(int argc, char** argv) {
         if (world.touch(80, 920, 0, 640, 960) != -1 || world.touch(80, 920, 1, 640, 960) != -4)
             return 26;
         std::cout << "Camera drag, zoom and fixed HUD hit tests passed\n";
-        world.updateHUD(3,100,{},{123});
-        world.frame(nullptr,-1,3);
-        bool resultHit=false;
-        for(int y=80;y<850&&!resultHit;y+=8)for(int x=20;x<620;x+=8)
-            if(world.touch(float(x),float(y),1,640,960,false)==-5000){resultHit=true;break;}
-        if(!resultHit||world.resultAt(0)!=123)return 27;
-        world.resolveAnimation(123,true);world.updateHUD(6,101,{},{});
-        world.tick(.15f);world.frame(nullptr,-1,6);
-        std::cout<<"Resolved follower picking and burst animation passed\n";
+        world.updateHUD(3, 100, {}, {123});
+        world.frame(nullptr, -1, 3);
+        bool resultHit = false;
+        for (int y = 80; y < 850 && !resultHit; y += 8)
+            for (int x = 20; x < 620; x += 8)
+                if (world.touch(float(x), float(y), 1, 640, 960, false) == -5000) {
+                    resultHit = true;
+                    break;
+                }
+        if (!resultHit || world.resultAt(0) != 123)
+            return 27;
+        world.resolveAnimation(123, true);
+        world.updateHUD(6, 101, {}, {});
+        world.tick(.15f);
+        world.frame(nullptr, -1, 6);
+        std::cout << "Resolved follower picking and burst animation passed\n";
         return 0;
     } catch (const std::exception& e) {
         std::cerr << e.what() << '\n';

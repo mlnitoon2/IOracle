@@ -84,7 +84,7 @@ namespace game {
                 objects_.removePeople(category, wager - 1);
                 objects_.removePerson(questioner);
                 objects_.tick(0);
-            } else if(outcome==2){
+            } else if (outcome == 2) {
                 questioner->setFollowerState(objects::EXCLAMATION_WAITING);
                 questioner->setExclamationMarkVisible(true);
             } else {

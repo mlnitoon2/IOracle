@@ -15,10 +15,11 @@ namespace game {
       public:
         void load(const std::filesystem::path& root);
         void tick(float seconds);
-        void updateHUD(int population, int rubies, const std::vector<int>& questionIDs,const std::vector<int>& resultIDs={});
+        void updateHUD(int population, int rubies, const std::vector<int>& questionIDs,
+                       const std::vector<int>& resultIDs = {});
         int questionAt(size_t index) const { return questionIDs_.at(index); }
         int resultAt(size_t index) const { return resultIDs_.at(index); }
-        void resolveAnimation(int id,bool correct);
+        void resolveAnimation(int id, bool correct);
         void resize(int surfaceWidth, int surfaceHeight);
         void zoom(float factor);
         void updateWorld(const std::set<std::pair<int, int>>& land,
@@ -52,12 +53,12 @@ namespace game {
         std::shared_ptr<sys::gfx::Image> clouds_;
         sys::gfx::Image backdrop_;
         bool terrainDirty_ = true;
-        std::vector<int> questionIDs_,resultIDs_;
-        std::vector<std::pair<float,float>> resultLocations_;
-        std::map<int,float> questionAge_;
-        float resolutionTime_=-1;
+        std::vector<int> questionIDs_, resultIDs_;
+        std::vector<std::pair<float, float>> resultLocations_;
+        std::map<int, float> questionAge_;
+        float resolutionTime_ = -1;
         EyeInSky::Vec2 resolutionPosition_;
-        bool resolutionCorrect_=false;
+        bool resolutionCorrect_ = false;
         std::vector<std::pair<float, float>> questionLocations_;
         int population_ = 0, rubies_ = 0;
         std::unique_ptr<sys::menu_redux::MenuRuntime> hud_;

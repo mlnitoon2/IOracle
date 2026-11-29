@@ -164,27 +164,43 @@ namespace game {
         if (resized && menu_)
             menu_->touchCancel();
     }
-    void WorldPreview::updateHUD(int population,int rubies,const std::vector<int>& questionIDs,const std::vector<int>& resultIDs) {
-        if(population_!=population || rubies_!=rubies || questionIDs_.empty()!=questionIDs.empty())hudDirty_=true;
-        population_=population;rubies_=rubies;
-        questionIDs_=questionIDs;resultIDs_=resultIDs;
-        if(questionIDs_.size()>12)questionIDs_.resize(12);
-        if(resultIDs_.size()>12)resultIDs_.resize(12);
-        for(auto it=questionAge_.begin();it!=questionAge_.end();){
-            if(std::find(questionIDs_.begin(),questionIDs_.end(),it->first)==questionIDs_.end())it=questionAge_.erase(it);
-            else ++it;
+    void WorldPreview::updateHUD(int population, int rubies, const std::vector<int>& questionIDs,
+                                 const std::vector<int>& resultIDs) {
+        if (population_ != population || rubies_ != rubies ||
+            questionIDs_.empty() != questionIDs.empty())
+            hudDirty_ = true;
+        population_ = population;
+        rubies_ = rubies;
+        questionIDs_ = questionIDs;
+        resultIDs_ = resultIDs;
+        if (questionIDs_.size() > 12)
+            questionIDs_.resize(12);
+        if (resultIDs_.size() > 12)
+            resultIDs_.resize(12);
+        for (auto it = questionAge_.begin(); it != questionAge_.end();) {
+            if (std::find(questionIDs_.begin(), questionIDs_.end(), it->first) ==
+                questionIDs_.end())
+                it = questionAge_.erase(it);
+            else
+                ++it;
         }
-        for(int id:questionIDs_)questionAge_.emplace(id,0);
+        for (int id : questionIDs_)
+            questionAge_.emplace(id, 0);
     }
-    void WorldPreview::resolveAnimation(int id,bool correct) {
-        auto it=std::find(resultIDs_.begin(),resultIDs_.end(),id);
-        if(it==resultIDs_.end())return;
-        auto index=size_t(it-resultIDs_.begin());
-        if(index>=resultLocations_.size())return;
-        auto [x,y]=resultLocations_[index];
-        auto center=camera_.position();float z=camera_.zoom()/.75f;
-        resolutionPosition_={center.x+(x-160)/z,center.y+(y+25*landScale_-240)/z};
-        resolutionCorrect_=correct;resolutionTime_=0;
+    void WorldPreview::resolveAnimation(int id, bool correct) {
+        auto it = std::find(resultIDs_.begin(), resultIDs_.end(), id);
+        if (it == resultIDs_.end())
+            return;
+        auto index = size_t(it - resultIDs_.begin());
+        if (index >= resultLocations_.size())
+            return;
+        auto [x, y] = resultLocations_[index];
+        auto center = camera_.position();
+        float z = camera_.zoom() / .75f;
+        resolutionPosition_ = {center.x + (x - 160) / z,
+                               center.y + (y + 25 * landScale_ - 240) / z};
+        resolutionCorrect_ = correct;
+        resolutionTime_ = 0;
     }
     void WorldPreview::zoom(float factor) {
         if (menu_)
@@ -199,9 +215,11 @@ namespace game {
     void WorldPreview::tick(float seconds) {
         if (std::isfinite(seconds) && seconds > 0)
             time_ = std::fmod(time_ + seconds, 16.f);
-        if(std::isfinite(seconds)&&seconds>0){
-            for(auto& entry:questionAge_)entry.second=std::min(60.f,entry.second+seconds);
-            if(resolutionTime_>=0)resolutionTime_+=seconds;
+        if (std::isfinite(seconds) && seconds > 0) {
+            for (auto& entry : questionAge_)
+                entry.second = std::min(60.f, entry.second + seconds);
+            if (resolutionTime_ >= 0)
+                resolutionTime_ += seconds;
         }
     }
     const Image& WorldPreview::frame(const Question* question, int answer, int followerSprites) {
@@ -255,44 +273,59 @@ namespace game {
         }
         // Questioners are separate from the settled population, as in questioner.lua.
         // Each stands on an unoccupied tile and waves with a visible question mark.
-        questionLocations_.clear();resultLocations_.clear();
-        size_t slot=0;
-        for(auto [col,row]:land_){
-            if(slot>=resultIDs_.size()+questionIDs_.size())break;
-            if(occupied_.count({col,row}))continue;
+        questionLocations_.clear();
+        resultLocations_.clear();
+        size_t slot = 0;
+        for (auto [col, row] : land_) {
+            if (slot >= resultIDs_.size() + questionIDs_.size())
+                break;
+            if (occupied_.count({col, row}))
+                continue;
             // Prefer showing resolved followers before unanswered ones.
-            const bool ready=slot<resultIDs_.size();
-            const int qid=ready?resultIDs_[slot]:questionIDs_[slot-resultIDs_.size()];
-            float x=landX_+((col-row)*32+32)*landScale_;
-            float y=landY_+((col+row)*16+16)*landScale_;
-            const auto& sprout=animations_.animations.at("SPROUT");
-            const float age=ready?100.f:questionAge_[qid];
-            const bool sprouting=age<sprout.duration();
-            const auto& anim=animations_.animations.at(ready?"SIT":sprouting?"SPROUT":"WAVE");
-            const auto* sprite=anim.at(sprouting?age:std::fmod(time_,std::max(.01f,anim.duration())),!sprouting);
-            if(sprite){
-                const auto* cell=people_.sheet.findSpriteByName(sprite->sprite);
-                if(cell)people_.submit(graphics_,sprite->sprite,
-                    viewX_+(x-cell->ow*.25f*landScale_)*viewScale_,
-                    viewY_+(y-cell->oh*.5f*landScale_)*viewScale_,
-                    .5f*landScale_*viewScale_,3.f+(col+row)*.1f,sprite->hFlip,sprite->vFlip);
+            const bool ready = slot < resultIDs_.size();
+            const int qid = ready ? resultIDs_[slot] : questionIDs_[slot - resultIDs_.size()];
+            float x = landX_ + ((col - row) * 32 + 32) * landScale_;
+            float y = landY_ + ((col + row) * 16 + 16) * landScale_;
+            const auto& sprout = animations_.animations.at("SPROUT");
+            const float age = ready ? 100.f : questionAge_[qid];
+            const bool sprouting = age < sprout.duration();
+            const auto& anim = animations_.animations.at(ready       ? "SIT"
+                                                         : sprouting ? "SPROUT"
+                                                                     : "WAVE");
+            const auto* sprite = anim.at(
+                sprouting ? age : std::fmod(time_, std::max(.01f, anim.duration())), !sprouting);
+            if (sprite) {
+                const auto* cell = people_.sheet.findSpriteByName(sprite->sprite);
+                if (cell)
+                    people_.submit(graphics_, sprite->sprite,
+                                   viewX_ + (x - cell->ow * .25f * landScale_) * viewScale_,
+                                   viewY_ + (y - cell->oh * .5f * landScale_) * viewScale_,
+                                   .5f * landScale_ * viewScale_, 3.f + (col + row) * .1f,
+                                   sprite->hFlip, sprite->vFlip);
             }
-            if(!sprouting)people_.submit(graphics_,ready?"exclamationmark":"questionmark",
-                viewX_+(x-8*landScale_)*viewScale_,viewY_+(y-65*landScale_)*viewScale_,
-                .5f*landScale_*viewScale_,30);
-            (ready?resultLocations_:questionLocations_).emplace_back(x,y-25*landScale_);
+            if (!sprouting)
+                people_.submit(graphics_, ready ? "exclamationmark" : "questionmark",
+                               viewX_ + (x - 8 * landScale_) * viewScale_,
+                               viewY_ + (y - 65 * landScale_) * viewScale_,
+                               .5f * landScale_ * viewScale_, 30);
+            (ready ? resultLocations_ : questionLocations_).emplace_back(x, y - 25 * landScale_);
             ++slot;
         }
-        if(resolutionTime_>=0){
-            const auto& anim=animations_.animations.at(resolutionCorrect_?"BURST":"EXPLODE");
-            if(resolutionTime_>=anim.duration())resolutionTime_=-1;
-            else if(auto* sprite=anim.at(resolutionTime_,false)){
-                auto center=camera_.position();float z=camera_.zoom()/.75f;
-                float x=160+(resolutionPosition_.x-center.x)*z,y=240+(resolutionPosition_.y-center.y)*z;
-                auto* cell=people_.sheet.findSpriteByName(sprite->sprite);
-                if(cell)people_.submit(graphics_,sprite->sprite,
-                    viewX_+(x-cell->ow*.25f*landScale_)*viewScale_,
-                    viewY_+(y-cell->oh*.5f*landScale_)*viewScale_,.5f*landScale_*viewScale_,32,sprite->hFlip,sprite->vFlip);
+        if (resolutionTime_ >= 0) {
+            const auto& anim = animations_.animations.at(resolutionCorrect_ ? "BURST" : "EXPLODE");
+            if (resolutionTime_ >= anim.duration())
+                resolutionTime_ = -1;
+            else if (auto* sprite = anim.at(resolutionTime_, false)) {
+                auto center = camera_.position();
+                float z = camera_.zoom() / .75f;
+                float x = 160 + (resolutionPosition_.x - center.x) * z,
+                      y = 240 + (resolutionPosition_.y - center.y) * z;
+                auto* cell = people_.sheet.findSpriteByName(sprite->sprite);
+                if (cell)
+                    people_.submit(graphics_, sprite->sprite,
+                                   viewX_ + (x - cell->ow * .25f * landScale_) * viewScale_,
+                                   viewY_ + (y - cell->oh * .5f * landScale_) * viewScale_,
+                                   .5f * landScale_ * viewScale_, 32, sprite->hFlip, sprite->vFlip);
             }
         }
         graphics_.RenderScreen(frame_);
@@ -575,9 +608,10 @@ namespace game {
                 return -1;
             }
             if (!placing) {
-                for(size_t i=0;i<resultLocations_.size();++i){
-                    auto [px,py]=resultLocations_[i];
-                    if(std::abs(wx-px)<22 && std::abs(wy-py)<34)return -5000-static_cast<int>(i);
+                for (size_t i = 0; i < resultLocations_.size(); ++i) {
+                    auto [px, py] = resultLocations_[i];
+                    if (std::abs(wx - px) < 22 && std::abs(wy - py) < 34)
+                        return -5000 - static_cast<int>(i);
                 }
                 for (size_t i = 0; i < questionLocations_.size(); ++i) {
                     auto [px, py] = questionLocations_[i];
