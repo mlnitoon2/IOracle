@@ -257,7 +257,9 @@ namespace game {
             box("followers", 12 * u, 12 * u, 210 * u, 66 * u, "boxes/textbox_smallgreen.xml");
             box("rubies", hw - 222 * u, 12 * u, 210 * u, 66 * u, "boxes/textbox_smallgreen.xml");
             box("store", 20 * u, hh - 108 * u, 186 * u, 88 * u, "boxes/textbox_blue.xml");
-            if(questionIDs_.empty())box("empty",hw*.5f-180*u,100*u,360*u,64*u,"boxes/textbox_smallgreen.xml");
+            if (questionIDs_.empty())
+                box("empty", hw * .5f - 180 * u, 100 * u, 360 * u, 64 * u,
+                    "boxes/textbox_smallgreen.xml");
             box("options", hw * .5f - 93 * u, hh - 108 * u, 186 * u, 88 * u,
                 "boxes/textbox_blue.xml");
             xml << "</menu>";
@@ -269,7 +271,9 @@ namespace game {
             runtime->node(runtime->find(1, "rubies"))
                 .set("text", std::to_string(rubies_) + " rubies");
             runtime->node(runtime->find(1, "store")).set("text", std::string("Store"));
-            if(questionIDs_.empty())runtime->node(runtime->find(1,"empty")).set("text",std::string("No active questions"));
+            if (questionIDs_.empty())
+                runtime->node(runtime->find(1, "empty"))
+                    .set("text", std::string("No active questions"));
             runtime->node(runtime->find(1, "options")).set("text", std::string("Menu"));
             runtime->initialize();
             auto image = std::make_shared<Image>(hw, hh, Color{0, 0, 0, 0});
@@ -303,7 +307,8 @@ namespace game {
             };
             overlay(0, 0, int(230 * u) + 2, int(85 * u) + 2);
             overlay(hw - int(230 * u) - 2, 0, int(230 * u) + 2, int(85 * u) + 2);
-            if(questionIDs_.empty())overlay(int(hw*.5f-182*u),int(98*u),int(364*u)+2,int(68*u)+2);
+            if (questionIDs_.empty())
+                overlay(int(hw * .5f - 182 * u), int(98 * u), int(364 * u) + 2, int(68 * u) + 2);
             overlay(0, hh - int(115 * u) - 2, int(215 * u) + 2, int(115 * u) + 2);
             overlay(int(hw * .5f - 100 * u) - 2, hh - int(115 * u) - 2, int(200 * u) + 4,
                     int(115 * u) + 2);
