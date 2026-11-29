@@ -66,6 +66,8 @@ public final class OracleActivity extends Activity {
     private String[] selectedQuestion;
     private int selectedAnswer=-1;
     private static native long nativeRestorePopulation(int[] history);
+    private static native void nativePopulationPath(String path);
+    private static native void nativeSavePopulation();
     private volatile long population;
     private OracleDatabase database;
     private volatile boolean connected;
@@ -117,6 +119,11 @@ public final class OracleActivity extends Activity {
         if(rows==null)throw new IOException("Invalid server response");
         return rows;
     }
+    private long restorePopulation() throws IOException {
+        long count=nativeRestorePopulation(database.populationRows());
+        if(count<0)throw new IOException("Population save or prediction history could not be restored");
+        return count;
+    }
     private void connect() {
         if (connecting) return;
         connecting = true;
@@ -149,7 +156,7 @@ public final class OracleActivity extends Activity {
                     if (count<0) throw new IOException("Invalid question XML");
                     database.questions(nativeQuestionRows());
                     creditClaimRubies();
-                    population=nativeRestorePopulation(database.populationRows());
+                    population=restorePopulation();
                     status = "Connected — "+count+" active questions";
                     try {
                         aux(0,null);
@@ -162,7 +169,7 @@ public final class OracleActivity extends Activity {
                                 String[][] rows=nativeAnswerRows(answers.body);
                                 if(rows!=null)database.answers(rows);
                             }
-                            population=nativeRestorePopulation(database.populationRows());
+                            population=restorePopulation();
                         }
                     }catch(Exception ex){android.util.Log.w("IOracle","Initial settings, plants or answers",ex);}
                     try {
@@ -208,7 +215,9 @@ public final class OracleActivity extends Activity {
             soundEnabled=getSharedPreferences("oracle",MODE_PRIVATE).getBoolean("sound_enabled",true);
             initAudio(root);
             tutorialSeen=getSharedPreferences("oracle",MODE_PRIVATE).getBoolean("tutorial_seen",false);
-            new File(getFilesDir(), "save").mkdirs();
+            File saveDir=new File(getFilesDir(),"save");
+            if(!saveDir.isDirectory()&&!saveDir.mkdirs())throw new IOException("Cannot create save directory");
+            nativePopulationPath(new File(saveDir,"population_v1.txt").getAbsolutePath());
             surface = new GLSurfaceView(this);
             surface.setEGLContextClientVersion(1);
             surface.setPreserveEGLContextOnPause(true);
@@ -402,7 +411,7 @@ public final class OracleActivity extends Activity {
                 if(!database.claim(qid))return;
                 surface.queueEvent(()->nativeResolveAnimation(qid,correct));
                 creditClaimRubies();
-                population=nativeRestorePopulation(database.populationRows());
+                population=restorePopulation();
                 if(correct)playSound("grow");
                 notifyUser(correct?"Prediction resolved!":"Prediction resolved.");
             }catch(Exception e){notifyUser("Could not complete resolution: "+e.getMessage());}
@@ -736,7 +745,7 @@ public final class OracleActivity extends Activity {
                 if(response.status!=200)throw new IOException("Prediction HTTP "+response.status);
                 database.predict(qid,aid,0,wager);
                 playSound("bet"+wager);
-                population=nativeRestorePopulation(database.populationRows());
+                population=restorePopulation();
                 surface.queueEvent(()->nativeShowQuestion(0,-1));
                 runOnUiThread(()->{
                     selectedQuestion=null;
@@ -768,7 +777,7 @@ public final class OracleActivity extends Activity {
                     database.answers(rows);
                 }
                 creditClaimRubies();
-                population=nativeRestorePopulation(database.populationRows());
+                population=restorePopulation();
                 String[] results=database.results();
                 runOnUiThread(()->{
                     if(isFinishing()||isDestroyed())return;
@@ -848,6 +857,7 @@ public final class OracleActivity extends Activity {
     @Override protected void onPause() {
         renderingActive=false;frameHandler.removeCallbacks(renderPump);
         inputPending=false;pinching=false;pinchDistance=0;
+        nativeSavePopulation();
         super.onPause(); if (surface != null) surface.onPause();
         if(music!=null)try{music.pause();}catch(IllegalStateException ignored){}
     }
