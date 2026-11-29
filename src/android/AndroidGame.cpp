@@ -490,13 +490,16 @@ Java_com_bigbluebubble_ioracle_OracleActivity_nativeQuestionRows(JNIEnv* env, jc
 extern "C" JNIEXPORT jobjectArray JNICALL
 Java_com_bigbluebubble_ioracle_OracleActivity_nativePredictionRequest(JNIEnv* env, jclass,
                                                                       jint question, jint answer,
-                                                                      jstring device, jint survey, jboolean retry) {
+                                                                      jstring device, jint survey,
+                                                                      jboolean retry) {
     std::lock_guard<std::mutex> lock(networkMutex);
-    if (question<0 || answer<0 || (survey!=0&&survey!=1))return nullptr;
-    if(retry) {
+    if (question < 0 || answer < 0 || (survey != 0 && survey != 1))
+        return nullptr;
+    if (retry) {
         // Only used for the locally validated durable submission journal.
         // Server validates new votes and allows exact accepted retries.
-        return requestArray(env,game::protocol::prediction(answer,question,fromJava(env,device),survey));
+        return requestArray(
+            env, game::protocol::prediction(answer, question, fromJava(env, device), survey));
     }
     for (const auto& q : downloadedQuestions)
         if (q.id == question && q.expires > gameWorld.toolBox().getServerTime())
