@@ -229,15 +229,22 @@ Java_com_bigbluebubble_ioracle_OracleActivity_nativeQuestionsReply(JNIEnv* env, 
             env->GetByteArrayRegion(xml, 0, size, reinterpret_cast<jbyte*>(text.data()));
         if (env->ExceptionCheck())
             return -1;
-        auto questions=game::XMLToSQL::insertNewQuestions(text);
-        const auto now=gameWorld.toolBox().getServerTime();
+        auto questions = game::XMLToSQL::insertNewQuestions(text);
+        const auto now = gameWorld.toolBox().getServerTime();
         std::set<int> seen;
-        questions.erase(std::remove_if(questions.begin(),questions.end(),[&](const auto& q){
-            if(q.id<0 || q.expires<=now || q.text.empty() || q.answers.size()<2 || q.answers.size()>4)return true;
-            std::set<int> ids;
-            for(const auto& answer:q.answers)if(answer.id<0 || answer.text.empty() || !ids.insert(answer.id).second)return true;
-            return !seen.insert(q.id).second;
-        }),questions.end());
+        questions.erase(std::remove_if(questions.begin(), questions.end(),
+                                       [&](const auto& q) {
+                                           if (q.id < 0 || q.expires <= now || q.text.empty() ||
+                                               q.answers.size() < 2 || q.answers.size() > 4)
+                                               return true;
+                                           std::set<int> ids;
+                                           for (const auto& answer : q.answers)
+                                               if (answer.id < 0 || answer.text.empty() ||
+                                                   !ids.insert(answer.id).second)
+                                                   return true;
+                                           return !seen.insert(q.id).second;
+                                       }),
+                        questions.end());
         game::ActiveQuestionList next;
         for (const auto& q : questions)
             next.pushNewQuestion(
@@ -252,7 +259,8 @@ Java_com_bigbluebubble_ioracle_OracleActivity_nativeQuestionsReply(JNIEnv* env, 
             if (q.expires > gameWorld.toolBox().getServerTime())
                 gameWorld.persistentData().pushQuestion(q.id);
         gameWorld.checkForNewQuestions();
-        __android_log_print(ANDROID_LOG_INFO,"IOracle","Usable active server questions: %zu",questions.size());
+        __android_log_print(ANDROID_LOG_INFO, "IOracle", "Usable active server questions: %zu",
+                            questions.size());
         return static_cast<jint>(questions.size());
     } catch (const std::exception&) {
         return -1;
@@ -753,32 +761,37 @@ Java_com_bigbluebubble_ioracle_OracleActivity_nativeIsReady(JNIEnv*, jclass) {
 }
 
 extern "C" JNIEXPORT jint JNICALL
-Java_com_bigbluebubble_ioracle_OracleActivity_nativeBeginWorld(JNIEnv*,jclass,jint gate) {
+Java_com_bigbluebubble_ioracle_OracleActivity_nativeBeginWorld(JNIEnv*, jclass, jint gate) {
     std::lock_guard<std::mutex> lock(networkMutex);
-    if(preload.state()!=game::PreloadingContext::State::Ready)return -1;
-    std::vector<std::pair<int,int>> active;
-    const auto now=gameWorld.toolBox().getServerTime();
-    for(const auto& q:downloadedQuestions){
-        if(q.expires>now&&!predictedIDs.count(q.id))active.emplace_back(q.id,q.category);
-        if(active.size()==12)break;
+    if (preload.state() != game::PreloadingContext::State::Ready)
+        return -1;
+    std::vector<std::pair<int, int>> active;
+    const auto now = gameWorld.toolBox().getServerTime();
+    for (const auto& q : downloadedQuestions) {
+        if (q.expires > now && !predictedIDs.count(q.id))
+            active.emplace_back(q.id, q.category);
+        if (active.size() == 12)
+            break;
     }
     gameWorld.syncQuestioners(active);
-    if(gate==1)gameWorld.stopSpawning();
+    if (gate == 1)
+        gameWorld.stopSpawning();
     else {
-        gameWorld.startSpawning(gate==2);
+        gameWorld.startSpawning(gate == 2);
         gameWorld.tick(0);
     }
     worldReady.store(true);
-    __android_log_print(ANDROID_LOG_INFO,"IOracle","World entry: eligible=%zu waiting=%d gate=%d",active.size(),gameWorld.questionWaiting(),gate);
+    __android_log_print(ANDROID_LOG_INFO, "IOracle", "World entry: eligible=%zu waiting=%d gate=%d",
+                        active.size(), gameWorld.questionWaiting(), gate);
     return static_cast<jint>(active.size());
 }
-extern "C" JNIEXPORT void JNICALL
-Java_com_bigbluebubble_ioracle_OracleActivity_nativeStartSpawning(JNIEnv*,jclass,jboolean firstOnly) {
+extern "C" JNIEXPORT void JNICALL Java_com_bigbluebubble_ioracle_OracleActivity_nativeStartSpawning(
+    JNIEnv*, jclass, jboolean firstOnly) {
     std::lock_guard<std::mutex> lock(networkMutex);
     gameWorld.startSpawning(firstOnly);
     gameWorld.tick(0);
 }
 extern "C" JNIEXPORT jboolean JNICALL
-Java_com_bigbluebubble_ioracle_OracleActivity_nativeFirstQuestionVisible(JNIEnv*,jclass) {
-    return world && world->firstQuestionVisible()?JNI_TRUE:JNI_FALSE;
+Java_com_bigbluebubble_ioracle_OracleActivity_nativeFirstQuestionVisible(JNIEnv*, jclass) {
+    return world && world->firstQuestionVisible() ? JNI_TRUE : JNI_FALSE;
 }

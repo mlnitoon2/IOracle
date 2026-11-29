@@ -351,26 +351,34 @@ int main() {
     if (wander.maxNumPeople(plantData) != 100)
         return 83;
     game::GameWorldContext tutorialWorld;
-    tutorialWorld.syncQuestioners({{9010,1},{9011,2},{9012,3}});
+    tutorialWorld.syncQuestioners({{9010, 1}, {9011, 2}, {9012, 3}});
     tutorialWorld.tick(1.f);
-    if(tutorialWorld.questionWaiting()!=0)return 84;
+    if (tutorialWorld.questionWaiting() != 0)
+        return 84;
     tutorialWorld.startSpawning(true);
     tutorialWorld.tick(0);
-    if(tutorialWorld.questionWaiting()!=1||tutorialWorld.spawning())return 85;
+    if (tutorialWorld.questionWaiting() != 1 || tutorialWorld.spawning())
+        return 85;
     tutorialWorld.tick(1);
-    if(tutorialWorld.questionWaiting()!=1)return 86;
-    tutorialWorld.restorePredictions({{9010,1,1,0}});
-    tutorialWorld.syncQuestioners({{9011,2},{9012,3}});
+    if (tutorialWorld.questionWaiting() != 1)
+        return 86;
+    tutorialWorld.restorePredictions({{9010, 1, 1, 0}});
+    tutorialWorld.syncQuestioners({{9011, 2}, {9012, 3}});
     tutorialWorld.startSpawning();
     tutorialWorld.tick(0);
-    if(tutorialWorld.questionWaiting()!=1||!tutorialWorld.objects().findPersonByQID(9011))return 87;
+    if (tutorialWorld.questionWaiting() != 1 || !tutorialWorld.objects().findPersonByQID(9011))
+        return 87;
     tutorialWorld.tick(.25f);
-    if(tutorialWorld.questionWaiting()!=2)return 88;
+    if (tutorialWorld.questionWaiting() != 2)
+        return 88;
     game::GameWorldContext emptyTutorial;
-    emptyTutorial.startSpawning(true);emptyTutorial.tick(1);
-    if(emptyTutorial.questionWaiting()!=0)return 89;
-    emptyTutorial.syncQuestioners({{9020,4}});
+    emptyTutorial.startSpawning(true);
+    emptyTutorial.tick(1);
+    if (emptyTutorial.questionWaiting() != 0)
+        return 89;
+    emptyTutorial.syncQuestioners({{9020, 4}});
     emptyTutorial.tick(.25f);
-    if(emptyTutorial.questionWaiting()!=1||emptyTutorial.spawning())return 90;
+    if (emptyTutorial.questionWaiting() != 1 || emptyTutorial.spawning())
+        return 90;
     return 0;
 }

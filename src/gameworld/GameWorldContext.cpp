@@ -9,10 +9,10 @@ namespace game {
     void GameWorldContext::stopSpawning() { spawning_ = false; }
     void GameWorldContext::startSpawning() { startSpawning(false); }
     void GameWorldContext::startSpawning(bool firstOnly) {
-        firstQuestionOnly_=firstOnly;
-        spawning_=!firstOnly || questionWaiting()==0;
+        firstQuestionOnly_ = firstOnly;
+        spawning_ = !firstOnly || questionWaiting() == 0;
         // First eligible question spawns on the next simulation tick.
-        questionSpawnElapsed_=.25f;
+        questionSpawnElapsed_ = .25f;
     }
     int GameWorldContext::questionWaiting() {
         return static_cast<int>(
@@ -203,7 +203,8 @@ namespace game {
             objects_.moveFollowers(0);
             data_.removeQuestionID(qid);
             checkForNewQuestions();
-            if(firstQuestionOnly_)stopSpawning();
+            if (firstQuestionOnly_)
+                stopSpawning();
             break;
         }
     }

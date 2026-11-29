@@ -39,7 +39,7 @@ namespace game {
 
       private:
         bool spawning_ = false;
-        bool firstQuestionOnly_=false;
+        bool firstQuestionOnly_ = false;
         objects::ObjectContainer objects_;
         PersistentData data_;
         tools::ToolBox toolBox_;
