@@ -80,12 +80,16 @@ Java_com_bigbluebubble_ioracle_OracleActivity_nativeStart(JNIEnv* env, jclass, j
     startup.reset();
     world.reset();
     selectedQuestion.reset();
+    selectedAnswer = -1;
+    if (!root)
+        return env->NewStringUTF("Missing asset root");
     const char* raw = env->GetStringUTFChars(root, nullptr);
     if (!raw)
         return nullptr;
     std::string path(raw);
     env->ReleaseStringUTFChars(root, raw);
     try {
+        __android_log_print(ANDROID_LOG_INFO, "IOracle", "Startup: loading original splash and menus");
         auto game = std::make_unique<iOracleStartup>();
         sys::File::setSaveDir((std::filesystem::path(path).parent_path() / "save").string());
         game->load(path);
@@ -97,6 +101,7 @@ Java_com_bigbluebubble_ioracle_OracleActivity_nativeStart(JNIEnv* env, jclass, j
             __android_log_print(ANDROID_LOG_INFO, "IOracle", "Store groups: %zu",
                                 catalog.itemGroup.size());
         }
+        __android_log_print(ANDROID_LOG_INFO, "IOracle", "Startup: loading world atlas and animation resources");
         auto preview = std::make_unique<game::WorldPreview>();
         preview->load(path);
         world = std::move(preview);
@@ -122,7 +127,7 @@ extern "C" JNIEXPORT void JNICALL Java_com_bigbluebubble_ioracle_OracleActivity_
                                                                                            jclass,
                                                                                            jint w,
                                                                                            jint h) {
-    if (!startup)
+    if (!startup || w <= 0 || h <= 0)
         return;
     try {
         auto now = std::chrono::steady_clock::now();
@@ -237,11 +242,17 @@ extern "C" JNIEXPORT jobjectArray JNICALL
 Java_com_bigbluebubble_ioracle_OracleActivity_nativeLoginRequest(JNIEnv* env, jclass,
                                                                  jstring device) {
     std::lock_guard<std::mutex> lock(networkMutex);
-    return requestArray(env, preload.tryConnect("Oracle", fromJava(env, device)));
+    try {
+        return requestArray(env, preload.tryConnect("Oracle", fromJava(env, device)));
+    } catch (const std::exception& e) {
+        __android_log_print(ANDROID_LOG_ERROR, "IOracle", "Login request: %s", e.what());
+        return nullptr;
+    }
 }
 extern "C" JNIEXPORT jint JNICALL Java_com_bigbluebubble_ioracle_OracleActivity_nativeLoginReply(
     JNIEnv* env, jclass, jboolean ok, jstring xml) {
     std::lock_guard<std::mutex> lock(networkMutex);
+    try {
     preload.gotLogin(ok, fromJava(env, xml));
     if (preload.state() == game::PreloadingContext::State::Ready) {
         if (preload.serverTime() <= 0 || preload.serverTime() > std::numeric_limits<int>::max()) {
@@ -252,6 +263,10 @@ extern "C" JNIEXPORT jint JNICALL Java_com_bigbluebubble_ioracle_OracleActivity_
     }
     using State = game::PreloadingContext::State;
     return preload.state() == State::Ready ? 1 : preload.state() == State::UpdateRequired ? 2 : 0;
+    } catch (const std::exception& e) {
+        __android_log_print(ANDROID_LOG_ERROR, "IOracle", "Login reply: %s", e.what());
+        return 0;
+    }
 }
 extern "C" JNIEXPORT jobjectArray JNICALL
 Java_com_bigbluebubble_ioracle_OracleActivity_nativeQuestionsRequest(JNIEnv* env, jclass) {
@@ -275,7 +290,8 @@ Java_com_bigbluebubble_ioracle_OracleActivity_nativeQuestionsReply(JNIEnv* env, 
         std::set<int> seen;
         questions.erase(std::remove_if(questions.begin(), questions.end(),
                                        [&](const auto& q) {
-                                           if (q.id < 0 || q.expires <= now || q.text.empty() ||
+                                           if (q.id < 0 || q.category < 0 || q.category > 5 ||
+                                               q.expires <= now || q.text.empty() ||
                                                q.answers.size() < 2 || q.answers.size() > 4)
                                                return true;
                                            std::set<int> ids;
@@ -853,6 +869,7 @@ Java_com_bigbluebubble_ioracle_OracleActivity_nativeBeginWorld(JNIEnv*, jclass, 
     std::lock_guard<std::mutex> lock(networkMutex);
     if (preload.state() != game::PreloadingContext::State::Ready)
         return -1;
+    try {
     std::vector<std::pair<int, int>> active;
     const auto now = gameWorld.toolBox().getServerTime();
     for (const auto& q : downloadedQuestions) {
@@ -872,12 +889,20 @@ Java_com_bigbluebubble_ioracle_OracleActivity_nativeBeginWorld(JNIEnv*, jclass, 
     __android_log_print(ANDROID_LOG_INFO, "IOracle", "World entry: eligible=%zu waiting=%d gate=%d",
                         active.size(), gameWorld.questionWaiting(), gate);
     return static_cast<jint>(active.size());
+    } catch (const std::exception& e) {
+        __android_log_print(ANDROID_LOG_ERROR, "IOracle", "World entry: %s", e.what());
+        return -1;
+    }
 }
 extern "C" JNIEXPORT void JNICALL Java_com_bigbluebubble_ioracle_OracleActivity_nativeStartSpawning(
     JNIEnv*, jclass, jboolean firstOnly) {
     std::lock_guard<std::mutex> lock(networkMutex);
-    gameWorld.startSpawning(firstOnly);
-    gameWorld.tick(0);
+    try {
+        gameWorld.startSpawning(firstOnly);
+        gameWorld.tick(0);
+    } catch (const std::exception& e) {
+        __android_log_print(ANDROID_LOG_ERROR, "IOracle", "Start spawning: %s", e.what());
+    }
 }
 extern "C" JNIEXPORT jboolean JNICALL
 Java_com_bigbluebubble_ioracle_OracleActivity_nativeFirstQuestionVisible(JNIEnv*, jclass) {

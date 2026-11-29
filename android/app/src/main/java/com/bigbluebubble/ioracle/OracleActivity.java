@@ -12,7 +12,7 @@ import javax.microedition.khronos.egl.EGLConfig;
 import javax.microedition.khronos.opengles.GL10;
 
 public final class OracleActivity extends Activity {
-    static { System.loadLibrary("ioracle"); }
+    private boolean libraryLoaded;
     private GLSurfaceView surface;
     private static native void nativeCameraZoom(float factor);
     private float pinchDistance=0;
@@ -81,6 +81,8 @@ public final class OracleActivity extends Activity {
     private String deviceId;
     private volatile boolean connecting;
     private volatile boolean renderReady;
+    private volatile boolean nativeInitialized;
+    private boolean initialConnectionStarted;
     private boolean inputPending;
     private long lastMoveTime;
     private final java.util.concurrent.atomic.AtomicBoolean moveQueued=new java.util.concurrent.atomic.AtomicBoolean();
@@ -132,7 +134,7 @@ public final class OracleActivity extends Activity {
         return count;
     }
     private void connect() {
-        if (connecting) return;
+        if (connecting || !nativeInitialized || isFinishing() || isDestroyed()) return;
         connecting = true;
         android.content.SharedPreferences prefs = getSharedPreferences("oracle", MODE_PRIVATE);
         String device = prefs.getString("device", null);
@@ -213,11 +215,30 @@ public final class OracleActivity extends Activity {
         // Never overwrite an existing balance (including a legitimate zero).
         android.content.SharedPreferences initial=getSharedPreferences("oracle",MODE_PRIVATE);
         if(!initial.contains("rubies"))initial.edit().putLong("rubies",100).commit();
-        database=new OracleDatabase(getApplicationContext());
-        rubies=getSharedPreferences("oracle",MODE_PRIVATE).getLong("rubies",0);
+        TextView loading=new TextView(this);
+        loading.setText("I, Oracle");
+        loading.setGravity(android.view.Gravity.CENTER);
+        setContentView(loading);
+        final File root=new File(getFilesDir(),"data");
+        new Thread(()->{
+            try {
+                System.loadLibrary("ioracle");
+                extractAssets(root);
+                runOnUiThread(()->{
+                    if(!isFinishing()&&!isDestroyed())startGame(root);
+                });
+            } catch (Exception | LinkageError ex) {
+                android.util.Log.e("IOracle","Asset/native startup",ex);
+                runOnUiThread(()->{if(!isFinishing()&&!isDestroyed())showError(ex.toString());});
+            }
+        },"OracleStartup").start();
+    }
+
+    private void startGame(File root) {
+        libraryLoaded=true;
         try {
-            File root = new File(getFilesDir(), "data");
-            extractAssets(root);
+            database=new OracleDatabase(getApplicationContext());
+            rubies=getSharedPreferences("oracle",MODE_PRIVATE).getLong("rubies",0);
             musicEnabled=getSharedPreferences("oracle",MODE_PRIVATE).getBoolean("music_enabled",true);
             soundEnabled=getSharedPreferences("oracle",MODE_PRIVATE).getBoolean("sound_enabled",true);
             initAudio(root);
@@ -231,9 +252,11 @@ public final class OracleActivity extends Activity {
             surface.setRenderer(new GLSurfaceView.Renderer() {
                 private int width, height;
                 @Override public void onSurfaceCreated(GL10 gl, EGLConfig config) {
+                    nativeInitialized=false;
+                    renderReady=false;
                     String error = nativeStart(root.getAbsolutePath());
-                    if (error != null) runOnUiThread(() -> showError(error));
-                    else if(!plantSaveReady){
+                    if (error != null) {runOnUiThread(() -> showError(error));return;}
+                    if(!plantSaveReady){
                         try{
                             android.content.SharedPreferences prefs=getSharedPreferences("oracle",MODE_PRIVATE);
                             String saved=prefs.getString("plants_v1","");
@@ -244,11 +267,19 @@ public final class OracleActivity extends Activity {
                         }catch(Exception e){plantSaveReady=false;}
                         if(!plantSaveReady)notifyUser("Plant save could not be restored; purchases disabled.");
                     }
+                    nativeInitialized=true;
+                    runOnUiThread(()->{
+                        if(!initialConnectionStarted && !isFinishing() && !isDestroyed()){
+                            initialConnectionStarted=true;
+                            connect();
+                        }
+                    });
                 }
                 @Override public void onSurfaceChanged(GL10 gl, int w, int h) {
                     width = w; height = h;
                 }
                 @Override public void onDrawFrame(GL10 gl) {
+                    if(!nativeInitialized || width<=0 || height<=0)return;
                     nativeDraw(width,height);
                     renderReady=nativeIsReady();
                     if(renderReady&&connected&&!tutorialSeen&&!tutorialScheduled){
@@ -354,9 +385,10 @@ public final class OracleActivity extends Activity {
                 });
                 return true;
             });
-            connect();
+            if(renderingActive){frameHandler.removeCallbacks(renderPump);frameHandler.post(renderPump);}
+            else surface.onPause();
             pollHandler.postDelayed(pollTask,30000);
-        } catch (IOException ex) { showError(ex.toString()); }
+        } catch (Exception | LinkageError ex) { android.util.Log.e("IOracle","Activity startup",ex);showError(ex.toString()); }
     }
 
     private void panel(String title,String[] labels,int[] ids){
@@ -916,6 +948,10 @@ public final class OracleActivity extends Activity {
     }
 
     private void showError(String message) {
+        renderingActive=false;
+        frameHandler.removeCallbacks(renderPump);
+        pollHandler.removeCallbacks(pollTask);
+        if(surface!=null)surface.onPause();
         TextView text = new TextView(this);
         text.setPadding(24,24,24,24);
         text.setText("I, Oracle startup failed:\n" + message);
@@ -984,7 +1020,7 @@ public final class OracleActivity extends Activity {
     @Override protected void onPause() {
         renderingActive=false;frameHandler.removeCallbacks(renderPump);
         inputPending=false;pinching=false;pinchDistance=0;
-        nativeSavePopulation();
+        if(libraryLoaded && nativeInitialized)nativeSavePopulation();
         super.onPause(); if (surface != null) surface.onPause();
         if(music!=null)try{music.pause();}catch(IllegalStateException ignored){}
     }

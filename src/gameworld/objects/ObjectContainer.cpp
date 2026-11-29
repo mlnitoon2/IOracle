@@ -329,7 +329,7 @@ namespace game::objects {
             auto& seed = p->wanderSeed_;
             // Explicit birth/arrival coordinates are already in world cells.
             // Only relocate if the requested cell is blocked (including the tree).
-            if (!p->placed_ || (gridChanged && !grid.movablePosition(p->x_, p->y_, false))) {
+            if (!p->placed_ || !grid.movablePosition(p->x_, p->y_, false)) {
                 if (!grid.movablePosition(p->x_, p->y_, false)) {
                     auto [x, y] = free[random(seed) % free.size()];
                     p->x_ = x;
