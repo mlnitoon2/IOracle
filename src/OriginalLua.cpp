@@ -683,30 +683,38 @@ function _ioracleLiveDrop(id) live[id]=nil end
                 return it->second.pose;
             return std::nullopt;
         }
-        std::optional<int> questionTouch(std::uint64_t id,int rubies,int cost,bool locked) {
+        std::optional<int> questionTouch(std::uint64_t id, int rubies, int cost, bool locked) {
 #ifdef HYDRA_HAS_LUA
-            auto it=liveQuestions.find(id);
-            if(it==liveQuestions.end())return std::nullopt;
-            auto key=std::to_string(id);
-            lua.run("_ioracleTouch=_ioracleQuestionTouch("+key+","+std::to_string(rubies)+","+
-                    std::to_string(cost)+(locked?",true)":",false)"));
-            auto value=lua.evaluate("_ioracleTouch",menu.root());
-            auto pose=lua.evaluate("_ioracleQuestionPose("+key+")",menu.root());
-            if(pose>=1&&pose<=4)it->second.pose=int(pose);
-            if(value>=0&&value<=4&&std::floor(value)==value)return int(value);
+            auto it = liveQuestions.find(id);
+            if (it == liveQuestions.end())
+                return std::nullopt;
+            auto key = std::to_string(id);
+            lua.run("_ioracleTouch=_ioracleQuestionTouch(" + key + "," + std::to_string(rubies) +
+                    "," + std::to_string(cost) + (locked ? ",true)" : ",false)"));
+            auto value = lua.evaluate("_ioracleTouch", menu.root());
+            auto pose = lua.evaluate("_ioracleQuestionPose(" + key + ")", menu.root());
+            if (pose >= 1 && pose <= 4)
+                it->second.pose = int(pose);
+            if (value >= 0 && value <= 4 && std::floor(value) == value)
+                return int(value);
 #else
-            (void)id;(void)rubies;(void)cost;(void)locked;
+            (void)id;
+            (void)rubies;
+            (void)cost;
+            (void)locked;
 #endif
             return std::nullopt;
         }
         void closeQuestion(std::uint64_t id) {
 #ifdef HYDRA_HAS_LUA
-            auto it=liveQuestions.find(id);
-            if(it==liveQuestions.end())return;
-            auto key=std::to_string(id);
-            lua.run("_ioracleQuestionClose("+key+")");
-            auto pose=lua.evaluate("_ioracleQuestionPose("+key+")",menu.root());
-            if(pose>=1&&pose<=4)it->second.pose=int(pose);
+            auto it = liveQuestions.find(id);
+            if (it == liveQuestions.end())
+                return;
+            auto key = std::to_string(id);
+            lua.run("_ioracleQuestionClose(" + key + ")");
+            auto pose = lua.evaluate("_ioracleQuestionPose(" + key + ")", menu.root());
+            if (pose >= 1 && pose <= 4)
+                it->second.pose = int(pose);
 #else
             (void)id;
 #endif
@@ -774,10 +782,11 @@ function _ioracleLiveDrop(id) live[id]=nil end
     std::optional<int> OriginalLua::questionPose(std::uint64_t id) {
         return impl_->questionPose(id);
     }
-    std::optional<int> OriginalLua::questionTouch(std::uint64_t id,int rubies,int cost,bool locked) {
-        return impl_->questionTouch(id,rubies,cost,locked);
+    std::optional<int> OriginalLua::questionTouch(std::uint64_t id, int rubies, int cost,
+                                                  bool locked) {
+        return impl_->questionTouch(id, rubies, cost, locked);
     }
-    void OriginalLua::closeQuestion(std::uint64_t id) {impl_->closeQuestion(id);}
+    void OriginalLua::closeQuestion(std::uint64_t id) { impl_->closeQuestion(id); }
     size_t OriginalLua::liveQuestionCount() const { return impl_->liveQuestions.size(); }
     size_t OriginalLua::liveFollowerCount() const { return impl_->liveFollowers.size(); }
     size_t OriginalLua::compiledScripts() const { return impl_->compiled; }

@@ -91,13 +91,13 @@ int main(int argc, char** argv) {
         originalLua.syncQuestions({q1, q2});
         if (originalLua.liveQuestionCount() != 2 || originalLua.questionPose(2001) != 2)
             return 160;
-        if(originalLua.questionTouch(2001,0,10)!=2 ||
-           originalLua.questionTouch(2001,10,10,true)!=0 ||
-           originalLua.questionTouch(2001,10,10)!=1 ||
-           originalLua.questionPose(2001)!=3)return 164;
+        if (originalLua.questionTouch(2001, 0, 10) != 2 ||
+            originalLua.questionTouch(2001, 10, 10, true) != 0 ||
+            originalLua.questionTouch(2001, 10, 10) != 1 || originalLua.questionPose(2001) != 3)
+            return 164;
         originalLua.closeQuestion(2001);
-        if(originalLua.questionPose(2001)!=2 ||
-           originalLua.questionTouch(2002,0,10)!=3)return 165;
+        if (originalLua.questionPose(2001) != 2 || originalLua.questionTouch(2002, 0, 10) != 3)
+            return 165;
         originalLua.closeQuestion(2002);
         q1.state = 2;
         q2.state = 4;
@@ -108,8 +108,9 @@ int main(int argc, char** argv) {
         originalLua.syncQuestions({q1, q2});
         if (originalLua.questionPose(2001) != 4)
             return 162;
-        if(originalLua.questionTouch(2002,0,10,true)!=0 ||
-           originalLua.questionTouch(2002,0,10)!=4)return 166;
+        if (originalLua.questionTouch(2002, 0, 10, true) != 0 ||
+            originalLua.questionTouch(2002, 0, 10) != 4)
+            return 166;
         originalLua.closeQuestion(2002);
         if (originalLua.settleQuestion(2001, 4, true) != 7 ||
             originalLua.settleQuestion(2002, 5, false) != 4 || originalLua.liveQuestionCount() != 0)

@@ -28,7 +28,8 @@ namespace game {
         std::optional<int> questionPose(std::uint64_t id);
         size_t liveQuestionCount() const;
         // 0 ignored, 1 question, 2 insufficient rubies, 3 story, 4 answer.
-        std::optional<int> questionTouch(std::uint64_t id,int rubies,int cost,bool locked=false);
+        std::optional<int> questionTouch(std::uint64_t id, int rubies, int cost,
+                                         bool locked = false);
         void closeQuestion(std::uint64_t id);
         size_t compiledScripts() const;
         const std::vector<std::string>& diagnostics() const;
