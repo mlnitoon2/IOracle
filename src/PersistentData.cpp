@@ -6,12 +6,8 @@ void PersistentData::unload() {}
 void PersistentData::setSelectedEntity(game::objects::PersonObject* entity) {
     selectedEntity_ = entity;
 }
-int PersistentData::questionSize() {
-    return static_cast<int>(questions_.size());
-}
-void PersistentData::pushQuestion(int id) {
-    questions_.push_back(id);
-}
+int PersistentData::questionSize() { return static_cast<int>(questions_.size()); }
+void PersistentData::pushQuestion(int id) { questions_.push_back(id); }
 void PersistentData::removeQuestionID(int id) {
     auto it = std::find(questions_.begin(), questions_.end(), id);
     if (it != questions_.end()) {
@@ -21,11 +17,10 @@ void PersistentData::removeQuestionID(int id) {
 }
 int PersistentData::popQuestionID() {
     // Original reads the first element without checking size.
-    if (questions_.empty()) throw std::out_of_range("No active questions");
+    if (questions_.empty())
+        throw std::out_of_range("No active questions");
     int id = questions_.front();
     removeQuestionID(id);
     return id;
 }
-void PersistentData::pushSurveyQuestion(int id) {
-    surveyQuestions_.push_back(id);
-}
+void PersistentData::pushSurveyQuestion(int id) { surveyQuestions_.push_back(id); }

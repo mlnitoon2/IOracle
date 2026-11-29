@@ -6,7 +6,7 @@
 
 namespace game {
     class GameWorldContext {
-    public:
+      public:
         void stopSpawning();
         void checkForNewQuestions();
         bool outOfStuffToDo();
@@ -18,11 +18,12 @@ namespace game {
         bool spawning() const { return spawning_; }
         // Portable adapter for the PersonObject state field at original offset 0x1d8.
         void setPersonStates(std::vector<int> states);
-    private:
+
+      private:
         bool spawning_ = false;
         std::vector<objects::PersonObject> people_;
         PersistentData data_;
         tools::ToolBox toolBox_;
-        bool questionsAvailable_=false;
+        bool questionsAvailable_ = false;
     };
-}
+} // namespace game

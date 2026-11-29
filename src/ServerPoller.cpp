@@ -5,10 +5,12 @@
 namespace game {
     ServerPoller::ServerPoller(Clock clock, Request request)
         : clock_(std::move(clock)), request_(std::move(request)) {
-        if (!clock_ || !request_) throw std::invalid_argument("Missing polling adapter");
+        if (!clock_ || !request_)
+            throw std::invalid_argument("Missing polling adapter");
     }
     void ServerPoller::tick(float) {
-        if (!enabled_) return;
+        if (!enabled_)
+            return;
         const auto now = clock_();
         if (now >= nextQuestions_) {
             nextQuestions_ = now + 21600;
@@ -30,11 +32,15 @@ namespace game {
     void ServerPoller::pollPlantInfo() { request_(Resource::PlantInfo); }
     std::string_view ServerPoller::endpoint(Resource resource) {
         switch (resource) {
-            case Resource::Questions: return "activequestions.php";
-            case Resource::Answers: return "answers.php";
-            case Resource::Settings: return "settings.php";
-            case Resource::PlantInfo: return "plantinfo.php";
+        case Resource::Questions:
+            return "activequestions.php";
+        case Resource::Answers:
+            return "answers.php";
+        case Resource::Settings:
+            return "settings.php";
+        case Resource::PlantInfo:
+            return "plantinfo.php";
         }
         throw std::invalid_argument("Unknown poll resource");
     }
-}
+} // namespace game

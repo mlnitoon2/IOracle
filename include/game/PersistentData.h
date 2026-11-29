@@ -1,11 +1,13 @@
 #pragma once
 #include <vector>
 
-namespace game::objects { class PersonObject; }
+namespace game::objects {
+    class PersonObject;
+}
 
 // Original class is in the global namespace. Portable partial layout, not ARM ABI.
 class PersistentData {
-public:
+  public:
     void unload();
     void setSelectedEntity(game::objects::PersonObject* entity);
     int questionSize();
@@ -14,7 +16,7 @@ public:
     int popQuestionID();
     void pushSurveyQuestion(int id);
 
-private:
+  private:
     game::objects::PersonObject* selectedEntity_ = nullptr;
     std::vector<int> questions_;
     std::vector<int> surveyQuestions_;

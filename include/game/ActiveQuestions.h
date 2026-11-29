@@ -10,12 +10,13 @@ namespace game {
         void onExpired(const std::function<void(int)>& emit);
     };
     class ActiveQuestionList {
-    public:
+      public:
         using Expired = std::function<void(int)>;
-        void pushNewQuestion(int id,float seconds);
-        void tick(float dt,const Expired& emit);
+        void pushNewQuestion(int id, float seconds);
+        void tick(float dt, const Expired& emit);
         const auto& questions() const { return questions_; }
-    private:
+
+      private:
         std::vector<ActiveQuestion> questions_;
     };
-}
+} // namespace game
