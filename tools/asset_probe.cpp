@@ -42,25 +42,33 @@ int main(int argc, char** argv) {
             if (!story || *story != coupled)
                 return 147;
         }
-        game::objects::PersonObject::Visual a,b;
-        a.runtimeID=1001;b.runtimeID=1002;
-        a.newbornAge=0;b.newbornAge=-1;
-        originalLua.syncFollowers({a,b});
-        if(originalLua.liveFollowerCount()!=2 || originalLua.liveFollowerStory(a.runtimeID,false))
+        game::objects::PersonObject::Visual a, b;
+        a.runtimeID = 1001;
+        b.runtimeID = 1002;
+        a.newbornAge = 0;
+        b.newbornAge = -1;
+        originalLua.syncFollowers({a, b});
+        if (originalLua.liveFollowerCount() != 2 ||
+            originalLua.liveFollowerStory(a.runtimeID, false))
             return 150;
-        auto story=originalLua.liveFollowerStory(b.runtimeID,true);
-        if(!story||!*story)return 151;
-        a.newbornAge=60;
-        originalLua.syncFollowers({a,b});
-        story=originalLua.liveFollowerStory(a.runtimeID,false);
-        if(!story||*story)return 152;
-        story=originalLua.liveFollowerStory(b.runtimeID,false);
-        if(!story||*story)return 153;
+        auto story = originalLua.liveFollowerStory(b.runtimeID, true);
+        if (!story || !*story)
+            return 151;
+        a.newbornAge = 60;
+        originalLua.syncFollowers({a, b});
+        story = originalLua.liveFollowerStory(a.runtimeID, false);
+        if (!story || *story)
+            return 152;
+        story = originalLua.liveFollowerStory(b.runtimeID, false);
+        if (!story || *story)
+            return 153;
         originalLua.syncFollowers({a});
-        if(originalLua.liveFollowerCount()!=1||originalLua.liveFollowerStory(b.runtimeID,true))
+        if (originalLua.liveFollowerCount() != 1 ||
+            originalLua.liveFollowerStory(b.runtimeID, true))
             return 154;
         originalLua.syncFollowers({});
-        if(originalLua.liveFollowerCount()!=0)return 155;
+        if (originalLua.liveFollowerCount() != 0)
+            return 155;
         std::cout << "Original live follower coroutine lifecycle passed\n";
         std::cout << "Original follower story/couplestory coroutines passed\n";
         std::cout << "Original Lua editor commands: " << recoveredEditor

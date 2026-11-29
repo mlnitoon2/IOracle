@@ -21,7 +21,7 @@ namespace game {
         std::optional<bool> followerStory(bool coupled);
         // Keep original follower coroutines alive while their native entity exists.
         void syncFollowers(const std::vector<objects::PersonObject::Visual>& followers);
-        std::optional<bool> liveFollowerStory(std::uint64_t id,bool coupled);
+        std::optional<bool> liveFollowerStory(std::uint64_t id, bool coupled);
         size_t liveFollowerCount() const;
         size_t compiledScripts() const;
         const std::vector<std::string>& diagnostics() const;

@@ -212,8 +212,8 @@ function _ioracleLiveDrop(id) live[id]=nil end
         std::string start, stop;
         std::map<int, std::string> editor;
         bool entityScriptsReady = false;
-        std::map<std::uint64_t,bool> liveFollowers;
-        std::array<float,3> sproutDuration{0,0,0};
+        std::map<std::uint64_t, bool> liveFollowers;
+        std::array<float, 3> sproutDuration{0, 0, 0};
         std::vector<std::pair<std::string, std::string>> navigation;
         size_t compiled = 0;
         std::vector<std::string> errors;
@@ -267,10 +267,12 @@ function _ioracleLiveDrop(id) live[id]=nil end
                 for (const auto* name : {"questioner.lua", "follower.lua", "killFollower.lua"})
                     lua.run(readScript(root / "scripts" / name));
                 lua.run(entityBridge);
-                const std::array<const char*,3> lists{"animlist.xml","player_02_animlist.xml","player_03_animlist.xml"};
-                for(size_t i=0;i<lists.size();++i) {
-                    auto list=sys::res::LegacySpriteAnimationList::load(root,root/"sprite_sheet_anim"/lists[i]);
-                    sproutDuration[i]=list.animations.at("SPROUT").duration();
+                const std::array<const char*, 3> lists{"animlist.xml", "player_02_animlist.xml",
+                                                       "player_03_animlist.xml"};
+                for (size_t i = 0; i < lists.size(); ++i) {
+                    auto list = sys::res::LegacySpriteAnimationList::load(
+                        root, root / "sprite_sheet_anim" / lists[i]);
+                    sproutDuration[i] = list.animations.at("SPROUT").duration();
                 }
                 entityScriptsReady = true;
             } catch (const std::exception& e) {
@@ -351,41 +353,48 @@ function _ioracleLiveDrop(id) live[id]=nil end
         }
         void syncFollowers(const std::vector<objects::PersonObject::Visual>& followers) {
 #ifdef HYDRA_HAS_LUA
-            if(!entityScriptsReady)return;
+            if (!entityScriptsReady)
+                return;
             std::set<std::uint64_t> seen;
-            for(const auto& p:followers) {
-                if(p.runtimeID==0 || p.question>=0 || p.state!=0)continue;
+            for (const auto& p : followers) {
+                if (p.runtimeID == 0 || p.question >= 0 || p.state != 0)
+                    continue;
                 seen.insert(p.runtimeID);
-                const size_t level=p.denomination>=100?2:p.denomination>=10?1:0;
-                const bool grown=p.newbornAge<0 || p.newbornAge>=sproutDuration[level];
-                auto id=std::to_string(p.runtimeID);
-                auto it=liveFollowers.find(p.runtimeID);
-                if(it==liveFollowers.end()) {
-                    lua.run("_ioracleRunEntity(1,true,false,true,"+id+
-                            (grown?",true)":",false)"));
-                    liveFollowers.emplace(p.runtimeID,grown);
-                } else if(grown&&!it->second) {
-                    lua.run("_ioracleLiveFinish("+id+")");
-                    it->second=true;
+                const size_t level = p.denomination >= 100 ? 2 : p.denomination >= 10 ? 1 : 0;
+                const bool grown = p.newbornAge < 0 || p.newbornAge >= sproutDuration[level];
+                auto id = std::to_string(p.runtimeID);
+                auto it = liveFollowers.find(p.runtimeID);
+                if (it == liveFollowers.end()) {
+                    lua.run("_ioracleRunEntity(1,true,false,true," + id +
+                            (grown ? ",true)" : ",false)"));
+                    liveFollowers.emplace(p.runtimeID, grown);
+                } else if (grown && !it->second) {
+                    lua.run("_ioracleLiveFinish(" + id + ")");
+                    it->second = true;
                 }
             }
-            for(auto it=liveFollowers.begin();it!=liveFollowers.end();) {
-                if(seen.count(it->first)){++it;continue;}
-                lua.run("_ioracleLiveDrop("+std::to_string(it->first)+")");
-                it=liveFollowers.erase(it);
+            for (auto it = liveFollowers.begin(); it != liveFollowers.end();) {
+                if (seen.count(it->first)) {
+                    ++it;
+                    continue;
+                }
+                lua.run("_ioracleLiveDrop(" + std::to_string(it->first) + ")");
+                it = liveFollowers.erase(it);
             }
 #else
             (void)followers;
 #endif
         }
-        std::optional<bool> liveFollowerStory(std::uint64_t id,bool coupled) {
+        std::optional<bool> liveFollowerStory(std::uint64_t id, bool coupled) {
 #ifdef HYDRA_HAS_LUA
-            auto it=liveFollowers.find(id);
-            if(it==liveFollowers.end()||!it->second)return std::nullopt;
-            lua.run("_ioracleStory=_ioracleLiveTouch("+std::to_string(id)+
-                    (coupled?",true)":",false)"));
-            auto value=lua.evaluate("_ioracleStory",menu.root());
-            if(value==0||value==1)return value==1;
+            auto it = liveFollowers.find(id);
+            if (it == liveFollowers.end() || !it->second)
+                return std::nullopt;
+            lua.run("_ioracleStory=_ioracleLiveTouch(" + std::to_string(id) +
+                    (coupled ? ",true)" : ",false)"));
+            auto value = lua.evaluate("_ioracleStory", menu.root());
+            if (value == 0 || value == 1)
+                return value == 1;
 #else
             (void)id;
             (void)coupled;
@@ -422,8 +431,8 @@ function _ioracleLiveDrop(id) live[id]=nil end
     void OriginalLua::syncFollowers(const std::vector<objects::PersonObject::Visual>& followers) {
         impl_->syncFollowers(followers);
     }
-    std::optional<bool> OriginalLua::liveFollowerStory(std::uint64_t id,bool coupled) {
-        return impl_->liveFollowerStory(id,coupled);
+    std::optional<bool> OriginalLua::liveFollowerStory(std::uint64_t id, bool coupled) {
+        return impl_->liveFollowerStory(id, coupled);
     }
     size_t OriginalLua::liveFollowerCount() const { return impl_->liveFollowers.size(); }
     size_t OriginalLua::compiledScripts() const { return impl_->compiled; }
