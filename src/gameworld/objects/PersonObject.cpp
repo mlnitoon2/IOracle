@@ -64,7 +64,8 @@ namespace game::objects {
                 newbornAge_,
                 animationAge_,
                 facing_,
-                runtimeID_, storyPose_};
+                runtimeID_,
+                storyPose_};
     }
     void PersonObject::getMove() {
         dx_ = dy_ = 0;
@@ -97,7 +98,8 @@ namespace game::objects {
         if (newbornAge_ >= 0)
             newbornAge_ = std::min(60.f, newbornAge_ + delta);
         wait_ = std::max(0.f, wait_ - delta);
-        if (storyPose_ || followerState_ == QUESTION_WAITING || followerState_ == EXCLAMATION_WAITING) {
+        if (storyPose_ || followerState_ == QUESTION_WAITING ||
+            followerState_ == EXCLAMATION_WAITING) {
             dx_ = dy_ = 0;
             updateAnimation(delta);
             return;

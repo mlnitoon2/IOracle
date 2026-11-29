@@ -556,7 +556,7 @@ extern "C" JNIEXPORT jint JNICALL Java_com_bigbluebubble_ioracle_OracleActivity_
         if (action == -2 || action == 137) {
             std::lock_guard<std::mutex> lock(networkMutex);
             gameWorld.objects().endFollowerStory();
-            if(action==-2) {
+            if (action == -2) {
                 selectedQuestion.reset();
                 world->dismissPanel();
             }
@@ -881,7 +881,7 @@ extern "C" JNIEXPORT jboolean JNICALL Java_com_bigbluebubble_ioracle_OracleActiv
             artwork != "gfx/menus/help_screen_03" && artwork != "store" && artwork != "story" &&
             !plantArt)
             artwork.clear();
-        if(artwork!="story") {
+        if (artwork != "story") {
             std::lock_guard<std::mutex> lock(networkMutex);
             gameWorld.objects().endFollowerStory();
         }

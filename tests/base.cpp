@@ -620,17 +620,19 @@ int main() {
     if (animated->visual().animationAge != 0)
         return 145;
     ObjectContainer storyWorld;
-    auto* storyA=storyWorld.addFollower(category,1,0,"Story A","",0);
-    auto* storyB=storyWorld.addFollower(category,1,0,"Story B","",0);
+    auto* storyA = storyWorld.addFollower(category, 1, 0, "Story A", "", 0);
+    auto* storyB = storyWorld.addFollower(category, 1, 0, "Story B", "", 0);
     storyWorld.refreshRelationships();
     storyWorld.moveFollowers(.1f);
-    if(!storyWorld.beginFollowerStory(storyA->visual().runtimeID))return 156;
-    const auto old=storyA->visual();
+    if (!storyWorld.beginFollowerStory(storyA->visual().runtimeID))
+        return 156;
+    const auto old = storyA->visual();
     storyWorld.moveFollowers(1.f);
-    if(!storyA->visual().storyPose || !storyB->visual().storyPose ||
-       storyA->visual().x!=old.x || storyA->visual().y!=old.y ||
-       storyA->visual().dx!=0 || storyA->visual().dy!=0)return 157;
+    if (!storyA->visual().storyPose || !storyB->visual().storyPose || storyA->visual().x != old.x ||
+        storyA->visual().y != old.y || storyA->visual().dx != 0 || storyA->visual().dy != 0)
+        return 157;
     storyWorld.endFollowerStory();
-    if(storyA->visual().storyPose || storyB->visual().storyPose)return 158;
+    if (storyA->visual().storyPose || storyB->visual().storyPose)
+        return 158;
     return 0;
 }

@@ -533,28 +533,28 @@ namespace game::objects {
     }
     bool ObjectContainer::beginFollowerStory(std::uint64_t id) {
         endFollowerStory();
-        for(auto& p:people_) {
-            if(p->runtimeID_!=id || p->markedForDelete_ || p->questionID_>=0 || p->merging_)
+        for (auto& p : people_) {
+            if (p->runtimeID_ != id || p->markedForDelete_ || p->questionID_ >= 0 || p->merging_)
                 continue;
-            auto hold=[](PersonObject& person) {
-                person.storyPose_=true;
+            auto hold = [](PersonObject& person) {
+                person.storyPose_ = true;
                 person.path_.clear();
-                person.dx_=person.dy_=0;
-                person.animationAge_=0;
+                person.dx_ = person.dy_ = 0;
+                person.animationAge_ = 0;
             };
             hold(*p);
-            if(p->soulMate_ && !p->soulMate_->markedForDelete_ && !p->soulMate_->merging_)
+            if (p->soulMate_ && !p->soulMate_->markedForDelete_ && !p->soulMate_->merging_)
                 hold(*p->soulMate_);
             return true;
         }
         return false;
     }
     void ObjectContainer::endFollowerStory() {
-        for(auto& p:people_)
-            if(p->storyPose_) {
-                p->storyPose_=false;
-                p->wait_=0;
-                p->animationAge_=0;
+        for (auto& p : people_)
+            if (p->storyPose_) {
+                p->storyPose_ = false;
+                p->wait_ = 0;
+                p->animationAge_ = 0;
             }
     }
     void ObjectContainer::refreshRelationships() {
@@ -563,8 +563,9 @@ namespace game::objects {
         std::map<int, PersonObject*> waiting;
         for (auto& owner : people_) {
             auto* person = owner.get();
-            if (person->markedForDelete_ || person->storyPose_ || person->questionID_ != -1 || person->denomSize_ != 1 ||
-                person->field1dc_ != 0 || person->movementTarget_ || person->soulMate_)
+            if (person->markedForDelete_ || person->storyPose_ || person->questionID_ != -1 ||
+                person->denomSize_ != 1 || person->field1dc_ != 0 || person->movementTarget_ ||
+                person->soulMate_)
                 continue;
             auto [it, inserted] = waiting.emplace(person->category_, person);
             if (!inserted) {
