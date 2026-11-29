@@ -173,7 +173,7 @@ end
         std::string start, stop;
         std::map<int, std::string> editor;
         bool entityScriptsReady = false;
-        std::vector<std::pair<std::string,std::string>> navigation;
+        std::vector<std::pair<std::string, std::string>> navigation;
         size_t compiled = 0;
         std::vector<std::string> errors;
 
@@ -188,8 +188,8 @@ end
             menu.load(sys::res::parseXML("<menu name='ioracle_game_bridge'/>"));
             // The recovered editor exit explicitly pops the editor and pushes HUD.
             // Capture navigation so the native host can apply the equivalent once.
-            menu.navigate=[this](const std::string& operation,const std::string& name){
-                navigation.emplace_back(operation,name);
+            menu.navigate = [this](const std::string& operation, const std::string& name) {
+                navigation.emplace_back(operation, name);
             };
             lua.run("game = {}; _ioracleSpawnCommand = 0;"
                     "function game:startSpawning() _ioracleSpawnCommand = 1 end;"
@@ -261,10 +261,12 @@ end
             lua.run("_ioracleEditorCommand=-99");
             lua.run(it->second);
             auto value = lua.evaluate("_ioracleEditorCommand", menu.root());
-            if (mode==-1 && (navigation.size()!=2 || navigation[0].first!="popMenu" ||
-                            navigation[1]!=std::make_pair(std::string("pushMenu"),std::string("hud"))))
+            if (mode == -1 &&
+                (navigation.size() != 2 || navigation[0].first != "popMenu" ||
+                 navigation[1] != std::make_pair(std::string("pushMenu"), std::string("hud"))))
                 return std::nullopt;
-            if (mode!=-1 && !navigation.empty())return std::nullopt;
+            if (mode != -1 && !navigation.empty())
+                return std::nullopt;
             if (value == mode)
                 return mode;
 #else
