@@ -1,6 +1,8 @@
 #pragma once
 #include "sys/gfx/Gfx.h"
 #include "sys/res/LegacySpriteAnimation.h"
+#include "sys/menu_redux/MenuRuntime.h"
+#include "game/XMLToSQL.h"
 #include <filesystem>
 
 namespace game {
@@ -9,7 +11,8 @@ namespace game {
       public:
         void load(const std::filesystem::path& root);
         void tick(float seconds);
-        const sys::gfx::Image& frame();
+        const sys::gfx::Image& frame(const Question* question = nullptr);
+        int touch(float x, float y, int phase);
 
       private:
         struct Atlas {
@@ -24,5 +27,9 @@ namespace game {
         sys::gfx::Image frame_, terrain_;
         sys::gfx::GfxManager graphics_;
         float time_ = 0;
+        std::filesystem::path root_;
+        std::unique_ptr<sys::menu_redux::MenuRuntime> menu_;
+        std::shared_ptr<sys::gfx::Image> menuImage_;
+        int menuQuestion_ = -1, menuAction_ = -1;
     };
 } // namespace game

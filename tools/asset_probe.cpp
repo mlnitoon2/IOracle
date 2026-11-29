@@ -74,6 +74,15 @@ int main(int argc, char** argv) {
         if (!changed)
             return 9;
         std::cout << "Original store: 22 items; world preview animates\n";
+        game::Question question{123,1,0,2000000000,"Will the original font render?",{{1,"Yes"},{2,"No"}}};
+        auto menuFrame=world.frame(&question).pixels;
+        if(menuFrame.empty())return 10;
+        world.touch(320,340,0);
+        if(world.touch(320,340,1)!=1)return 11;
+        world.touch(320,875,0);
+        if(world.touch(320,875,1)!=-2)return 12;
+        world.frame();
+        std::cout<<"Original bitmap-font question panel and native hit testing passed\n";
         return 0;
     } catch (const std::exception& e) {
         std::cerr << e.what() << '\n';

@@ -18,3 +18,6 @@ ARMv7 STABS entries record game/src/gameworld/GameWorldContext.cpp, game/src/gam
 | game::GameWorldContext::outOfStuffToDo() | 0x19d7b8 | tests question availability and waiting follower counts; unlocks story when all zero |
 
 Portable helper names (clock injection, adapters, Protocol, WorldPreview, AndroidGame, HTTP probes) are explicitly new code, not original methods or source filenames. PersonObject is a partial portable representation, not a reconstructed complete inheritance chain, and enum names for unknown values are deliberately not invented. Hydra store reader uses a portable sys::store namespace; the original serialized StoreData class is global. Original ABI compatibility is not claimed.
+
+## Pass 8
+No new source files were introduced. Existing WorldPreview and AndroidGame adapters gained only the methods needed to open and hit-test a native question panel. It uses the original question.xml / template_question_archive box and font choices through existing Hydra MenuRuntime; explicit portable layout replaces still-unbound Lua. The old native Box format is implemented inside existing Hydra GfxBox, leaving newer NineSlice resources unchanged. Native selection and answer touch are not claimed as original method names.
