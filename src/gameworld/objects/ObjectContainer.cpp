@@ -567,7 +567,7 @@ namespace game::objects {
                 for (auto& p : people_) {
                     if (!p->markedForDelete_ && p->category_ == category &&
                         p->denomSize_ == denom && p->questionID_ == -1 && !p->movementTarget_ &&
-                        !p->soulMate_)
+                        !p->soulMate_ && p->field1dc_ == 0)
                         group[count++] = p.get();
                     if (count == group.size())
                         break;

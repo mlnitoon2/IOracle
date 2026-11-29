@@ -225,8 +225,8 @@ extern "C" JNIEXPORT void JNICALL Java_com_bigbluebubble_ioracle_OracleActivity_
             world->updateWorld(land, plants, paths);
             world->updateHUD(population, balance, questionIDs, resultIDs, capacity);
             world->updateFollowers(std::move(followers));
-            world->resize(w, h);
             world->tick(dt);
+            world->resize(w, h);
             const auto& image = world->frame(selectedQuestion ? &*selectedQuestion : nullptr,
                                              selectedAnswer, followerSprites);
             // A JNI menu-open handler can compose before nativeDraw.

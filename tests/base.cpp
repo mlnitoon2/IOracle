@@ -606,5 +606,18 @@ int main() {
         return 142;
     } catch (const std::invalid_argument&) {
     }
+    auto* animated=wander.addFollower(category,1,0,"Animated","",0);
+    wander.moveFollowers(.1f);
+    animated->setFollowerState(EXCLAMATION_WAITING);
+    wander.moveFollowers(.1f);
+    if(animated->visual().dx!=0 || animated->visual().dy!=0 ||
+       animated->visual().animationAge!=0)
+        return 143;
+    wander.moveFollowers(.2f);
+    if(animated->visual().animationAge<=0)
+        return 144;
+    animated->setFollowerState(static_cast<FOLLOWER_STATES>(0));
+    if(animated->visual().animationAge!=0)
+        return 145;
     return 0;
 }

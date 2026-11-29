@@ -33,6 +33,8 @@ namespace game::objects {
             int birth = 0, relationship = 0;
             std::int64_t anniversary = 0;
             float newbornAge = -1;
+            float animationAge = -1;
+            int facing = 0;
         };
         Visual visual() const;
         bool deleted() const { return markedForDelete_; }
@@ -63,6 +65,10 @@ namespace game::objects {
             birthTime_ = 0, field1dc_ = 0;
         std::int64_t anniversary_ = 0;
         float newbornAge_ = -1;
+        // Portable animation state, separate from unrecovered original enum values.
+        float animationAge_ = 0;
+        int animationState_ = 0, facing_ = 0;
+        void updateAnimation(float delta);
         bool markedForDelete_ = false, questionMark_ = false, exclamationMark_ = false;
         std::array<unsigned char, 3> color_{117, 140, 255};
         std::list<Pathfinder2D::Pos> path_;

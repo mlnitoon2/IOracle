@@ -323,6 +323,11 @@ namespace game {
         for (int id : questionIDs_)
             questionAge_.emplace(id, 0);
     }
+    void WorldPreview::focusWorldPoint(float x,float y) {
+        const auto center=camera_.position();
+        float z=camera_.zoom()/.75f;
+        if(z>0)camera_.centerCam({center.x+(x-160)/z,center.y+(y-240)/z});
+    }
     void WorldPreview::resolveAnimation(int id, bool correct) {
         auto it = std::find(resultIDs_.begin(), resultIDs_.end(), id);
         if (it == resultIDs_.end())
@@ -336,6 +341,8 @@ namespace game {
         resolutionPosition_ = {center.x + (x - 160) / z,
                                center.y + (y + 25 * landScale_ - 240) / z};
         resolutionCorrect_ = correct;
+        auto delay=animations_.animations.find("DELAY");
+        resolutionDelay_=delay==animations_.animations.end()?0.f:delay->second.duration();
         resolutionTime_ = 0;
     }
     bool WorldPreview::firstQuestionVisible() const {
@@ -406,6 +413,10 @@ namespace game {
         if (std::isfinite(seconds) && seconds > 0)
             time_ = std::fmod(time_ + seconds, 16.f);
         if (std::isfinite(seconds) && seconds > 0) {
+            const auto before=camera_.position();
+            camera_.tick(seconds);
+            const auto after=camera_.position();
+            if(before.x!=after.x || before.y!=after.y) terrainDirty_=true;
             for (auto& entry : questionAge_)
                 entry.second = std::min(60.f, entry.second + seconds);
             if (resolutionTime_ >= 0)
@@ -589,7 +600,7 @@ namespace game {
                 const auto& anim = list.animations.at(name);
                 bool sprout = std::string(name) == "SPROUT";
                 float t = sprout ? (question ? questionAge_[p.question] : p.newbornAge)
-                                 : std::fmod(time_ + p.x * .31f + p.y * .47f,
+                                 : std::fmod(p.animationAge>=0?p.animationAge:time_,
                                              std::max(.01f, anim.duration()));
                 auto* sprite = anim.at(t, !sprout);
                 if (!sprite)
@@ -637,10 +648,13 @@ namespace game {
             }
         }
         if (resolutionTime_ >= 0) {
-            const auto& anim = animations_.animations.at(resolutionCorrect_ ? "BURST" : "EXPLODE");
-            if (resolutionTime_ >= anim.duration())
+            const bool delaying=resolutionTime_<resolutionDelay_;
+            const auto& anim = animations_.animations.at(delaying?"DELAY":
+                                                         resolutionCorrect_?"BURST":"EXPLODE");
+            const float elapsed=delaying?resolutionTime_:resolutionTime_-resolutionDelay_;
+            if (elapsed >= anim.duration())
                 resolutionTime_ = -1;
-            else if (auto* sprite = anim.at(resolutionTime_, false)) {
+            else if (auto* sprite = anim.at(elapsed, false)) {
                 auto center = camera_.position();
                 float z = camera_.zoom() / .75f;
                 float x = 160 + (resolutionPosition_.x - center.x) * z,
@@ -1214,6 +1228,7 @@ namespace game {
                 }
                 if (best) {
                     selectedStory_ = best->person;
+                    focusWorldPoint(best->x,best->y-best->h*.5f);
                     return -6;
                 }
                 // Non-temporary plants open plantstat2, rather than moving.
