@@ -16,6 +16,8 @@ namespace game {
     class WorldPreview {
       public:
         void load(const std::filesystem::path& root);
+        size_t plantAnimationCount() const;
+        size_t animatedPlantCount() const;
         void tick(float seconds);
         void updateHUD(int population, int rubies, const std::vector<int>& questionIDs,
                        const std::vector<int>& resultIDs = {}, int capacity = 100);
@@ -60,6 +62,15 @@ namespace game {
                         std::array<unsigned char, 3> tint = {255, 255, 255}) const;
         };
         Atlas ground_, people_, plants_, buttons_, tree_;
+        struct PlantAnimation {
+            sys::res::LegacySpriteAnimation animation;
+            const Atlas* atlas = nullptr;
+        };
+        std::array<std::optional<PlantAnimation>,12> plantAnimations_;
+        std::map<std::string,Atlas> plantAnimationAtlases_;
+        bool submitPlant(int type,float x,float y,float scale,float priority,
+                         float seconds,unsigned char alpha=255);
+        float plantAnimationTime_=0;
         sys::res::LegacySpriteAnimationList animations_, level2_, level3_;
         std::vector<objects::PersonObject::Visual> followers_;
         bool liveFollowers_ = false;
