@@ -666,7 +666,8 @@ Java_com_bigbluebubble_ioracle_OracleActivity_nativeRubyBalance(JNIEnv*, jclass,
     std::lock_guard<std::mutex> lock(networkMutex);
     displayedRubies = int(amount);
 }
-extern "C" JNIEXPORT jboolean JNICALL Java_com_bigbluebubble_ioracle_OracleActivity_nativeShowPanel(JNIEnv* env,jclass,jstring title,jobjectArray labels,jintArray ids,jstring art) {
+extern "C" JNIEXPORT jboolean JNICALL Java_com_bigbluebubble_ioracle_OracleActivity_nativeShowPanel(
+    JNIEnv* env, jclass, jstring title, jobjectArray labels, jintArray ids, jstring art) {
     if (!world || !labels || !ids)
         return JNI_FALSE;
     try {
@@ -685,8 +686,10 @@ extern "C" JNIEXPORT jboolean JNICALL Java_com_bigbluebubble_ioracle_OracleActiv
         }
         if (env->ExceptionCheck())
             return JNI_FALSE;
-        auto artwork=fromJava(env,art);
-        if(artwork!="gfx/menus/title" && artwork!="gfx/menus/help_screen_01" && artwork!="gfx/menus/help_screen_03")artwork.clear();
+        auto artwork = fromJava(env, art);
+        if (artwork != "gfx/menus/title" && artwork != "gfx/menus/help_screen_01" &&
+            artwork != "gfx/menus/help_screen_03")
+            artwork.clear();
         world->setPanelArt(std::move(artwork));
         world->frame(&panel);
         selectedQuestion = std::move(panel);
@@ -720,6 +723,8 @@ Java_com_bigbluebubble_ioracle_OracleActivity_nativeResolveAnimation(JNIEnv*, jc
 }
 
 extern "C" JNIEXPORT jboolean JNICALL
-Java_com_bigbluebubble_ioracle_OracleActivity_nativeIsReady(JNIEnv*,jclass) {
-    return world && worldReady.load() && startup && startup->phase()==iOracleStartup::Phase::Ready ? JNI_TRUE:JNI_FALSE;
+Java_com_bigbluebubble_ioracle_OracleActivity_nativeIsReady(JNIEnv*, jclass) {
+    return world && worldReady.load() && startup && startup->phase() == iOracleStartup::Phase::Ready
+               ? JNI_TRUE
+               : JNI_FALSE;
 }

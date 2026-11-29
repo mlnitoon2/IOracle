@@ -22,7 +22,7 @@ namespace game {
         void resolveAnimation(int id, bool correct);
         void resize(int surfaceWidth, int surfaceHeight);
         void zoom(float factor);
-        void setPanelArt(std::string art) { panelArt_=std::move(art); }
+        void setPanelArt(std::string art) { panelArt_ = std::move(art); }
         void updateWorld(const std::set<std::pair<int, int>>& land,
                          const std::vector<PersistentData::PlantState>& plants);
         const sys::gfx::Image& frame(const Question* question = nullptr, int answer = -1,
