@@ -39,7 +39,7 @@ jobs:
             echo "::error::Main moved; use the latest build."
             exit 1
           fi
-          git add -u -- '*.cpp' '*.cc' '*.cxx' '*.h' '*.hpp' '*.hh' '*.c'
+          git add -u
           if ! git diff --cached --quiet; then
             git config user.name 'github-actions[bot]'
             git config user.email '41898282+github-actions[bot]@users.noreply.github.com'

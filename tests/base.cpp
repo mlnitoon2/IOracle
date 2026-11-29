@@ -25,5 +25,23 @@ int main() {
     if (!world.spawning() || world.questionWaiting()!=3 || world.exclamationWaiting()!=2) return 7;
     world.stopSpawning(); world.setPersonStates({});
     if (world.spawning() || world.questionWaiting() || world.exclamationWaiting()) return 8;
+    std::int64_t clock=100;
+    game::tools::ToolBox toolbox([&]{return clock;});
+    toolbox.calibrateTime(500);
+    clock+=20;
+    if(toolbox.getLocalTime()!=120 || toolbox.getServerTime()!=520)return 9;
+    game::objects::PersonObject a,partner;
+    partner.setName("Partner");
+    a.setSoulMatePtr(&partner);
+    if(a.getSoulMatePtr()!=&partner || a.partnerName()!="Partner")return 10;
+    a.setFollowerState(game::objects::QUESTION_WAITING);
+    if(!a.touchEnabled() || a.getFollowerState()!=game::objects::QUESTION_WAITING)return 11;
+    world.persistentData().pushQuestion(12);
+    world.checkForNewQuestions();
+    if(world.outOfStuffToDo())return 12;
+    world.persistentData().removeQuestionID(12);
+    world.checkForNewQuestions();
+    world.toolBox().setStoryLock(true);
+    if(!world.outOfStuffToDo() || world.toolBox().storyLocked())return 13;
     return 0;
 }

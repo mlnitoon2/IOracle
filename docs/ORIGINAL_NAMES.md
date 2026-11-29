@@ -1,0 +1,20 @@
+# Original names and source layout
+
+ARMv7 STABS entries record game/src/gameworld/GameWorldContext.cpp, game/src/gameworld/objects/PersonObject.cpp, game/src/gameworld/tools/ToolBox.cpp and game/src/ActiveQuestions.cpp. New reconstructed source follows those basenames and relative directories. Original namespaces game::objects and game::tools are retained. The original file layout is not the recovered original source code.
+
+| Original symbol | ARMv7 address | Reconstructed behavior |
+|---|---|---|
+| game::tools::ToolBox::setCameraTopLeft(float,float) | 0x1b5088 | writes camera coordinates |
+| game::tools::ToolBox::calibrateTime(int) | 0x1b5354 | captures local and server timestamps |
+| game::tools::ToolBox::getLocalTime() | 0x1b5370 | local Unix time |
+| game::tools::ToolBox::getServerTime() | 0x1b5384 | local now - local calibration + server calibration |
+| game::tools::ToolBox::setStoryLock(bool) | 0x1b531c | stores flag and emits update (portable callback) |
+| game::objects::PersonObject::setRelationshipStatus(RELATIONSHIP_STATUS) | 0x1b0e58 | writes state and clears byte +0x18c |
+| game::objects::PersonObject::getSoulMatePtr() | 0x1b0e64 | returns pointer |
+| game::objects::PersonObject::setMovementState(ENTITY_MOVEMENT_STATES) | 0x1b0e6c | writes movement state |
+| game::objects::PersonObject::setSoulMatePtr(PersonObject*) | 0x1b0e74 | assigns pointer, copies non-null partner name, clears byte +0x18c |
+| game::objects::PersonObject::setFollowerState(FOLLOWER_STATES) | 0x1b0f3c | sets state and enables touch |
+| game::GameWorldContext::checkForNewQuestions() | 0x19db5c | tests PersistentData question size |
+| game::GameWorldContext::outOfStuffToDo() | 0x19d7b8 | tests question availability and waiting follower counts; unlocks story when all zero |
+
+Portable helper names (clock injection, adapters, Protocol, WorldPreview, AndroidGame, HTTP probes) are explicitly new code, not original methods or source filenames. PersonObject is a partial portable representation, not a reconstructed complete inheritance chain, and enum names for unknown values are deliberately not invented. Hydra store reader uses a portable sys::store namespace; the original serialized StoreData class is global. Original ABI compatibility is not claimed.

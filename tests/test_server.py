@@ -1,5 +1,7 @@
 import pathlib
 import hashlib
+from urllib.parse import urlencode
+import re
 import tempfile
 import threading
 import unittest
@@ -44,6 +46,30 @@ class ServerTest(unittest.TestCase):
                     with self.assertRaises(HTTPError) as failure:
                         fetch("rewards.php","udid=test")
                     self.assertEqual(failure.exception.code,501)
+                    with urlopen(base+"admin",timeout=5) as reply:
+                        page=reply.read().decode()
+                    token=re.search(r'name="csrf" value="([^"]+)"',page).group(1)
+                    def admin(**values):
+                        data=urlencode(dict(csrf=token,**values)).encode()
+                        with urlopen(Request(base+"admin",data=data),timeout=5) as reply:
+                            return reply.read().decode()
+                    self.assertIn("Admin",admin(action="create",question="<Test & question>",a1="A",a2="B",hours=1))
+                    question=fetch("activequestions.php").findall("q")[-1]
+                    self.assertEqual(question.get("q"),"<Test & question>")
+                    qid=question.get("i")
+                    self.assertIn("&lt;Test &amp; question&gt;",admin(action="resolve",qid=qid,answer=2,source="Local"))
+                    self.assertEqual(fetch("answers.php",qid+"=answer").find("answer").get("answerID"),"2")
+                    self.assertNotIn(qid,[q.get("i") for q in fetch("activequestions.php").findall("q")])
+                    admin(action="approve",submission=1)
+                    self.assertTrue(any(q.get("q")=="Q" for q in fetch("activequestions.php").findall("q")))
+                    admin(action="settings",ShowAds=0,QuestionCost=20,PercentSpawnCap=100,LoveFactorDenom=1)
+                    self.assertEqual(float(next(x.get("v") for x in fetch("settings.php") if x.get("d")=="QuestionCost")),20)
+                    with self.assertRaises(HTTPError) as bad:
+                        urlopen(Request(base+"admin",data=b"csrf=bad&action=create"),timeout=5)
+                    self.assertEqual(bad.exception.code,403)
+                    with self.assertRaises(HTTPError) as remote:
+                        urlopen(Request(base+"admin",headers={"Host":"example.invalid"}),timeout=5)
+                    self.assertEqual(remote.exception.code,403)
                 finally:
                     server.shutdown()
                     thread.join()

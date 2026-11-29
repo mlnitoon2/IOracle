@@ -1,10 +1,17 @@
 #pragma once
 #include <vector>
+#include "game/gameworld/objects/PersonObject.h"
+#include "game/gameworld/tools/ToolBox.h"
+#include "game/PersistentData.h"
 
 namespace game {
     class GameWorldContext {
     public:
         void stopSpawning();
+        void checkForNewQuestions();
+        bool outOfStuffToDo();
+        PersistentData& persistentData() { return data_; }
+        tools::ToolBox& toolBox() { return toolBox_; }
         void startSpawning();
         int questionWaiting();
         int exclamationWaiting();
@@ -13,6 +20,9 @@ namespace game {
         void setPersonStates(std::vector<int> states);
     private:
         bool spawning_ = false;
-        std::vector<int> personStates_;
+        std::vector<objects::PersonObject> people_;
+        PersistentData data_;
+        tools::ToolBox toolBox_;
+        bool questionsAvailable_=false;
     };
 }
