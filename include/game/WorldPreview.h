@@ -39,12 +39,13 @@ namespace game {
             void load(const std::filesystem::path& root, const char* file);
             void submit(sys::gfx::GfxManager& manager, const std::string& name, float x, float y,
                         float scale, float priority, bool hflip = false, bool vflip = false,
-                        unsigned char alpha = 255, std::array<unsigned char,3> tint={255,255,255}) const;
+                        unsigned char alpha = 255,
+                        std::array<unsigned char, 3> tint = {255, 255, 255}) const;
         };
         Atlas ground_, people_, plants_, buttons_, tree_;
-        sys::res::LegacySpriteAnimationList animations_,level2_,level3_;
+        sys::res::LegacySpriteAnimationList animations_, level2_, level3_;
         std::vector<objects::PersonObject::Visual> followers_;
-        bool liveFollowers_=false;
+        bool liveFollowers_ = false;
         std::shared_ptr<sys::gfx::Image> heart_;
         sys::gfx::Image frame_, terrain_;
         sys::gfx::GfxManager graphics_;

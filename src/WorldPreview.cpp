@@ -13,7 +13,7 @@ namespace game {
     }
     void WorldPreview::Atlas::submit(GfxManager& manager, const std::string& name, float x, float y,
                                      float scale, float priority, bool hflip, bool vflip,
-                                     unsigned char alpha,std::array<unsigned char,3> tint) const {
+                                     unsigned char alpha, std::array<unsigned char, 3> tint) const {
         auto cell = sheet.findSpriteByName(name);
         if (!cell)
             throw std::runtime_error("Missing sprite: " + name);
@@ -23,7 +23,7 @@ namespace game {
         sprite.SetPos(x, y);
         sprite.SetScale(scale, scale);
         sprite.SetPriority(priority);
-        sprite.SetColor(tint[0],tint[1],tint[2],alpha);
+        sprite.SetColor(tint[0], tint[1], tint[2], alpha);
         sprite.setHFlip(hflip);
         sprite.setVFlip(vflip);
         manager.submit(std::move(sprite));
@@ -47,17 +47,22 @@ namespace game {
         buttons_.load(root, "sprite_sheets/buttons.xml");
         animations_ = sys::res::LegacySpriteAnimationList::load(
             root, root / "sprite_sheet_anim/animlist.xml");
-        level2_=sys::res::LegacySpriteAnimationList::load(root,root/"sprite_sheet_anim/player_02_animlist.xml");
-        level3_=sys::res::LegacySpriteAnimationList::load(root,root/"sprite_sheet_anim/player_03_animlist.xml");
+        level2_ = sys::res::LegacySpriteAnimationList::load(
+            root, root / "sprite_sheet_anim/player_02_animlist.xml");
+        level3_ = sys::res::LegacySpriteAnimationList::load(
+            root, root / "sprite_sheet_anim/player_03_animlist.xml");
         // No standalone heart artwork survived in the IPA. Draw a small
         // equivalent marker until its original particle resource is identified.
-        heart_=std::make_shared<Image>(24,24,Color{0,0,0,0});
-        for(int y=0;y<24;++y)for(int x=0;x<24;++x){
-            float a=(x-11.5f)/10.f,b=(11.f-y)/10.f;
-            float q=a*a+b*b-1;
-            if(q*q*q-a*a*b*b*b<=0)heart_->at(x,y)={240,40,77,255};
-        }
-        liveFollowers_=false;followers_.clear();
+        heart_ = std::make_shared<Image>(24, 24, Color{0, 0, 0, 0});
+        for (int y = 0; y < 24; ++y)
+            for (int x = 0; x < 24; ++x) {
+                float a = (x - 11.5f) / 10.f, b = (11.f - y) / 10.f;
+                float q = a * a + b * b - 1;
+                if (q * q * q - a * a * b * b * b <= 0)
+                    heart_->at(x, y) = {240, 40, 77, 255};
+            }
+        liveFollowers_ = false;
+        followers_.clear();
         land_.clear();
         occupied_.clear();
         worldPlants_.clear();
@@ -166,7 +171,10 @@ namespace game {
         for (auto [col, row] : land_) {
             float x = landX_ + (col - row) * 32 * landScale_,
                   y = landY_ + (col + row) * 16 * landScale_;
-            ground_.submit(graphics_, "grass_tile_0" + std::to_string(1 + (unsigned(row)*2654435761u ^ unsigned(col)*2246822519u)%8),
+            ground_.submit(graphics_,
+                           "grass_tile_0" + std::to_string(1 + (unsigned(row) * 2654435761u ^
+                                                                unsigned(col) * 2246822519u) %
+                                                                   8),
                            viewX_ + x * viewScale_, viewY_ + y * viewScale_,
                            .5f * viewScale_ * landScale_, float(row + col));
         }
@@ -188,7 +196,8 @@ namespace game {
             menu_->touchCancel();
     }
     void WorldPreview::updateFollowers(std::vector<objects::PersonObject::Visual> followers) {
-        followers_=std::move(followers);liveFollowers_=true;
+        followers_ = std::move(followers);
+        liveFollowers_ = true;
     }
     void WorldPreview::updateHUD(int population, int rubies, const std::vector<int>& questionIDs,
                                  const std::vector<int>& resultIDs) {
@@ -311,87 +320,112 @@ namespace game {
         questionLocations_.clear();
         resultLocations_.clear();
         size_t slot = 0;
-        if(!liveFollowers_)for (auto [col, row] : land_) {
-            if (slot >= resultIDs_.size() + questionIDs_.size())
-                break;
-            if (occupied_.count({col, row}) || (col == 0 && row == 0))
-                continue;
-            // Prefer showing resolved followers before unanswered ones.
-            const bool ready = slot < resultIDs_.size();
-            const int qid = ready ? resultIDs_[slot] : questionIDs_[slot - resultIDs_.size()];
-            float x = landX_ + ((col - row) * 32 + 32) * landScale_;
-            float y = landY_ + ((col + row) * 16 + 16) * landScale_;
-            const auto& sprout = animations_.animations.at("SPROUT");
-            const float age = ready ? 100.f : questionAge_[qid];
-            const bool sprouting = age < sprout.duration();
-            const auto& anim = animations_.animations.at(ready       ? "SIT"
-                                                         : sprouting ? "SPROUT"
-                                                                     : "WAVE");
-            const auto* sprite = anim.at(
-                sprouting ? age : std::fmod(time_, std::max(.01f, anim.duration())), !sprouting);
-            if (sprite) {
-                const auto* cell = people_.sheet.findSpriteByName(sprite->sprite);
-                if (cell)
-                    people_.submit(graphics_, sprite->sprite,
-                                   viewX_ + (x - cell->ow * .25f * landScale_) * viewScale_,
-                                   viewY_ + (y - cell->oh * .5f * landScale_) * viewScale_,
-                                   .5f * landScale_ * viewScale_, 3.f + (col + row) * .1f,
-                                   sprite->hFlip, sprite->vFlip);
+        if (!liveFollowers_)
+            for (auto [col, row] : land_) {
+                if (slot >= resultIDs_.size() + questionIDs_.size())
+                    break;
+                if (occupied_.count({col, row}) || (col == 0 && row == 0))
+                    continue;
+                // Prefer showing resolved followers before unanswered ones.
+                const bool ready = slot < resultIDs_.size();
+                const int qid = ready ? resultIDs_[slot] : questionIDs_[slot - resultIDs_.size()];
+                float x = landX_ + ((col - row) * 32 + 32) * landScale_;
+                float y = landY_ + ((col + row) * 16 + 16) * landScale_;
+                const auto& sprout = animations_.animations.at("SPROUT");
+                const float age = ready ? 100.f : questionAge_[qid];
+                const bool sprouting = age < sprout.duration();
+                const auto& anim = animations_.animations.at(ready       ? "SIT"
+                                                             : sprouting ? "SPROUT"
+                                                                         : "WAVE");
+                const auto* sprite =
+                    anim.at(sprouting ? age : std::fmod(time_, std::max(.01f, anim.duration())),
+                            !sprouting);
+                if (sprite) {
+                    const auto* cell = people_.sheet.findSpriteByName(sprite->sprite);
+                    if (cell)
+                        people_.submit(graphics_, sprite->sprite,
+                                       viewX_ + (x - cell->ow * .25f * landScale_) * viewScale_,
+                                       viewY_ + (y - cell->oh * .5f * landScale_) * viewScale_,
+                                       .5f * landScale_ * viewScale_, 3.f + (col + row) * .1f,
+                                       sprite->hFlip, sprite->vFlip);
+                }
+                if (!sprouting)
+                    people_.submit(graphics_, ready ? "exclamationmark" : "questionmark",
+                                   viewX_ + (x - 8 * landScale_) * viewScale_,
+                                   viewY_ + (y - 65 * landScale_) * viewScale_,
+                                   .5f * landScale_ * viewScale_, 30);
+                (ready ? resultLocations_ : questionLocations_)
+                    .emplace_back(x, y - 25 * landScale_);
+                ++slot;
             }
-            if (!sprouting)
-                people_.submit(graphics_, ready ? "exclamationmark" : "questionmark",
-                               viewX_ + (x - 8 * landScale_) * viewScale_,
-                               viewY_ + (y - 65 * landScale_) * viewScale_,
-                               .5f * landScale_ * viewScale_, 30);
-            (ready ? resultLocations_ : questionLocations_).emplace_back(x, y - 25 * landScale_);
-            ++slot;
-        }
-        if(liveFollowers_){
+        if (liveFollowers_) {
             // Render actual simulation positions and category colors. Question
             // marker hit arrays use the same ID ordering as the HUD.
-            questionLocations_.assign(questionIDs_.size(),{-10000,-10000});
-            resultLocations_.assign(resultIDs_.size(),{-10000,-10000});
-            for(const auto& p:followers_){
-                bool question=p.state==1,ready=p.state==4;
-                const auto& list=p.denomination>=100?level3_:p.denomination>=10?level2_:animations_;
-                const char* name="STAND";
-                if(ready)name="SIT";
-                else if(question)name=questionAge_[p.question]<list.animations.at("SPROUT").duration()?"SPROUT":"WAVE";
-                else if(p.dx>.001f)name="WALK_DOWNRIGHT";
-                else if(p.dx<-.001f)name="WALK_UPLEFT";
-                else if(p.dy>.001f)name="WALK_DOWNLEFT";
-                else if(p.dy<-.001f)name="WALK_UPRIGHT";
-                const auto& anim=list.animations.at(name);
-                bool sprout=std::string(name)=="SPROUT";
-                float t=sprout?questionAge_[p.question]:std::fmod(time_+p.x*.31f+p.y*.47f,std::max(.01f,anim.duration()));
-                auto* sprite=anim.at(t,!sprout);
-                if(!sprite)continue;
-                auto* cell=people_.sheet.findSpriteByName(sprite->sprite);
-                if(!cell)continue;
-                float x=landX_+((p.x-p.y)*32+32)*landScale_;
-                float y=landY_+((p.x+p.y)*16+16)*landScale_;
-                float scale=.31f*landScale_*(p.denomination>=10?1.4f:1.f);
-                float priority=2.f+(p.x+p.y)*.1f;
-                people_.submit(graphics_,sprite->sprite,
-                    viewX_+(x-(cell->ox+cell->w*.5f)*scale+sprite->xOffset*scale)*viewScale_,
-                    viewY_+(y-(cell->oy+cell->h)*scale+sprite->yOffset*scale)*viewScale_,
-                    scale*viewScale_,priority,sprite->hFlip,sprite->vFlip,255,p.color);
-                float top=y-cell->h*scale-9*landScale_;
-                if((question||ready)&&!sprout){
-                    people_.submit(graphics_,ready?"exclamationmark":"questionmark",
-                        viewX_+(x-5*landScale_)*viewScale_,viewY_+(top-14*landScale_)*viewScale_,
-                        .32f*landScale_*viewScale_,30);
+            questionLocations_.assign(questionIDs_.size(), {-10000, -10000});
+            resultLocations_.assign(resultIDs_.size(), {-10000, -10000});
+            for (const auto& p : followers_) {
+                bool question = p.state == 1, ready = p.state == 4;
+                const auto& list = p.denomination >= 100  ? level3_
+                                   : p.denomination >= 10 ? level2_
+                                                          : animations_;
+                const char* name = "STAND";
+                if (ready)
+                    name = "SIT";
+                else if (question)
+                    name = questionAge_[p.question] < list.animations.at("SPROUT").duration()
+                               ? "SPROUT"
+                               : "WAVE";
+                else if (p.dx > .001f)
+                    name = "WALK_DOWNRIGHT";
+                else if (p.dx < -.001f)
+                    name = "WALK_UPLEFT";
+                else if (p.dy > .001f)
+                    name = "WALK_DOWNLEFT";
+                else if (p.dy < -.001f)
+                    name = "WALK_UPRIGHT";
+                const auto& anim = list.animations.at(name);
+                bool sprout = std::string(name) == "SPROUT";
+                float t = sprout ? questionAge_[p.question]
+                                 : std::fmod(time_ + p.x * .31f + p.y * .47f,
+                                             std::max(.01f, anim.duration()));
+                auto* sprite = anim.at(t, !sprout);
+                if (!sprite)
+                    continue;
+                auto* cell = people_.sheet.findSpriteByName(sprite->sprite);
+                if (!cell)
+                    continue;
+                float x = landX_ + ((p.x - p.y) * 32 + 32) * landScale_;
+                float y = landY_ + ((p.x + p.y) * 16 + 16) * landScale_;
+                float scale = .31f * landScale_ * (p.denomination >= 10 ? 1.4f : 1.f);
+                float priority = 2.f + (p.x + p.y) * .1f;
+                people_.submit(
+                    graphics_, sprite->sprite,
+                    viewX_ + (x - (cell->ox + cell->w * .5f) * scale + sprite->xOffset * scale) *
+                                 viewScale_,
+                    viewY_ +
+                        (y - (cell->oy + cell->h) * scale + sprite->yOffset * scale) * viewScale_,
+                    scale * viewScale_, priority, sprite->hFlip, sprite->vFlip, 255, p.color);
+                float top = y - cell->h * scale - 9 * landScale_;
+                if ((question || ready) && !sprout) {
+                    people_.submit(graphics_, ready ? "exclamationmark" : "questionmark",
+                                   viewX_ + (x - 5 * landScale_) * viewScale_,
+                                   viewY_ + (top - 14 * landScale_) * viewScale_,
+                                   .32f * landScale_ * viewScale_, 30);
                 }
-                if(question||ready){
-                    auto& ids=ready?resultIDs_:questionIDs_;
-                    auto& locations=ready?resultLocations_:questionLocations_;
-                    auto it=std::find(ids.begin(),ids.end(),p.question);
-                    if(it!=ids.end())locations[size_t(it-ids.begin())]={x,(y+top)*.5f};
-                }else if(p.coupled&&heart_){
-                    GfxSprite icon;icon.init(heart_);
-                    icon.SetPos(viewX_+(x-6*landScale_)*viewScale_,viewY_+(top-5*landScale_)*viewScale_);
-                    icon.SetScale(.5f*viewScale_*landScale_,.5f*viewScale_*landScale_);
-                    icon.SetPriority(30);graphics_.submit(icon);
+                if (question || ready) {
+                    auto& ids = ready ? resultIDs_ : questionIDs_;
+                    auto& locations = ready ? resultLocations_ : questionLocations_;
+                    auto it = std::find(ids.begin(), ids.end(), p.question);
+                    if (it != ids.end())
+                        locations[size_t(it - ids.begin())] = {x, (y + top) * .5f};
+                } else if (p.coupled && heart_) {
+                    GfxSprite icon;
+                    icon.init(heart_);
+                    icon.SetPos(viewX_ + (x - 6 * landScale_) * viewScale_,
+                                viewY_ + (top - 5 * landScale_) * viewScale_);
+                    icon.SetScale(.5f * viewScale_ * landScale_, .5f * viewScale_ * landScale_);
+                    icon.SetPriority(30);
+                    graphics_.submit(icon);
                 }
             }
         }

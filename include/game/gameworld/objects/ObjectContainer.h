@@ -66,8 +66,8 @@ namespace game::objects {
         std::unique_ptr<PlantObject> tempPlant_;
         std::set<std::pair<int, int>> land_;
         std::vector<NewPPLStruct> pending_;
-        std::uint32_t nextWanderSeed_=1;
-        float relationshipElapsed_=0;
+        std::uint32_t nextWanderSeed_ = 1;
+        float relationshipElapsed_ = 0;
         float spawnElapsed_ = 0, denomElapsed_ = 0;
     };
 } // namespace game::objects

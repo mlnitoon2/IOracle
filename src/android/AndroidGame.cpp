@@ -121,7 +121,8 @@ extern "C" JNIEXPORT void JNICALL Java_com_bigbluebubble_ioracle_OracleActivity_
                 for (const auto& plant : gameWorld.objects().plants())
                     plants.push_back(plant->state());
                 for (const auto& person : gameWorld.objects().people()) {
-                    if(person->deleted())continue;
+                    if (person->deleted())
+                        continue;
                     followers.push_back(person->visual());
                     if (person->getFollowerState() == game::objects::QUESTION_WAITING)
                         questionIDs.push_back(person->getQuestionID());

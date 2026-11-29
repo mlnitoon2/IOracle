@@ -335,15 +335,20 @@ int main() {
     if (refreshed.objects().findPersonByQID(700) != live || refreshed.questionWaiting() != 1)
         return 79;
     ObjectContainer wander;
-    auto* aa=wander.addFollower(static_cast<CATEGORIES>(1),1,0,"A","",0);
-    auto* bb=wander.addFollower(static_cast<CATEGORIES>(1),1,0,"B","",0);
-    if(aa->visual().color!=std::array<unsigned char,3>{74,240,121})return 80;
+    auto* aa = wander.addFollower(static_cast<CATEGORIES>(1), 1, 0, "A", "", 0);
+    auto* bb = wander.addFollower(static_cast<CATEGORIES>(1), 1, 0, "B", "", 0);
+    if (aa->visual().color != std::array<unsigned char, 3>{74, 240, 121})
+        return 80;
     wander.moveFollowers(.1f);
-    auto initial=aa->visual();
-    for(int i=0;i<100;++i)wander.moveFollowers(.1f);
-    auto moved=aa->visual();
-    if(initial.x==moved.x&&initial.y==moved.y)return 81;
-    if(aa->getSoulMatePtr()!=bb||!aa->visual().coupled||wander.population()!=2)return 82;
-    if(wander.maxNumPeople(plantData)!=100)return 83;
+    auto initial = aa->visual();
+    for (int i = 0; i < 100; ++i)
+        wander.moveFollowers(.1f);
+    auto moved = aa->visual();
+    if (initial.x == moved.x && initial.y == moved.y)
+        return 81;
+    if (aa->getSoulMatePtr() != bb || !aa->visual().coupled || wander.population() != 2)
+        return 82;
+    if (wander.maxNumPeople(plantData) != 100)
+        return 83;
     return 0;
 }
