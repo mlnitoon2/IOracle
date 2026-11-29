@@ -552,8 +552,8 @@ public final class OracleActivity extends Activity {
         else if(action==102)connect();
         else if(action==103)panel("Options",new String[]{"Leaderboards","Claim rewards","Submit question","Settings"},new int[]{129,106,107,130});
         else if(action==129)panel("Leaderboards",new String[]{"Weekly leaderboard","Monthly leaderboard"},new int[]{104,105});
-        else if(action==130)panel("Settings",new String[]{"Music: "+(musicEnabled?"On":"Off"),"Sound: "+(soundEnabled?"On":"Off"),"Replay tutorial","Admin access"},new int[]{131,132,133,136});
-        else if(action==136)showAdminLogin();
+        else if(action==130)panel("Settings",new String[]{"Music: "+(musicEnabled?"On":"Off"),"Sound: "+(soundEnabled?"On":"Off"),"Replay tutorial","Admin access"},new int[]{131,132,133,199});
+        else if(action==199)showAdminLogin();
         else if(action==131){
             musicEnabled=!musicEnabled;
             getSharedPreferences("oracle",MODE_PRIVATE).edit().putBoolean("music_enabled",musicEnabled).apply();
