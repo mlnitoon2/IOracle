@@ -22,11 +22,17 @@ jobs:
               if path.exists():
                   print("\\n====",name,"====")
                   print(path.read_text(encoding="utf-8-sig",errors="replace")[:20000])
-          for name in ("editor","plantstat2","placeObjects","hud","story","couplestory"):
+          for name in ("mainmenu","options","editor","plantstat2","placeObjects","hud","story","couplestory"):
               path=root/"menus"/(name+".xml")
               if path.exists():
                   print("\\n====",path.name,"====")
-                  print(path.read_text(encoding="utf-8-sig",errors="replace")[:12000])
+                  print(path.read_text(encoding="utf-8-sig",errors="replace")[:30000])
+          for name in ("sprite_sheets/attachments.xml","xml_bin/showerTest.bin"):
+              path=root/name
+              if path.exists():
+                  data=path.read_bytes()
+                  print("====",name,"====",len(data))
+                  print(data[:4096].hex(" ") if path.suffix==".bin" else data.decode("utf-8",errors="replace")[:10000])
           print("==== miracle and bounce asset references ====")
           for path in sorted(root.rglob("*.xml")):
               if path.is_file():
