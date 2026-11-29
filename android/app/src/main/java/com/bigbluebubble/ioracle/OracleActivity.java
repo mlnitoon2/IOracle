@@ -37,6 +37,13 @@ public final class OracleActivity extends Activity {
     private volatile boolean plantSaveReady;
     private int plantToPlace=-1,plantPrice=0;
     private static native int nativeQuestionAt(int index);
+    private static native int nativeResultAt(int index);
+    private static native void nativeResolveAnimation(int id,boolean correct);
+    private int resolutionID=-1;
+    private final java.util.Map<String,Integer> sounds=new java.util.HashMap<>();
+    private android.media.SoundPool soundPool;
+    private android.media.MediaPlayer music;
+    private boolean tutorialSeen;
     private static native void nativeRubyBalance(long amount);
     private static native boolean nativeShowPanel(String title,String[] labels,int[] ids);
     private int shopPage,questionPage,resultPage,selectedCell;
@@ -109,6 +116,7 @@ public final class OracleActivity extends Activity {
                     int count = nativeQuestionsReply(questions.body);
                     if (count<0) throw new IOException("Invalid question XML");
                     database.questions(nativeQuestionRows());
+                    creditClaimRubies();
                     population=nativeRestorePopulation(database.populationRows());
                     status = "Connected — "+count+" active questions";
                     try {
@@ -156,6 +164,8 @@ public final class OracleActivity extends Activity {
         try {
             File root = new File(getFilesDir(), "data");
             extractAssets(root);
+            initAudio(root);
+            tutorialSeen=getSharedPreferences("oracle",MODE_PRIVATE).getBoolean("tutorial_seen",false);
             new File(getFilesDir(), "save").mkdirs();
             surface = new GLSurfaceView(this);
             surface.setEGLContextClientVersion(1);
@@ -219,9 +229,11 @@ public final class OracleActivity extends Activity {
                     int result=nativeMenuTouch(x,y,phase,width,height,placing);
                     if(phase!=1)return;
                     final int picked=result<=-4000 && result>=-4011?nativeQuestionAt(-4000-result):-1;
+                    final int resolved=result<=-5000 && result>=-5011?nativeResultAt(-5000-result):-1;
                     runOnUiThread(()->{
                         if(isFinishing()||isDestroyed())return;
-                        if(picked>=0 && plantToPlace<0){
+                        if(resolved>=0 && plantToPlace<0){showResolution(resolved);}
+                        else if(picked>=0 && plantToPlace<0){
                             String[][] rows=nativeQuestionRows();
                             if(rows!=null)for(String[] row:rows)if(Integer.parseInt(row[0])==picked){showQuestion(row);break;}
                         }else if(result==-4 && plantToPlace<0)showPlants();
@@ -236,7 +248,7 @@ public final class OracleActivity extends Activity {
                                 panel("Tap an empty grass tile",new String[]{"Continue","Cancel placement"},new int[]{122,123});
                             }else showGameMenu();
                         }
-                        else if(result==-2)selectedQuestion=null;
+                        else if(result==-2){selectedQuestion=null;resolutionID=-1;}
                         else if(result>=100 && selectedQuestion==null)panelAction(result);
                         else if(result<=-11 && result>=-15 && selectedQuestion!=null && selectedAnswer>=0){
                             predict(Integer.parseInt(selectedQuestion[0]),selectedAnswer,-10-result);
@@ -267,6 +279,72 @@ public final class OracleActivity extends Activity {
             if(!nativeShowPanel(title,labels,ids))notifyUser("Unable to open menu.");
         });
     }
+    private void creditClaimRubies() throws IOException {
+        android.content.SharedPreferences prefs=getSharedPreferences("oracle",MODE_PRIVATE);
+        android.content.SharedPreferences.Editor edit=prefs.edit();
+        long amount=prefs.getLong("rubies",0);
+        boolean changed=false;
+        for(int qid:database.rubyClaims()){
+            String key="resolution_ruby_"+qid;
+            if(prefs.getBoolean(key,false))continue;
+            if(amount>=Integer.MAX_VALUE)throw new IOException("Ruby balance full");
+            ++amount;edit.putBoolean(key,true);changed=true;
+        }
+        if(changed && !edit.putLong("rubies",amount).commit())throw new IOException("Could not save resolution reward");
+        rubies=amount;nativeRubyBalance(amount);
+    }
+    private void showResolution(int qid){
+        if(connecting)return;
+        String[] row=database.resolution(qid);
+        if(row==null){notifyUser("This answer has already been revealed.");return;}
+        resolutionID=qid;
+        boolean correct="1".equals(row[5]);
+        playSound(correct?"correct":"wrong");
+        if(correct)playSound("cheering");
+        panel((correct?"Correct!":"Incorrect")+"\n"+row[0]+"\nYou chose: "+row[1]+"\nAnswer: "+row[2]+"\n"+row[3],
+              new String[]{correct?"Collect followers and 1 ruby":"Continue"},new int[]{127});
+    }
+    private void claimResolution(){
+        if(connecting || resolutionID<0)return;
+        final int qid=resolutionID;resolutionID=-1;
+        String[] row=database.resolution(qid);
+        if(row==null)return;
+        final boolean correct="1".equals(row[5]);
+        connecting=true;
+        new Thread(()->{
+            try{
+                if(!database.claim(qid))return;
+                surface.queueEvent(()->nativeResolveAnimation(qid,correct));
+                creditClaimRubies();
+                population=nativeRestorePopulation(database.populationRows());
+                if(correct)playSound("grow");
+                notifyUser(correct?"Prediction resolved!":"Prediction resolved.");
+            }catch(Exception e){notifyUser("Could not complete resolution: "+e.getMessage());}
+            finally{runOnUiThread(()->connecting=false);}
+        },"OracleResolution").start();
+    }
+    private void initAudio(File root){
+        try{
+            soundPool=new android.media.SoundPool.Builder().setMaxStreams(5)
+                .setAudioAttributes(new android.media.AudioAttributes.Builder().setUsage(android.media.AudioAttributes.USAGE_GAME)
+                .setContentType(android.media.AudioAttributes.CONTENT_TYPE_SONIFICATION).build()).build();
+            for(String name:new String[]{"bet1","bet2","bet3","bet4","bet5","correct","wrong","cheering","grow","ztink"}){
+                File file=new File(root,"audio/sfx/"+name+".wav");
+                if(file.isFile())sounds.put(name,soundPool.load(file.getAbsolutePath(),1));
+            }
+            File theme=new File(root,"audio/music/iOTheme1test.mp3");
+            if(theme.isFile()){
+                music=new android.media.MediaPlayer();
+                music.setDataSource(theme.getAbsolutePath());music.setLooping(true);
+                music.setVolume(.65f,.65f);music.prepare();music.start();
+            }
+        }catch(Exception e){android.util.Log.w("IOracle","Audio initialization",e);}
+    }
+    private void playSound(String name){
+        Integer sample=sounds.get(name);
+        android.media.SoundPool pool=soundPool;
+        if(pool!=null && sample!=null)try{pool.play(sample,1,1,1,0,1);}catch(IllegalStateException ignored){}
+    }
     private void showGameMenu(){
         panel("Menu",new String[]{"Active questions","My predictions","Refresh questions","More options"},new int[]{100,101,102,103});
     }
@@ -287,6 +365,7 @@ public final class OracleActivity extends Activity {
         else if(action==124){questionPage++;showQuestionPage();}
         else if(action==125){resultPage++;showResultPage();}
         else if(action==126){showGameMenu();}
+        else if(action==127){claimResolution();}
         else if(action>=300 && action<303 && listedQuestions!=null){
             int index=questionPage*3+action-300;
             if(index<listedQuestions.length)showQuestion(listedQuestions[index]);
@@ -333,7 +412,7 @@ public final class OracleActivity extends Activity {
                 for(int i=1;i<after.length;i++){if(i>1)saved.append(',');saved.append(after[i]);}
                 if(getSharedPreferences("oracle",MODE_PRIVATE).edit().putString("plants_v1",saved.toString())
                     .putLong("rubies",after[0]).commit()){
-                    rubies=after[0];message=type<0?"Collected "+(after[0]-balance)+" rubies":"Plant purchased.";
+                    rubies=after[0];if(type<0)playSound("ztink");message=type<0?"Collected "+(after[0]-balance)+" rubies":"Plant purchased.";
                 }else{
                     plantSaveReady=nativeRestorePlants(before);
                     message="Save failed; plant action rolled back.";
@@ -471,6 +550,7 @@ public final class OracleActivity extends Activity {
                 HttpTransport.Response response=HttpTransport.request(req[0],req[1],1024*1024);
                 if(response.status!=200)throw new IOException("Prediction HTTP "+response.status);
                 database.predict(qid,aid,0,wager);
+                playSound("bet"+wager);
                 population=nativeRestorePopulation(database.populationRows());
                 surface.queueEvent(()->nativeShowQuestion(0,-1));
                 runOnUiThread(()->selectedQuestion=null);
@@ -493,6 +573,7 @@ public final class OracleActivity extends Activity {
                     if(rows==null)throw new IOException("Invalid answer XML");
                     database.answers(rows);
                 }
+                creditClaimRubies();
                 population=nativeRestorePopulation(database.populationRows());
                 String[] results=database.results();
                 runOnUiThread(()->{
@@ -543,12 +624,16 @@ public final class OracleActivity extends Activity {
 
     @Override protected void onDestroy() {
         pollHandler.removeCallbacks(pollTask);
+        if(music!=null){music.release();music=null;}
+        if(soundPool!=null){soundPool.release();soundPool=null;}
         super.onDestroy();
     }
     @Override protected void onPause() {
         super.onPause(); if (surface != null) surface.onPause();
+        if(music!=null)try{music.pause();}catch(IllegalStateException ignored){}
     }
     @Override protected void onResume() {
         super.onResume(); if (surface != null) surface.onResume();
+        if(music!=null)try{music.start();}catch(IllegalStateException ignored){}
     }
 }

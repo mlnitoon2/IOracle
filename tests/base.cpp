@@ -307,5 +307,12 @@ int main() {
     camera.tick(1);
     if (camera.position().x != 160 || camera.position().y != 240)
         return 72;
+    game::GameWorldContext reveal;
+    reveal.restorePredictions({{500,1,3,2}});
+    if(reveal.exclamationWaiting()!=1 || reveal.objects().population()!=1)return 73;
+    reveal.restorePredictions({{500,1,3,1}});
+    if(reveal.exclamationWaiting()!=0 || reveal.objects().population()!=6)return 74;
+    reveal.restorePredictions({{500,1,3,1}});
+    if(reveal.objects().population()!=6)return 75;
     return 0;
 }

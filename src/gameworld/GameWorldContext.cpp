@@ -62,7 +62,7 @@ namespace game {
         // This is a migration/testing adapter until original disk saves work.
         std::set<int> seen;
         for (const auto& row : rows) {
-            if (row[0] < 0 || row[2] < 1 || row[2] > 5 || row[3] < -1 || row[3] > 1 ||
+            if (row[0] < 0 || row[2] < 1 || row[2] > 5 || row[3] < -1 || row[3] > 2 ||
                 !seen.insert(row[0]).second)
                 throw std::invalid_argument("Invalid prediction history");
         }
@@ -84,6 +84,9 @@ namespace game {
                 objects_.removePeople(category, wager - 1);
                 objects_.removePerson(questioner);
                 objects_.tick(0);
+            } else if(outcome==2){
+                questioner->setFollowerState(objects::EXCLAMATION_WAITING);
+                questioner->setExclamationMarkVisible(true);
             } else {
                 // Original questioner.lua waits for an answer after the wager.
                 questioner->setFollowerState(static_cast<objects::FOLLOWER_STATES>(2));

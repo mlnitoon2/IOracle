@@ -8,14 +8,25 @@ import android.database.sqlite.SQLiteOpenHelper;
 import java.util.ArrayList;
 
 final class OracleDatabase extends SQLiteOpenHelper {
-    OracleDatabase(Context context) { super(context,"iOracle.db3",null,1); }
+    OracleDatabase(Context context) { super(context,"iOracle.db3",null,2); }
     @Override public void onCreate(SQLiteDatabase db) {
         db.execSQL("CREATE TABLE Questions(QuestionID INT PRIMARY KEY NOT NULL UNIQUE,Question CHAR(255),ExpiryDate DATETIME,Category INT,Type INT)");
         db.execSQL("CREATE TABLE Answers(QuestionID INT NOT NULL,AnswerID INT NOT NULL,Answer TEXT(255),Weight REAL,PRIMARY KEY(QuestionID,AnswerID))");
         db.execSQL("CREATE TABLE AnswerKey(QuestionID INTEGER PRIMARY KEY,AnswerID INTEGER,ActivationDate DATETIME,Source CHAR(255))");
         db.execSQL("CREATE TABLE Predictions(QuestionID INT,Survey INT DEFAULT(0),AnswerID INT,DateAnswered DATETIME,Wager INTEGER DEFAULT(0),PRIMARY KEY(QuestionID,Survey))");
+        db.execSQL("CREATE TABLE ResolutionClaims(QuestionID INTEGER PRIMARY KEY,ClaimOrder INTEGER NOT NULL UNIQUE,AwardRuby INTEGER NOT NULL)");
     }
-    @Override public void onUpgrade(SQLiteDatabase db,int oldVersion,int newVersion) {}
+    // Portable claim ledger; existing four original tables are unchanged.
+    @Override public void onUpgrade(SQLiteDatabase db,int oldVersion,int newVersion) {
+        if(oldVersion<2){
+            db.execSQL("CREATE TABLE ResolutionClaims(QuestionID INTEGER PRIMARY KEY,ClaimOrder INTEGER NOT NULL UNIQUE,AwardRuby INTEGER NOT NULL)");
+            // Before v2 all known answers were automatically settled.
+            try(Cursor c=db.rawQuery("SELECT P.QuestionID FROM Predictions P JOIN AnswerKey K ON K.QuestionID=P.QuestionID WHERE P.Survey=0 AND P.Wager BETWEEN 1 AND 5 ORDER BY K.ActivationDate,P.DateAnswered,P.QuestionID",null)){
+                int order=0;
+                while(c.moveToNext())db.execSQL("INSERT INTO ResolutionClaims VALUES(?,?,0)",new Object[]{c.getInt(0),++order});
+            }
+        }
+    }
     void questions(String[][] rows) {
         SQLiteDatabase db=getWritableDatabase();
         db.beginTransaction();
@@ -69,12 +80,38 @@ final class OracleDatabase extends SQLiteOpenHelper {
     }
     int[] populationRows() {
         ArrayList<Integer> rows=new ArrayList<>();
-        String sql="SELECT P.QuestionID,Q.Category,P.Wager,CASE WHEN K.QuestionID IS NULL THEN 0 WHEN P.AnswerID=K.AnswerID THEN 1 ELSE -1 END FROM Predictions P JOIN Questions Q ON Q.QuestionID=P.QuestionID LEFT JOIN AnswerKey K ON K.QuestionID=P.QuestionID WHERE P.Survey=0 AND P.Wager BETWEEN 1 AND 5 ORDER BY K.QuestionID IS NULL,K.ActivationDate,P.DateAnswered,P.QuestionID";
+        String sql="SELECT P.QuestionID,Q.Category,P.Wager,CASE WHEN K.QuestionID IS NULL THEN 0 WHEN C.QuestionID IS NULL THEN 2 WHEN P.AnswerID=K.AnswerID THEN 1 ELSE -1 END FROM Predictions P JOIN Questions Q ON Q.QuestionID=P.QuestionID LEFT JOIN AnswerKey K ON K.QuestionID=P.QuestionID LEFT JOIN ResolutionClaims C ON C.QuestionID=P.QuestionID WHERE P.Survey=0 AND P.Wager BETWEEN 1 AND 5 ORDER BY C.QuestionID IS NULL,C.ClaimOrder,P.DateAnswered,P.QuestionID";
         try(Cursor c=getReadableDatabase().rawQuery(sql,null)){
             while(c.moveToNext())for(int i=0;i<4;i++)rows.add(c.getInt(i));
         }
         int[] result=new int[rows.size()];
         for(int i=0;i<result.length;i++)result[i]=rows.get(i);
+        return result;
+    }
+    String[] resolution(int qid) {
+        String sql="SELECT Q.Question,A.Answer,B.Answer,K.Source,P.Wager,P.AnswerID=K.AnswerID FROM Predictions P JOIN Questions Q ON Q.QuestionID=P.QuestionID JOIN AnswerKey K ON K.QuestionID=P.QuestionID JOIN Answers A ON A.QuestionID=P.QuestionID AND A.AnswerID=P.AnswerID JOIN Answers B ON B.QuestionID=P.QuestionID AND B.AnswerID=K.AnswerID LEFT JOIN ResolutionClaims C ON C.QuestionID=P.QuestionID WHERE P.Survey=0 AND P.QuestionID=? AND C.QuestionID IS NULL AND P.Wager BETWEEN 1 AND 5";
+        try(Cursor c=getReadableDatabase().rawQuery(sql,new String[]{String.valueOf(qid)})){
+            if(!c.moveToFirst())return null;
+            String[] result=new String[6];
+            for(int i=0;i<6;i++)result[i]=c.getString(i);
+            return result;
+        }
+    }
+    boolean claim(int qid) {
+        SQLiteDatabase db=getWritableDatabase();db.beginTransaction();
+        try{
+            String[] row=resolution(qid);
+            if(row==null)return false;
+            db.execSQL("INSERT INTO ResolutionClaims SELECT ?,COALESCE(MAX(ClaimOrder),0)+1,? FROM ResolutionClaims",new Object[]{qid,"1".equals(row[5])?1:0});
+            db.setTransactionSuccessful();return true;
+        }finally{db.endTransaction();}
+    }
+    int[] rubyClaims() {
+        ArrayList<Integer> rows=new ArrayList<>();
+        try(Cursor c=getReadableDatabase().rawQuery("SELECT QuestionID FROM ResolutionClaims WHERE AwardRuby=1 ORDER BY ClaimOrder",null)){
+            while(c.moveToNext())rows.add(c.getInt(0));
+        }
+        int[] result=new int[rows.size()];for(int i=0;i<result.length;i++)result[i]=rows.get(i);
         return result;
     }
     String[] results() {
