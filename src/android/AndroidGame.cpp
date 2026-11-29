@@ -801,21 +801,24 @@ Java_com_bigbluebubble_ioracle_OracleActivity_nativeFirstQuestionVisible(JNIEnv*
 }
 
 extern "C" JNIEXPORT jboolean JNICALL
-Java_com_bigbluebubble_ioracle_OracleActivity_nativeShowSurveyPrediction(JNIEnv*,jclass,jint id) {
-    if(!world || !worldReady.load())return JNI_FALSE;
+Java_com_bigbluebubble_ioracle_OracleActivity_nativeShowSurveyPrediction(JNIEnv*, jclass, jint id) {
+    if (!world || !worldReady.load())
+        return JNI_FALSE;
     std::lock_guard<std::mutex> lock(networkMutex);
-    try{
-        for(const auto& q:downloadedQuestions){
-            if(q.id!=id||q.type!=1||q.expires<=gameWorld.toolBox().getServerTime())continue;
-            auto question=q;
-            question.text="What will be the most popular answer?";
+    try {
+        for (const auto& q : downloadedQuestions) {
+            if (q.id != id || q.type != 1 || q.expires <= gameWorld.toolBox().getServerTime())
+                continue;
+            auto question = q;
+            question.text = "What will be the most popular answer?";
             world->dismissPanel();
-            world->frame(&question,-1);
-            selectedQuestion=std::move(question);selectedAnswer=-1;
+            world->frame(&question, -1);
+            selectedQuestion = std::move(question);
+            selectedAnswer = -1;
             return JNI_TRUE;
         }
-    }catch(const std::exception& e){
-        __android_log_print(ANDROID_LOG_WARN,"IOracle","Survey panel: %s",e.what());
+    } catch (const std::exception& e) {
+        __android_log_print(ANDROID_LOG_WARN, "IOracle", "Survey panel: %s", e.what());
     }
     return JNI_FALSE;
 }

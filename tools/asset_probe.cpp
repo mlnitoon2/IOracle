@@ -345,15 +345,19 @@ int main(int argc, char** argv) {
         if (world.islandRevision() != cachedIsland)
             return 44;
         std::cout << "Camera-independent terrain raster reuse passed\n";
-        game::Question survey{990,1,1,2000000000,"Which option do you prefer?",{{1,"A"},{2,"B"}}};
-        world.dismissPanel();world.frame(&survey);
-        survey.text="What will be the most popular answer?";
-        world.dismissPanel();world.frame(&survey);
-        world.touch(320,360,0);
-        if(world.touch(320,360,1)!=1)return 45;
-        world.frame(&survey,1);
+        game::Question survey{
+            990, 1, 1, 2000000000, "Which option do you prefer?", {{1, "A"}, {2, "B"}}};
         world.dismissPanel();
-        std::cout<<"Survey second-stage question and wager panel verified\n";
+        world.frame(&survey);
+        survey.text = "What will be the most popular answer?";
+        world.dismissPanel();
+        world.frame(&survey);
+        world.touch(320, 360, 0);
+        if (world.touch(320, 360, 1) != 1)
+            return 45;
+        world.frame(&survey, 1);
+        world.dismissPanel();
+        std::cout << "Survey second-stage question and wager panel verified\n";
         return 0;
     } catch (const std::exception& e) {
         std::cerr << e.what() << '\n';
