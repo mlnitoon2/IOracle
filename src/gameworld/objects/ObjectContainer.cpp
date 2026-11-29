@@ -115,6 +115,7 @@ namespace game::objects {
     PersonObject* ObjectContainer::addQuestionPerson(int question, FOLLOWER_STATES state) {
         auto* person = addPerson();
         person->questionID_ = question;
+        person->name_=tools::ToolBox::getRandomName(std::uint32_t(question)*2654435761u);
         person->setFollowerState(state);
         return person;
     }
@@ -127,7 +128,7 @@ namespace game::objects {
         person->setCategory(static_cast<int>(category));
         person->setDenomSize(denomination);
         person->birthTime_ = birthTime;
-        person->name_ = std::move(name);
+        person->name_ = name.empty()?tools::ToolBox::getRandomName():std::move(name);
         person->partnerName_ = std::move(partner);
         person->setRelationshipStatus(static_cast<RELATIONSHIP_STATUS>(relationship));
         return person;
@@ -146,7 +147,7 @@ namespace game::objects {
         person->setQuestionMarkVisible(false);
         person->setExclamationMarkVisible(false);
         for (int i = 0; i < count; ++i)
-            pending_.push_back({category, person->x_, person->y_});
+            pending_.push_back({category, person->x_, person->y_,std::uint32_t(question)*2654435761u+std::uint32_t(i+1)});
     }
     void ObjectContainer::removePeople(CATEGORIES category, int count) {
         if (count < 0)
@@ -201,7 +202,9 @@ namespace game::objects {
             spawnElapsed_ = 0;
             if (!pending_.empty()) {
                 auto next = pending_.back();
-                addPerson(next.x, next.y)->setCategory(static_cast<int>(next.category));
+                auto* child=addPerson(next.x,next.y);
+                child->setCategory(static_cast<int>(next.category));
+                child->name_=tools::ToolBox::getRandomName(next.nameSeed);
                 pending_.pop_back();
             }
         }

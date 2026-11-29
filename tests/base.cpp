@@ -1,3 +1,4 @@
+#include <algorithm>
 #include "game/ServerPoller.h"
 #include "game/GameWorldContext.h"
 #include "game/EyeInSky/EyeInSky.h"
@@ -409,5 +410,18 @@ int main() {
     }
     if (economy.getQuestionCost() != 10 || aa->visual().name != "A" || aa->visual().partner != "B")
         return 98;
+    auto originalName=game::tools::ToolBox::getRandomName(123u);
+    if(originalName.empty() || originalName.find(' ')==std::string::npos ||
+       originalName!=game::tools::ToolBox::getRandomName(123u))return 99;
+    game::GameWorldContext nameWorld;
+    nameWorld.restorePredictions({{5000,2,2,1}});
+    std::vector<std::string> names;
+    for(const auto& p:nameWorld.objects().people())names.push_back(p->visual().name);
+    if(names.size()!=4 || std::any_of(names.begin(),names.end(),[](const auto& n){return n.empty();}))return 100;
+    game::GameWorldContext replay;
+    replay.restorePredictions({{5000,2,2,1}});
+    std::vector<std::string> replayNames;
+    for(const auto& p:replay.objects().people())replayNames.push_back(p->visual().name);
+    if(replayNames!=names)return 101;
     return 0;
 }

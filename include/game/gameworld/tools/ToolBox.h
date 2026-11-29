@@ -1,6 +1,7 @@
 #pragma once
 #include <cstdint>
 #include <functional>
+#include <string>
 
 namespace game::tools {
     class ToolBox {
@@ -9,6 +10,9 @@ namespace game::tools {
         ToolBox();
         explicit ToolBox(Clock clock);
         void setCameraTopLeft(float x, float y);
+        static std::string getRandomName();
+        // Stable identity adapter for prediction-history replay.
+        static std::string getRandomName(std::uint32_t seed);
         void calibrateTime(int serverTime);
         std::int64_t getLocalTime();
         std::int64_t getServerTime();
