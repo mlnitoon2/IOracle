@@ -62,7 +62,7 @@ namespace game::objects {
         struct NewPPLStruct {
             CATEGORIES category;
             int x, y;
-            std::uint32_t nameSeed=0;
+            std::uint32_t nameSeed = 0;
         };
         std::vector<std::unique_ptr<PersonObject>> people_;
         std::vector<std::unique_ptr<PlantObject>> plants_;
