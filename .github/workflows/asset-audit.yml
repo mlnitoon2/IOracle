@@ -1,0 +1,32 @@
+name: Original asset audit
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - assets.zip
+      - .github/workflows/asset-audit.yml
+permissions:
+  contents: read
+jobs:
+  inspect:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - run: |
+          python3 tools/stage_apk_assets.py assets.zip build/audit
+          python3 - <<'PY'
+          from pathlib import Path
+          root=Path("build/audit/data")
+          for name in ("questioner.lua","follower.lua","killFollower.lua","bounce.lua","tutorial.lua","miracles.lua"):
+              path=root/"scripts"/name
+              if path.exists():
+                  print("\\n====",name,"====")
+                  print(path.read_text(encoding="utf-8-sig",errors="replace")[:20000])
+          for name in ("editor","plantstat2","placeObjects","hud","story","couplestory"):
+              path=root/"menus"/(name+".xml")
+              if path.exists():
+                  print("\\n====",path.name,"====")
+                  print(path.read_text(encoding="utf-8-sig",errors="replace")[:12000])
+          for path in sorted((root/"sprite_sheet_anim/Plants").glob("*.xml")):
+              print(path.name,path.read_text(encoding="utf-8-sig",errors="replace")[:350])
+          PY
