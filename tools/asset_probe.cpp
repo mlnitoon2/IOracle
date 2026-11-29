@@ -1,0 +1,34 @@
+#include "game/iOracleStartup.h"
+#include "sys/res/LegacySpriteAnimation.h"
+#include <iostream>
+#include <array>
+
+int main(int argc, char** argv) {
+    if (argc != 2) return 2;
+    try {
+        const std::filesystem::path root(argv[1]);
+        iOracleStartup startup;
+        startup.load(root);
+        const std::array<const char*,8> names = {"bbb_splash", "checkmark", "xmark",
+            "showerTest", "level_complete_dance", "logo_anim_horizontal",
+            "logo_anim_vertical", "loading_animation"};
+        size_t frames = 0;
+        for (auto name : names) {
+            auto path = root / "xml_bin" / (std::string(name) + ".bin");
+            auto resource = sys::res::ResourceAEAnim::Create(path, sys::res::AEFormat::Rev1_5);
+            if (resource.comps.empty()) return 3;
+            for (const auto& comp : resource.comps)
+                for (const auto& layer : comp.layers) frames += layer.frames.size();
+            std::cout << name << ": " << sys::res::formatName(resource.format) << '\n';
+        }
+        auto atlas = sys::gfx::ResourceSpriteSheet::Create(root/"sprite_sheets/spritesheet.xml");
+        auto list = sys::res::LegacySpriteAnimationList::load(root,root/"sprite_sheet_anim/animlist.xml");
+        if (atlas.sprites.empty() || list.animations.empty()) return 4;
+        std::cout << frames << " AE keyframes; " << atlas.sprites.size()
+                  << " sprite cells; " << list.animations.size() << " animations\n";
+        return 0;
+    } catch (const std::exception& e) {
+        std::cerr << e.what() << '\n';
+        return 1;
+    }
+}

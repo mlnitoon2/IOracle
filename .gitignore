@@ -9,3 +9,8 @@
 *.pyc
 __pycache__/
 .vs/
+
+/android/.gradle/
+/android/app/build/
+/android/local.properties
+/out/

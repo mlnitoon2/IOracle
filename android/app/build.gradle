@@ -1,0 +1,26 @@
+plugins {
+    id 'com.android.application'
+}
+
+android {
+    namespace 'com.bigbluebubble.ioracle'
+    compileSdk 35
+    defaultConfig {
+        applicationId 'com.bigbluebubble.ioracle'
+        minSdk 23
+        targetSdk 35
+        versionCode 2
+        versionName '0.2-reconstruction'
+        ndk { abiFilters 'arm64-v8a' }
+    }
+    sourceSets {
+        main {
+            assets.srcDirs = ['../../build/android-stage/assets']
+            jniLibs.srcDirs = ['../../build/android-stage/jniLibs']
+        }
+    }
+    compileOptions {
+        sourceCompatibility JavaVersion.VERSION_17
+        targetCompatibility JavaVersion.VERSION_17
+    }
+}

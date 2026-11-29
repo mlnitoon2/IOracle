@@ -1,0 +1,85 @@
+name: Android APK (ARM64)
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths-ignore: ['README.md', 'docs/**', 'evidence/**']
+permissions:
+  contents: read
+concurrency:
+  group: ioracle-apk-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  apk:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          path: IOracle
+      - uses: actions/checkout@v4
+        with:
+          repository: mlnitoon2/HydraLegacy
+          ref: a2b4bb93174989c9e14fc0d0ad869dac693ca6a7
+          token: ${{ secrets.HYDRA_REPO_TOKEN || github.token }}
+          path: HydraLegacy
+          persist-credentials: false
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: android-actions/setup-android@v3
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.9'
+      - name: Install SDK and NDK
+        run: sdkmanager "platforms;android-35" "build-tools;35.0.0" "ndk;28.2.13676358" "cmake;3.22.1"
+      - name: Stage original assets
+        working-directory: IOracle
+        run: python3 tools/stage_apk_assets.py assets.zip build/android-stage/assets
+      - name: Compile native game and Hydra
+        working-directory: IOracle
+        shell: bash
+        run: |
+          set -euxo pipefail
+          NDK="$ANDROID_HOME/ndk/28.2.13676358"
+          CMAKE="$ANDROID_HOME/cmake/3.22.1/bin/cmake"
+          "$CMAKE" -S . -B build/android -G Ninja \
+            -DCMAKE_TOOLCHAIN_FILE="$NDK/build/cmake/android.toolchain.cmake" \
+            -DANDROID_ABI=arm64-v8a -DANDROID_PLATFORM=android-23 \
+            -DANDROID_STL=c++_static -DCMAKE_BUILD_TYPE=Release -DBUILD_TESTING=OFF
+          "$CMAKE" --build build/android --target ioracle --parallel 4
+          mkdir -p build/android-stage/jniLibs/arm64-v8a
+          cp build/android/libioracle.so build/android-stage/jniLibs/arm64-v8a/
+      - name: Build installable debug APK
+        working-directory: IOracle/android
+        run: gradle --no-daemon :app:assembleDebug
+      - name: Verify APK
+        working-directory: IOracle
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p out
+          cp android/app/build/outputs/apk/debug/app-debug.apk out/IOracle-arm64.apk
+          "$ANDROID_HOME/build-tools/35.0.0/apksigner" verify --verbose out/IOracle-arm64.apk
+          "$ANDROID_HOME/build-tools/35.0.0/aapt" dump badging out/IOracle-arm64.apk | tee out/manifest.txt
+          grep -F "package: name='com.bigbluebubble.ioracle'" out/manifest.txt
+          grep -F "launchable-activity: name='com.bigbluebubble.ioracle.OracleActivity'" out/manifest.txt
+          python3 - <<'PY'
+          import zipfile, pathlib, hashlib
+          with zipfile.ZipFile('out/IOracle-arm64.apk') as apk:
+              names = set(apk.namelist())
+              assert 'lib/arm64-v8a/libioracle.so' in names
+              assert 'AndroidManifest.xml' in names
+              stage = pathlib.Path('build/android-stage/assets')
+              for file in stage.rglob('*'):
+                  if file.is_file():
+                      name = 'assets/' + file.relative_to(stage).as_posix()
+                      assert name in names, name
+                      assert hashlib.sha256(apk.read(name)).digest() == hashlib.sha256(file.read_bytes()).digest(), name
+          PY
+      - uses: actions/upload-artifact@v4
+        with:
+          name: IOracle-arm64-APK
+          path: IOracle/out/
+          if-no-files-found: error
