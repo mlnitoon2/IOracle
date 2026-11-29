@@ -289,9 +289,9 @@ int main(int argc, char** argv) {
         std::cout << "Original nine-item illustrated plant store passed\n";
         game::Question cached{-201, 0, 0, 0, "Practice", {{140, "Continue"}}};
         world.frame(&cached);
-        const auto revision=world.frameRevision();
+        const auto revision = world.frameRevision();
         world.frame(&cached);
-        if (world.frameChanged() || world.frameRevision()!=revision)
+        if (world.frameChanged() || world.frameRevision() != revision)
             return 37;
         world.touch(320, 360, 3);
         world.frame(&cached);
@@ -299,7 +299,7 @@ int main(int argc, char** argv) {
             return 38;
         world.touch(320, 360, 0);
         world.frame(&cached);
-        if (!world.frameChanged() || world.frameRevision()==revision)
+        if (!world.frameChanged() || world.frameRevision() == revision)
             return 39;
         if (world.touch(320, 360, 1) != 140)
             return 40;

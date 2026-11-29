@@ -75,7 +75,7 @@ namespace game {
         bool hudDirty_ = true;
         bool modalDirty_ = true, menuImageDirty_ = false, frameChanged_ = true;
         int hudPressed_ = -1;
-        std::uint64_t frameRevision_=0;
+        std::uint64_t frameRevision_ = 0;
         float time_ = 0;
         float viewScale_ = 1, viewX_ = 0, viewY_ = 0;
         std::filesystem::path root_;

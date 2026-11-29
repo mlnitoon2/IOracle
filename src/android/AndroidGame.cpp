@@ -20,7 +20,7 @@
 
 namespace {
     sys::android::Presenter presenter;
-    std::uint64_t presentedRevision=0;
+    std::uint64_t presentedRevision = 0;
     std::unique_ptr<iOracleStartup> startup;
     std::chrono::steady_clock::time_point previous;
     std::unique_ptr<game::WorldPreview> world;
@@ -44,7 +44,7 @@ namespace {
 extern "C" JNIEXPORT jstring JNICALL
 Java_com_bigbluebubble_ioracle_OracleActivity_nativeStart(JNIEnv* env, jclass, jstring root) {
     presenter.contextCreated();
-    presentedRevision=0;
+    presentedRevision = 0;
     startup.reset();
     world.reset();
     selectedQuestion.reset();
@@ -182,12 +182,12 @@ extern "C" JNIEXPORT void JNICALL Java_com_bigbluebubble_ioracle_OracleActivity_
                                              selectedAnswer, followerSprites);
             // A JNI menu-open handler can compose before nativeDraw.
             // Compare against the actually uploaded revision, not the last frame() call.
-            const auto revision=world->frameRevision();
-            presenter.present(image,w,h,revision!=presentedRevision);
-            presentedRevision=revision;
+            const auto revision = world->frameRevision();
+            presenter.present(image, w, h, revision != presentedRevision);
+            presentedRevision = revision;
         } else {
-            presenter.present(startup->frame(),w,h);
-            presentedRevision=0;
+            presenter.present(startup->frame(), w, h);
+            presentedRevision = 0;
         }
     } catch (const std::exception& e) {
         __android_log_print(ANDROID_LOG_ERROR, "IOracle", "Frame: %s", e.what());
