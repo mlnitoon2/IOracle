@@ -14,6 +14,9 @@ import javax.microedition.khronos.opengles.GL10;
 public final class OracleActivity extends Activity {
     static { System.loadLibrary("ioracle"); }
     private GLSurfaceView surface;
+    private static native void nativeCameraZoom(float factor);
+    private float pinchDistance=0;
+    private boolean pinching=false;
     private static native String nativeStart(String root);
     private static native void nativeDraw(int width, int height);
     private static native String[] nativeLoginRequest(String device);
@@ -184,9 +187,30 @@ public final class OracleActivity extends Activity {
             surface.setOnTouchListener((v,event)->{
                 int action=event.getActionMasked();
                 if(!connected){if(action==android.view.MotionEvent.ACTION_UP)connect();return true;}
+                if(event.getPointerCount()>=2){
+                    if(action==android.view.MotionEvent.ACTION_POINTER_UP){pinching=true;pinchDistance=0;return true;}
+                    float dx=event.getX(0)-event.getX(1),dy=event.getY(0)-event.getY(1);
+                    float distance=(float)Math.hypot(dx,dy);
+                    if(!pinching){
+                        pinching=true;
+                        int width=v.getWidth(),height=v.getHeight();
+                        surface.queueEvent(()->nativeMenuTouch(0,0,2,width,height,false));
+                    }else if(pinchDistance>0 && distance>0 && action==android.view.MotionEvent.ACTION_MOVE){
+                        float factor=distance/pinchDistance;
+                        surface.queueEvent(()->nativeCameraZoom(factor));
+                    }
+                    pinchDistance=distance;return true;
+                }
+                if(pinching){
+                    if(action==android.view.MotionEvent.ACTION_UP||action==android.view.MotionEvent.ACTION_CANCEL){
+                        pinching=false;pinchDistance=0;
+                    }
+                    return true;
+                }
                 int phase=action==android.view.MotionEvent.ACTION_DOWN?0:
                     action==android.view.MotionEvent.ACTION_UP?1:
-                    action==android.view.MotionEvent.ACTION_CANCEL?2:-1;
+                    action==android.view.MotionEvent.ACTION_CANCEL?2:
+                    action==android.view.MotionEvent.ACTION_MOVE?3:-1;
                 if(phase<0 || v.getWidth()==0 || v.getHeight()==0)return true;
                 float x=event.getX(),y=event.getY();
                 int width=v.getWidth(),height=v.getHeight();

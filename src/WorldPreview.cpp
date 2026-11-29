@@ -37,6 +37,8 @@ namespace game {
         menu_.reset();
         menuImage_.reset();
         menuQuestion_ = -1;
+        clouds_=std::make_shared<Image>(loadAssetImage(root/"gfx/bg/cloud_tile.png"));
+        backdrop_=Image();camera_=EyeInSky(320,480,0);
         ground_.load(root, "sprite_sheets/bg.xml");
         people_.load(root, "sprite_sheets/spritesheet.xml");
         plants_.load(root, "sprite_sheets/plants_0_13.xml");
@@ -75,9 +77,9 @@ namespace game {
             maxX = std::max(maxX, x - y);
             maxY = std::max(maxY, x + y);
         }
-        landScale_ = std::min(1.f, 280.f / ((maxX - minX) * 32.f + 64.f));
-        landX_ = 160 - (minX + maxX) * 16 * landScale_ - 32 * landScale_;
-        landY_ = 240 - (maxY * 16 + 32) * landScale_ * .5f;
+        baseLandScale_=std::min(1.f,280.f/((maxX-minX)*32.f+64.f));
+        baseLandX_=160-(minX+maxX)*16*baseLandScale_-32*baseLandScale_;
+        baseLandY_=240-(maxY*16+32)*baseLandScale_*.5f;
         Pathfinder2D::PathWorld path(32, 32);
         path.setArea(static_cast<Pathfinder2D::TILE_TYPE>(3), 0, 0, 32, 32);
         std::vector<std::pair<int, int>> walkable;
@@ -115,7 +117,21 @@ namespace game {
         viewScale_ = std::min(width / 320.f, height / 480.f);
         viewX_ = (width - 320 * viewScale_) * .5f;
         viewY_ = (height - 480 * viewScale_) * .5f;
-        terrain_ = Image(width, height, {143, 197, 220, 255});
+        const bool resized=backdrop_.width!=width || backdrop_.height!=height;
+        if(resized){
+            backdrop_=Image(width,height,{143,197,220,255});
+            if(clouds_ && clouds_->width && clouds_->height){
+                for(int y=0;y<height;++y)for(int x=0;x<width;++x)
+                    backdrop_.pixels[size_t(y)*width+x]=clouds_->pixels[size_t(y%clouds_->height)*clouds_->width+x%clouds_->width];
+            }
+            hudDirty_=true;
+        }
+        terrain_=backdrop_;
+        const float z=camera_.zoom()/.75f;
+        const auto center=camera_.position();
+        landScale_=baseLandScale_*z;
+        landX_=160+(baseLandX_-center.x)*z;
+        landY_=240+(baseLandY_-center.y)*z;
         // Original cliff atlas has 128x160 full front-face cells with the
         // same 128x64 grass top. Render exposed south-facing edges first.
         for (auto [col, row] : land_) {
@@ -141,8 +157,7 @@ namespace game {
         terrainDirty_ = false;
         graphics_.RenderScreen(terrain_);
         frame_ = terrain_;
-        hudDirty_ = true;
-        if (menu_)
+        if (resized && menu_)
             menu_->touchCancel();
     }
     void WorldPreview::updateHUD(int population, int rubies, const std::vector<int>& questionIDs) {
@@ -154,6 +169,13 @@ namespace game {
         questionIDs_ = questionIDs;
         if (questionIDs_.size() > 12)
             questionIDs_.resize(12);
+    }
+    void WorldPreview::zoom(float factor) {
+        if(menu_)return;
+        auto before=camera_.zoom();
+        camera_.zoomCamDeltaPerc(factor);
+        if(before!=camera_.zoom())terrainDirty_=true;
+        worldTouch_=false;dragging_=true;
     }
     void WorldPreview::tick(float seconds) {
         if (std::isfinite(seconds) && seconds > 0)
@@ -482,9 +504,25 @@ namespace game {
                 viewScale_;
         }
         if (!menu_) {
-            if (phase != 1)
+            const float wx=x*.5f,wy=y*.5f;
+            if(phase==0){
+                worldTouch_=true;dragging_=false;
+                touchX_=lastTouchX_=wx;touchY_=lastTouchY_=wy;
                 return -1;
-            const float wx = x * .5f, wy = y * .5f;
+            }
+            if(phase==2){worldTouch_=false;dragging_=false;return -1;}
+            if(phase==3){
+                if(!worldTouch_)return -1;
+                if(!dragging_ && std::hypot(wx-touchX_,wy-touchY_)>5)dragging_=true;
+                if(dragging_){
+                    camera_.moveCam((lastTouchX_-wx)*.75f,(lastTouchY_-wy)*.75f,0,true);
+                    terrainDirty_=true;lastTouchX_=wx;lastTouchY_=wy;
+                }
+                return -1;
+            }
+            if(phase!=1)return -1;
+            worldTouch_=false;
+            if(dragging_){dragging_=false;return -1;}
             if (!placing) {
                 for (size_t i = 0; i < questionLocations_.size(); ++i) {
                     auto [px, py] = questionLocations_[i];

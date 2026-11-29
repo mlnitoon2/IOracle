@@ -182,6 +182,19 @@ int main(int argc, char** argv) {
         if (world.touch(80, 1850, 1, 1080, 1920, false) != -4)
             return 23;
         std::cout << "High resolution HUD and world question interaction passed\n";
+        world.resize(640,960);
+        auto beforePan=world.frame().pixels;
+        world.touch(320,450,0,640,960);
+        world.touch(420,500,3,640,960);
+        if(world.touch(420,500,1,640,960)!=-1)return 24;
+        world.resize(640,960);
+        auto afterPan=world.frame().pixels;
+        bool panChanged=false;
+        for(size_t i=0;i<beforePan.size();++i)if(beforePan[i].r!=afterPan[i].r||beforePan[i].g!=afterPan[i].g){panChanged=true;break;}
+        if(!panChanged)return 25;
+        world.zoom(1.3f);world.resize(640,960);world.frame();
+        if(world.touch(80,920,0,640,960)!=-1 || world.touch(80,920,1,640,960)!=-4)return 26;
+        std::cout<<"Camera drag, zoom and fixed HUD hit tests passed\n";
         return 0;
     } catch (const std::exception& e) {
         std::cerr << e.what() << '\n';

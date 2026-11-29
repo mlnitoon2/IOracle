@@ -15,7 +15,7 @@ jobs:
       - uses: actions/checkout@v4
         with:
           repository: mlnitoon2/HydraLegacy
-          ref: 39e1ca837e8a22736e2818023090abd8f8711e34
+          ref: d225ae6ed14d6b5dc642aceeafae53a050a66a74
           token: ${{ secrets.HYDRA_REPO_TOKEN || github.token }}
           path: HydraLegacy
           persist-credentials: false
