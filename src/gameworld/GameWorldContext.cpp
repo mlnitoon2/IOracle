@@ -74,7 +74,7 @@ namespace game {
         }
     }
     void GameWorldContext::restorePredictions(const std::vector<std::array<int, 4>>& rows,
-                                                bool animateNewRewards) {
+                                              bool animateNewRewards) {
         // Replay immutable local predictions in answer activation order.
         // This is a migration/testing adapter until original disk saves work.
         std::set<int> seen;
@@ -176,8 +176,8 @@ namespace game {
         size_t count;
         if (!(in >> magic >> deadline >> count) ||
             (magic != "IORACLE_POPULATION_1" && magic != "IORACLE_POPULATION_2" &&
-             magic != "IORACLE_POPULATION_3") || deadline < 0 ||
-            count > 100000)
+             magic != "IORACLE_POPULATION_3") ||
+            deadline < 0 || count > 100000)
             throw std::invalid_argument("Invalid population save header");
         std::vector<std::array<int, 4>> history;
         std::map<int, std::array<int, 4>> byID;
@@ -377,8 +377,9 @@ namespace game {
         for (auto [qid, category] : activeQuestioners_) {
             if (objects_.findPersonByQID(qid))
                 continue;
-            if (questionWaiting() >= 12 || objects_.population() +
-                static_cast<std::int64_t>(objects_.pendingCount()) >= objects_.maxNumPeople(data_))
+            if (questionWaiting() >= 12 ||
+                objects_.population() + static_cast<std::int64_t>(objects_.pendingCount()) >=
+                    objects_.maxNumPeople(data_))
                 break;
             auto* p = objects_.addQuestionPerson(qid, objects::QUESTION_WAITING);
             p->birthTime_ =

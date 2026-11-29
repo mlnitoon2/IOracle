@@ -598,7 +598,7 @@ namespace game::objects {
         int count = static_cast<int>(std::min(10000.0, factor * people_.size()));
         count = static_cast<int>(std::min<std::int64_t>(
             count, std::max<std::int64_t>(0, std::int64_t(capacity) - population() -
-                                               static_cast<std::int64_t>(pending_.size()))));
+                                                 static_cast<std::int64_t>(pending_.size()))));
         for (int i = 0; i < count; ++i) {
             auto* child = addFollower(static_cast<CATEGORIES>(std::rand() % 6), 1,
                                       static_cast<int>(std::time(nullptr)), "", "", 0);
