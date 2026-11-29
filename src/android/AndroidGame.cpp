@@ -66,9 +66,9 @@ Java_com_bigbluebubble_ioracle_OracleActivity_nativeStart(JNIEnv* env, jclass, j
             __android_log_print(ANDROID_LOG_INFO, "IOracle", "Store groups: %zu",
                                 catalog.itemGroup.size());
         }
-        auto preview=std::make_unique<game::WorldPreview>();
+        auto preview = std::make_unique<game::WorldPreview>();
         preview->load(path);
-        world=std::move(preview);
+        world = std::move(preview);
         // Rendering readiness is local; do not require a server response
         // before showing the world and its practice interaction.
         worldReady.store(true);

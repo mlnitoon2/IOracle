@@ -252,8 +252,13 @@ namespace game {
         resolutionTime_ = 0;
     }
     void WorldPreview::dismissPanel() {
-        menu_.reset();menuImage_.reset();menuQuestion_=-1;menuAnswer_=-1;
-        modalDirty_=true;menuImageDirty_=false;panelArt_.clear();
+        menu_.reset();
+        menuImage_.reset();
+        menuQuestion_ = -1;
+        menuAnswer_ = -1;
+        modalDirty_ = true;
+        menuImageDirty_ = false;
+        panelArt_.clear();
     }
     void WorldPreview::zoom(float factor) {
         if (menu_)
