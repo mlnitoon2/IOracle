@@ -54,7 +54,15 @@ class OracleServer(ThreadingHTTPServer):
                 CREATE TABLE IF NOT EXISTS answers(qid INTEGER PRIMARY KEY,answer INTEGER,activation INTEGER,source TEXT);
                 CREATE TABLE IF NOT EXISTS submissions(id INTEGER PRIMARY KEY,question TEXT,a1 TEXT,a2 TEXT,a3 TEXT,a4 TEXT);
                 CREATE TABLE IF NOT EXISTS settings(name TEXT PRIMARY KEY,value REAL NOT NULL);
+                CREATE TABLE IF NOT EXISTS plantinfo(id INTEGER PRIMARY KEY,pop INTEGER NOT NULL,rr INTEGER NOT NULL,l REAL NOT NULL,d REAL NOT NULL,rt INTEGER NOT NULL);
+                CREATE TABLE IF NOT EXISTS rewards(id INTEGER PRIMARY KEY,device TEXT NOT NULL,amount INTEGER NOT NULL,message TEXT NOT NULL,delivered INTEGER NOT NULL DEFAULT 0);
+                CREATE TABLE IF NOT EXISTS masters(device TEXT PRIMARY KEY);
+            
             """)
+            # The IPA's plants.bin lists IDs 0..11 but not live tuning.
+            # These neutral local defaults are editable from the admin panel.
+            db.executemany("INSERT OR IGNORE INTO plantinfo VALUES(?,?,?,?,?,?)",
+                           [(i,10*(i+1),1,1.0,0.0,3600) for i in range(12)])
         super().__init__(address, Handler)
 
     @contextmanager
@@ -111,7 +119,7 @@ class Handler(BaseHTTPRequestHandler):
             self.end_headers()
             self.wfile.write(data)
             return
-        get = lambda key: form[key][0]
+        get = lambda key: admin.field(form,key)
         now = int(time.time())
         try:
             with self.server.db() as db:
@@ -142,7 +150,9 @@ class Handler(BaseHTTPRequestHandler):
                     values.update(dict(db.execute("SELECT name,value FROM settings")))
                     result=xml("s",[("d",{"d":k,"v":str(v)},None) for k,v in values.items()])
                 elif endpoint == "plantinfo.php" and self.command == "GET":
-                    result=ET.Element("ps")  # no invented original plant tuning
+                    result=ET.Element("ps")
+                    for i,pop,rr,l,d,rt in db.execute("SELECT * FROM plantinfo ORDER BY id"):
+                        ET.SubElement(result,"p",{"i":str(i),"pop":str(pop),"rr":str(rr),"l":str(l),"d":str(d),"rt":str(rt)})
                 elif endpoint == "postpredictions.php" and self.command == "POST":
                     device = get("UDID")
                     qid, aid, survey = int(get("questionID")), int(get("answerID")), int(get("surveyResult"))
@@ -150,11 +160,15 @@ class Handler(BaseHTTPRequestHandler):
                         raise ValueError()
                     if not db.execute("SELECT 1 FROM options JOIN questions ON questions.id=options.qid WHERE qid=? AND options.id=? AND expires>?",(qid,aid,now)).fetchone():
                         raise ValueError()
-                    db.execute("INSERT INTO predictions VALUES(?,?,?,?) ON CONFLICT(device,qid,survey) DO UPDATE SET answer=excluded.answer",(device,qid,survey,aid))
+                    # Retries are idempotent; a conflicting second prediction cannot replace the first.
+                    db.execute("INSERT OR IGNORE INTO predictions VALUES(?,?,?,?)",(device,qid,survey,aid))
+                    if db.execute("SELECT answer FROM predictions WHERE device=? AND qid=? AND survey=?",(device,qid,survey)).fetchone()[0]!=aid:
+                        return self.send_xml(ET.Element("error"),409)
                     result = ET.Element("ok")  # provisional acknowledgement, not recovered
                 elif endpoint == "postuserquestions.php" and self.command == "POST":
                     values = [get("question")]+[get("answer"+str(i)) for i in range(1,5)]
-                    if not values[0] or any(len(x)>255 for x in values):
+                    values=[v.strip() for v in values]
+                    if not values[0] or any(len(x)>255 for x in values) or len(set(v for v in values[1:] if v))<2:
                         raise ValueError()
                     db.execute("INSERT INTO submissions(question,a1,a2,a3,a4) VALUES(?,?,?,?,?)",values)
                     result = ET.Element("ok")  # provisional acknowledgement, not recovered
@@ -163,14 +177,41 @@ class Handler(BaseHTTPRequestHandler):
                     result=ET.Element("survey")
                     for (aid,) in db.execute("SELECT answer FROM predictions WHERE qid=? AND survey=1",(qid,)):
                         ET.SubElement(result,"answer",{"answerID":str(aid)})
-                elif endpoint == "questionresults.php" and self.command == "POST":
+                elif endpoint in ("questionresults.php","questionmasters.php") and self.command == "POST":
                     qid=int(get("qid"))
                     result=ET.Element("lifeline")
-                    for aid,count in db.execute("SELECT answer,COUNT(*) FROM predictions WHERE qid=? AND survey=0 GROUP BY answer",(qid,)):
+                    sql="SELECT answer,COUNT(*) FROM predictions WHERE qid=? AND survey=0"
+                    if endpoint=="questionmasters.php":
+                        sql+=" AND device IN (SELECT device FROM masters)"
+                    for aid,count in db.execute(sql+" GROUP BY answer",(qid,)):
                         ET.SubElement(result,"answer",{"answerID":str(aid),"count":str(count)})
-                elif endpoint in ("questionmasters.php","highscore.php","rewards.php"):
-                    # Do not claim unknown response contracts. These can be expanded after verification.
-                    return self.send_xml(xml("error",[("message",{},"Response contract not yet implemented")]),501)
+                elif endpoint == "highscore.php" and self.command == "POST":
+                    device=get("udid")
+                    days=int(get("days"))
+                    if days not in (7,30) or not db.execute("SELECT 1 FROM players WHERE device=?",(device,)).fetchone():
+                        raise ValueError()
+                    # Local ranking policy: number of correct resolved predictions in period.
+                    scores=db.execute("""SELECT p.device,p.name,COUNT(k.qid) AS score
+                        FROM players p LEFT JOIN predictions v ON p.device=v.device AND v.survey=0
+                        LEFT JOIN answers k ON k.qid=v.qid AND k.answer=v.answer AND k.activation>=? AND k.activation<=?
+                        GROUP BY p.device,p.name ORDER BY score DESC,p.device""",(now-days*86400,now)).fetchall()
+                    result=ET.Element("highscores")
+                    for _,name,count in scores[:10]:
+                        ET.SubElement(result,"highscore",{"user":name,"count":str(count)})
+                    # Original reads zero-based position and adds one for display.
+                    position=next(i for i,row in enumerate(scores) if row[0]==device)
+                    ET.SubElement(result,"user",{"position":str(position)})
+                elif endpoint == "rewards.php" and self.command == "POST":
+                    device=get("udid")
+                    if not db.execute("SELECT 1 FROM players WHERE device=?",(device,)).fetchone():
+                        raise ValueError()
+                    # No reward ID or acknowledgement exists in the recovered client.
+                    # Serialize retrieval so concurrent polls cannot grant twice.
+                    db.execute("BEGIN IMMEDIATE")
+                    result=ET.Element("rewards")
+                    for rid,amount,message in db.execute("SELECT id,amount,message FROM rewards WHERE device=? AND delivered=0 ORDER BY id",(device,)).fetchall():
+                        ET.SubElement(result,"reward",{"amount":str(amount),"message":message})
+                        db.execute("UPDATE rewards SET delivered=? WHERE id=?",(now,rid))
                 else:
                     return self.send_error(404)
             self.send_xml(result)

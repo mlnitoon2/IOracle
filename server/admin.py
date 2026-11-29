@@ -3,6 +3,7 @@ from html import escape
 from urllib.parse import urlsplit
 import hmac
 import time
+import math
 
 DEFAULT_SETTINGS = {"ShowAds":0, "QuestionCost":10, "PercentSpawnCap":100, "LoveFactorDenom":1}
 
@@ -73,6 +74,28 @@ def dispatch(handler,form):
                     if len(source)>255: raise ValueError("Source too long")
                     db.execute("INSERT INTO answers VALUES(?,?,?,?)",(qid,aid,now,source))
                 db.execute("UPDATE questions SET expires=MIN(expires,?) WHERE id=?",(now,qid))
+            elif action=="plant":
+                i=number(form,"plant",0,11)
+                pop=number(form,"pop",0,1000000)
+                rr=number(form,"rr",0,1000000)
+                rt=number(form,"rt",1,31536000)
+                l,d=float(field(form,"l")),float(field(form,"d"))
+                if not all(math.isfinite(v) and 0<=v<=1000000 for v in (l,d)):
+                    raise ValueError("Invalid plant value")
+                db.execute("UPDATE plantinfo SET pop=?,rr=?,l=?,d=?,rt=? WHERE id=?",(pop,rr,l,d,rt,i))
+            elif action in ("reward","master"):
+                device=field(form,"device")
+                if not db.execute("SELECT 1 FROM players WHERE device=?",(device,)).fetchone():
+                    raise ValueError("Player not found")
+                if action=="reward":
+                    amount=number(form,"amount",1,1000000)
+                    message=field(form,"message").strip()
+                    if not message or len(message)>255:raise ValueError("Reward message required")
+                    db.execute("INSERT INTO rewards(device,amount,message) VALUES(?,?,?)",(device,amount,message))
+                elif number(form,"enabled",0,1):
+                    db.execute("INSERT OR IGNORE INTO masters VALUES(?)",(device,))
+                else:
+                    db.execute("DELETE FROM masters WHERE device=?",(device,))
             elif action=="settings":
                 for key in DEFAULT_SETTINGS:
                     value=number(form,key,0,1000000)
@@ -115,13 +138,26 @@ def render(handler):
             answers="".join(f"<li>{e(x)}</li>" for x in options if x)
             hidden=f'<input type="hidden" name="submission" value="{sid}">'
             submissions.append(f'<article><h3>{e(question)}</h3><ul>{answers}</ul>'+form("approve",hidden+meta()+"<button>Approve &amp; publish</button>")+form("reject",hidden+'<button class="secondary">Reject</button>')+"</article>")
+        players=[]
+        for device,name in db.execute("SELECT device,name FROM players ORDER BY name,device"):
+            hidden=f'<input type="hidden" name="device" value="{e(device)}">'
+            is_master=bool(db.execute("SELECT 1 FROM masters WHERE device=?",(device,)).fetchone())
+            rewards=list(db.execute("SELECT amount,message,delivered FROM rewards WHERE device=? ORDER BY id DESC LIMIT 20",(device,)))
+            log="".join(f'<li>{amount} rubies — {e(message)} — {"Sent" if delivered else "Queued"}</li>' for amount,message,delivered in rewards)
+            players.append(f'<article><h3>{e(name)}</h3><p class="muted">{e(device)} · {"Master" if is_master else "Regular player"}</p>'+
+                form("master",hidden+f'<input type="hidden" name="enabled" value="{0 if is_master else 1}"><button class="secondary">{"Remove master" if is_master else "Make master"}</button>')+
+                form("reward",hidden+'<div class="fields"><label>Rubies<input name="amount" type="number" min="1" required></label><label>Message<input name="message" maxlength="255" required></label></div><button>Queue reward</button>')+f'<ul>{log}</ul></article>')
+        plants=[]
+        for i,pop,rr,l,d,rt in db.execute("SELECT * FROM plantinfo ORDER BY id"):
+            inputs="".join(f'<label>{k}<input name="{k}" type="number" step="any" min="0" value="{v}" required></label>' for k,v in (("pop",pop),("rr",rr),("l",l),("d",d),("rt",rt)))
+            plants.append(f'<article><h3>Plant {i+1} (ID {i})</h3>'+form("plant",f'<input type="hidden" name="plant" value="{i}"><div class="fields">{inputs}</div><button>Save plant</button>')+"</article>")
     cards="".join(f'<div><strong>{count}</strong><span>{name.title()}</span></div>' for name,count in stats.items())
     inputs="".join(f'<label>Answer {i}<input name="a{i}" maxlength="255" {"required" if i<=2 else ""}></label>' for i in range(1,5))
     create=form("create",'<label>Question<input name="question" maxlength="255" required></label><div class="fields">'+inputs+'</div>'+meta()+'<button>Publish question</button>')
     config=form("settings",'<div class="fields">'+"".join(f'<label>{e(k)}<input type="number" name="{e(k)}" value="{int(v)}" min="0" required></label>' for k,v in settings.items() if k in DEFAULT_SETTINGS)+'</div><button>Save settings</button>')
     page=f"""<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>I, Oracle Admin</title><style>
 *{{box-sizing:border-box}}body{{font:16px system-ui,sans-serif;background:#111a20;color:#ebf3f0;margin:0}}main{{max-width:1050px;margin:auto;padding:24px}}h1{{margin:0}}h2{{margin-top:32px}}h3{{margin:0 0 6px}}.muted,span{{color:#a4b9bb}}.stats,.fields{{display:grid;grid-template-columns:repeat(auto-fit,minmax(160px,1fr));gap:12px}}.stats div,article{{background:#1c2a30;border:1px solid #34464b;border-radius:12px;padding:16px;margin:12px 0}}.stats strong{{display:block;font-size:1.6rem}}label{{display:block;margin:8px 0}}input,select{{display:block;width:100%;padding:9px;margin-top:4px;background:#101b20;color:white;border:1px solid #52666b;border-radius:6px}}button{{background:#83d1aa;color:#10291d;border:0;border-radius:7px;padding:10px 15px;font-weight:650;margin:9px 0;cursor:pointer}}button.secondary{{background:#364b52;color:#eaf3f4}}a{{color:#a4e7bf}}form{{margin:8px 0}}
-</style></head><body><main><h1>I, Oracle · Admin</h1><p class="muted">Local server management · this PC only</p><nav><a href="#create">Create question</a> · <a href="#questions">Questions</a> · <a href="#submissions">Submissions</a> · <a href="#settings">Settings</a></nav><div class="stats">{cards}</div><h2 id="create">Create a question</h2><article>{create}</article><h2 id="questions">Questions &amp; results</h2>{''.join(questions) or '<p>No questions yet.</p>'}<h2 id="submissions">Player submissions</h2>{''.join(submissions) or '<p>No pending submissions.</p>'}<h2 id="settings">Game settings</h2><article>{config}</article><p class="muted">Category and type values are original protocol IDs. Clients receive changes on refresh.</p></main></body></html>"""
+</style></head><body><main><h1>I, Oracle · Admin</h1><p class="muted">Local server management · this PC only</p><nav><a href="#create">Create question</a> · <a href="#questions">Questions</a> · <a href="#submissions">Submissions</a> · <a href="#settings">Settings</a> · <a href="#players">Players &amp; rewards</a> · <a href="#plants">Plants</a></nav><div class="stats">{cards}</div><h2 id="create">Create a question</h2><article>{create}</article><h2 id="questions">Questions &amp; results</h2>{''.join(questions) or '<p>No questions yet.</p>'}<h2 id="submissions">Player submissions</h2>{''.join(submissions) or '<p>No pending submissions.</p>'}<h2 id="settings">Game settings</h2><article>{config}</article><h2 id="players">Players &amp; rewards</h2>{''.join(players) or '<p>No players yet.</p>'}<h2 id="plants">Plant tuning</h2><p class="muted">Local values, not recovered historical balance.</p>{''.join(plants)}<p class="muted">Category and type values are original protocol IDs. Clients receive changes on refresh.</p></main></body></html>"""
     data=page.encode("utf-8")
     handler.send_response(200)
     handler.send_header("Content-Type","text/html; charset=utf-8")

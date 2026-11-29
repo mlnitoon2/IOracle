@@ -6,11 +6,15 @@ Run `python server/server.py` on 192.168.1.207. Python 3.9+, standard library on
 
 CMake: `-DLOCALSERVER=ON` (default) selects `http://192.168.1.207:9060/`; OFF selects the original `http://webdev.bigbluebubble.com/iOracle/`. The Android workflow exposes a boolean LOCALSERVER input for manual builds; push builds always default ON. Android permits HTTP because both original and local URLs use HTTP. The Android startup sends a generated persistent UUID and the temporary name Oracle, then downloads questions. Tap the splash to retry. The original UI is not implemented.
 
+## Keeping the server updated
+
+Clone once (if not already cloned): `git clone https://github.com/mlnitoon2/IOracle.git`. From the repository directory, stop the server with Ctrl+C, run `git pull --ff-only`, then restart `python server/server.py`. Your SQLite database is ignored by Git and migrations preserve rows. No individual source files need to be copied. On Windows use `server\start.bat` (starts server) or `server\start.bat update` (fast-forward update then start). It never replaces local modifications; resolve any Git conflict before proceeding.
+
 ## Admin panel
 
-Run `python server/server.py`, then open [http://127.0.0.1:9060/admin](http://127.0.0.1:9060/admin) on the server PC. Create questions with 2–4 answers, choose category/type IDs and expiry, approve or reject player submissions, see prediction counts, close and resolve questions, and change settings. Resolving inserts an immutable answer key and closes the question. The page is localhost-only; LAN players cannot access it. No public Internet exposure is supported.
+Run `python server/server.py`, then open [http://127.0.0.1:9060/admin](http://127.0.0.1:9060/admin) on the server PC. Create questions with 2–4 answers, choose category/type IDs and expiry, approve or reject player submissions, see prediction counts, close and resolve questions, change settings, designate masters, queue ruby rewards, and edit the 12 plant records. Resolving inserts an immutable answer key and closes the question. The page is localhost-only; LAN players cannot access it. No public Internet exposure is supported.
 
-For Android testing, connect to the server and tap the world to open the temporary question menu. Refresh questions after publishing, select an answer, submit a prediction, then resolve the question in the admin panel and select My predictions on the device. The Android database uses the original four table definitions. The UI is a testing adapter, not the original Hydra menu layout, and scoring/wagers are not yet implemented.
+For Android testing, connect to the server and tap the world to open the temporary question menu. Refresh questions after publishing, select an answer, submit a prediction, then resolve the question in the admin panel and select My predictions on the device. The Android database uses the original four table definitions. The original-asset question and wager panels are connected; the world, population replay and some menus remain testing adapters.
 
 ## Request and response reference
 
@@ -22,15 +26,15 @@ Requests use HTTP GET with no body or POST with a nonempty form-encoded body. Fi
 | activequestions.php | GET | qs/q, nested a | yes |
 | answers.php | POST 12=answer&34=answer, GET when empty | answers/answer | yes |
 | settings.php | GET | s/d with d and v attributes | yes, provisional values |
-| plantinfo.php | GET | ps/p, fields i,pop,rr,l,d,rt | empty valid root |
+| plantinfo.php | GET | ps/p, fields i,pop,rr,l,d,rt | 12 editable local records |
 | store_def.bin | GET | Original aligned binary store definition | yes, unchanged bytes |
 | postpredictions.php | POST answerID=2&questionID=5&UDID=DEVICE&surveyResult=0 | postprediction.xml, acknowledgement schema unknown | stores prediction; provisional <ok/> |
 | postuserquestions.php | POST question=Q&answer1=A&answer2=B&answer3=C&answer4=D | postprediction.xml, schema unknown | stores submission; provisional <ok/> |
 | surveyresults.php | POST qid=5 | survey/answer, repeated answerID entries | yes |
 | questionresults.php | POST qid=5 (shared request routine) | lifeline/answer, answerID and count | yes |
-| questionmasters.php | POST qid=5 (shared request routine; selection flag pending) | questionresults.xml, exact semantics pending | 501 |
-| highscore.php | udid=DEVICE&days=7 or days=30 strings recovered; verb requires further verification | highscores/highscore, count/user/position references | 501 |
-| rewards.php | udid=DEVICE candidate; verb/body not yet verified | rewards/reward, amount and message | 501 |
+| questionmasters.php | POST qid=5 | lifeline/answer, answerID and count | yes, local admin-designated masters |
+| highscore.php | POST udid=DEVICE&days=7 or days=30 | highscores/highscore (user,count); user (position, zero-based) | yes, local score policy |
+| rewards.php | POST udid=DEVICE | rewards/reward, amount and message | yes, queued by admin |
 
 Original client polls questions and answers every six hours, settings every ten minutes and plant info every six hours. The Android Pass 5 preview performs initial login and questions only; recurring poll integration is pending.
 
@@ -82,9 +86,9 @@ i, pop, rr, rt are read as integers; l and d as floats. Original gameplay meanin
 <lifeline><answer answerID="1" count="5"/></lifeline>
 ```
 
-Separate responses, not a single XML document. Rewards display the message and rupee amount. No production reward issuance implemented.
+Separate responses, not a single XML document. Rewards display the message and rupee amount. The admin may queue a local ruby reward for any registered device. The original protocol has no reward ID or acknowledgement, so the server marks it sent atomically before returning it: this avoids duplicates but an interrupted response can lose delivery. The admin can manually reissue if appropriate.
 
-Survey responses contain one answer element per response, not aggregate counts. Example: `<survey><answer answerID="1"/><answer answerID="1"/><answer answerID="2"/></survey>`. The native code increments its answer bucket for each entry. The development server stores predictions and submitted questions, but its <ok/> acknowledgement is provisional. Highscore request details and the rewards request remain partial evidence. More details: [original disassembly notes](../docs/NETWORKING.md).
+Survey responses contain one answer element per response, not aggregate counts. Example: `<survey><answer answerID="1"/><answer answerID="1"/><answer answerID="2"/></survey>`. The native code increments its answer bucket for each entry. The development server stores predictions and submitted questions, but its <ok/> acknowledgement is provisional. The high-score and reward POST request bodies and XML tags are verified from the executable. The local ranking policy counts correct non-survey predictions resolved during the requested window and returns the top ten with the caller's zero-based rank. Master eligibility is an admin designation, not a recovered historical policy. The original plants.bin contains 12 IDs and asset paths but no balance values; the local defaults are editable. All 13 known endpoints now have implementations; production equivalence is not claimed. More details: [original disassembly notes](../docs/NETWORKING.md).
 
 ### Store definition
 

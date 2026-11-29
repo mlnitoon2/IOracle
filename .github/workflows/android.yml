@@ -114,7 +114,7 @@ jobs:
           cp android/app/build/outputs/apk/debug/app-debug.apk out/IOracle.apk
           "$ANDROID_HOME/build-tools/35.0.0/apksigner" verify --verbose out/IOracle.apk
           "$ANDROID_HOME/build-tools/35.0.0/aapt" dump badging out/IOracle.apk | tee out/manifest.txt
-          grep -F "package: name='com.bigbluebubble.ioracle'" out/manifest.txt
+          grep -F "package: name='com.bigbluebubble.ioracle' versionCode='1' versionName='1.0'" out/manifest.txt
           grep -F "launchable-activity: name='com.bigbluebubble.ioracle.OracleActivity'" out/manifest.txt
           python3 - <<'PY'
           import zipfile, pathlib, hashlib

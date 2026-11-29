@@ -43,9 +43,16 @@ class ServerTest(unittest.TestCase):
                     with server.db() as db:
                         db.execute("INSERT INTO answers VALUES(1,1,0,'demo')")
                     self.assertEqual(fetch("answers.php","1=answer").find("answer").get("answerID"),"1")
-                    with self.assertRaises(HTTPError) as failure:
-                        fetch("rewards.php","udid=test")
-                    self.assertEqual(failure.exception.code,501)
+                    self.assertEqual(fetch("rewards.php","udid=test").tag,"rewards")
+                    scores=fetch("highscore.php","udid=test&days=7")
+                    self.assertEqual(scores.find("highscore").get("count"),"0") # fixture activation=0
+                    self.assertEqual(scores.find("user").get("position"),"0")
+                    self.assertEqual(fetch("highscore.php","udid=test&days=30").tag,"highscores")
+                    self.assertIsNone(fetch("questionmasters.php","qid=1").find("answer"))
+                    self.assertEqual(len(fetch("plantinfo.php")),12)
+                    with self.assertRaises(HTTPError) as conflict:
+                        fetch("postpredictions.php","answerID=2&questionID=1&UDID=test&surveyResult=0")
+                    self.assertEqual(conflict.exception.code,409)
                     with urlopen(base+"admin",timeout=5) as reply:
                         page=reply.read().decode()
                     token=re.search(r'name="csrf" value="([^"]+)"',page).group(1)
@@ -62,6 +69,15 @@ class ServerTest(unittest.TestCase):
                     self.assertNotIn(qid,[q.get("i") for q in fetch("activequestions.php").findall("q")])
                     admin(action="approve",submission=1)
                     self.assertTrue(any(q.get("q")=="Q" for q in fetch("activequestions.php").findall("q")))
+                    admin(action="master",device="test",enabled=1)
+                    self.assertEqual(fetch("questionmasters.php","qid=1").find("answer").get("count"),"1")
+                    admin(action="reward",device="test",amount=40,message="Local reward")
+                    reward=fetch("rewards.php","udid=test").find("reward")
+                    self.assertEqual(reward.get("amount"),"40")
+                    self.assertEqual(reward.get("message"),"Local reward")
+                    self.assertIsNone(fetch("rewards.php","udid=test").find("reward"))
+                    admin(action="plant",plant=0,pop=30,rr=2,l=1.5,d=0.2,rt=60)
+                    self.assertEqual(fetch("plantinfo.php").find("p").get("pop"),"30")
                     admin(action="settings",ShowAds=0,QuestionCost=20,PercentSpawnCap=100,LoveFactorDenom=1)
                     self.assertEqual(float(next(x.get("v") for x in fetch("settings.php") if x.get("d")=="QuestionCost")),20)
                     with self.assertRaises(HTTPError) as bad:
