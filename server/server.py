@@ -1,5 +1,6 @@
 """Local I, Oracle protocol development server. No external services contacted."""
 import argparse
+from contextlib import contextmanager
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 import sqlite3
 import time
@@ -29,8 +30,20 @@ class OracleServer(ThreadingHTTPServer):
             """)
         super().__init__(address, Handler)
 
+    @contextmanager
     def db(self):
-        return sqlite3.connect(self.database, timeout=5)
+        db = sqlite3.connect(self.database, timeout=5)
+        try:
+            with db:
+                yield db
+        finally:
+            db.close()
+
+    def seed_demo(self):
+        with self.db() as db:
+            db.execute("INSERT OR IGNORE INTO questions VALUES(1,?,1,?,0)",
+                       ("Will the demo question work?",int(time.time())+86400))
+            db.executemany("INSERT OR IGNORE INTO options VALUES(1,?,?)",[(1,"Yes"),(2,"No")])
 
 class Handler(BaseHTTPRequestHandler):
     def send_xml(self, root, status=200):
@@ -89,8 +102,32 @@ class Handler(BaseHTTPRequestHandler):
                         {"ShowAds":0,"QuestionCost":10,"PercentSpawnCap":100,"LoveFactorDenom":1}.items()])
                 elif endpoint == "plantinfo.php" and self.command == "GET":
                     result=ET.Element("ps")  # no invented original plant tuning
-                elif endpoint in ("postpredictions.php","postuserquestions.php","surveyresults.php",
-                                  "questionresults.php","questionmasters.php","highscore.php","rewards.php","store_def.bin"):
+                elif endpoint == "postpredictions.php" and self.command == "POST":
+                    device = get("UDID")
+                    qid, aid, survey = int(get("questionID")), int(get("answerID")), int(get("surveyResult"))
+                    if survey not in (0,1) or not db.execute("SELECT 1 FROM players WHERE device=?",(device,)).fetchone():
+                        raise ValueError()
+                    if not db.execute("SELECT 1 FROM options JOIN questions ON questions.id=options.qid WHERE qid=? AND options.id=? AND expires>?",(qid,aid,now)).fetchone():
+                        raise ValueError()
+                    db.execute("INSERT INTO predictions VALUES(?,?,?,?) ON CONFLICT(device,qid,survey) DO UPDATE SET answer=excluded.answer",(device,qid,survey,aid))
+                    result = ET.Element("ok")  # provisional acknowledgement, not recovered
+                elif endpoint == "postuserquestions.php" and self.command == "POST":
+                    values = [get("question")]+[get("answer"+str(i)) for i in range(1,5)]
+                    if not values[0] or any(len(x)>255 for x in values):
+                        raise ValueError()
+                    db.execute("INSERT INTO submissions(question,a1,a2,a3,a4) VALUES(?,?,?,?,?)",values)
+                    result = ET.Element("ok")  # provisional acknowledgement, not recovered
+                elif endpoint == "surveyresults.php" and self.command == "POST":
+                    qid=int(get("qid"))
+                    result=ET.Element("survey")
+                    for (aid,) in db.execute("SELECT answer FROM predictions WHERE qid=? AND survey=1",(qid,)):
+                        ET.SubElement(result,"answer",{"answerID":str(aid)})
+                elif endpoint == "questionresults.php" and self.command == "POST":
+                    qid=int(get("qid"))
+                    result=ET.Element("lifeline")
+                    for aid,count in db.execute("SELECT answer,COUNT(*) FROM predictions WHERE qid=? AND survey=0 GROUP BY answer",(qid,)):
+                        ET.SubElement(result,"answer",{"answerID":str(aid),"count":str(count)})
+                elif endpoint in ("questionmasters.php","highscore.php","rewards.php","store_def.bin"):
                     # Do not claim unknown response contracts. These can be expanded after verification.
                     return self.send_xml(xml("error",[("message",{},"Response contract not yet implemented")]),501)
                 else:
@@ -104,8 +141,10 @@ def main():
     p.add_argument("--host",default="0.0.0.0")
     p.add_argument("--port",type=int,default=9060)
     p.add_argument("--db",default="ioracle-server.db")
+    p.add_argument("--demo",action="store_true",help="Seed one synthetic test question")
     a=p.parse_args()
     with OracleServer((a.host,a.port),a.db) as server:
+        if a.demo: server.seed_demo()
         print(f"I, Oracle development server listening on {a.host}:{a.port}",flush=True)
         server.serve_forever()
 

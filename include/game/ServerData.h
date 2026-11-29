@@ -10,5 +10,6 @@ namespace game {
     std::map<std::string,float> parseSettings(const std::string& xml);
     std::vector<PlantInfo> parsePlantInfo(const std::string& xml);
     std::vector<Reward> parseRewards(const std::string& xml);
+    std::map<int,int> parseSurvey(const std::string& xml);
     std::vector<AnswerCount> parseLifeline(const std::string& xml);
 }

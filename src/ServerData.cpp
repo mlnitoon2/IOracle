@@ -42,6 +42,11 @@ namespace game {
         for(const auto& c:n.children) if(c.name=="reward") result.push_back({integer(c,"amount"),c.attr("message")});
         return result;
     }
+    std::map<int,int> parseSurvey(const std::string& xml) {
+        auto n=root(xml,"survey"); std::map<int,int> result;
+        for(const auto& c:n.children) if(c.name=="answer") ++result[integer(c,"answerID")];
+        return result;
+    }
     std::vector<AnswerCount> parseLifeline(const std::string& xml) {
         auto n=root(xml,"lifeline"); std::vector<AnswerCount> result;
         for(const auto& c:n.children) if(c.name=="answer") result.push_back({integer(c,"answerID"),integer(c,"count")});

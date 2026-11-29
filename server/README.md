@@ -2,7 +2,7 @@
 
 ## Building and running
 
-Run `python server/server.py` on 192.168.1.207. Python 3.9+, standard library only. Listens on port 9060; allow TCP 9060 on your private LAN firewall. Use `--host 127.0.0.1` for local-only testing. The server is a development implementation, not hardened for public Internet exposure. Device identifiers are not authentication secrets. The database begins empty.
+Run `python server/server.py` on 192.168.1.207. Python 3.9+, standard library only. Listens on port 9060; allow TCP 9060 on your private LAN firewall. Use `--host 127.0.0.1` for local-only testing. The server is a development implementation, not hardened for public Internet exposure. Device identifiers are not authentication secrets. The database begins empty. Add `--demo` to seed one synthetic question for testing.
 
 CMake: `-DLOCALSERVER=ON` (default) selects `http://192.168.1.207:9060/`; OFF selects the original `http://webdev.bigbluebubble.com/iOracle/`. The Android workflow exposes a boolean LOCALSERVER input for manual builds; push builds always default ON. Android permits HTTP because both original and local URLs use HTTP. The Android startup sends a generated persistent UUID and the temporary name Oracle, then downloads questions. Tap the splash to retry. The original UI is not implemented.
 
@@ -18,10 +18,10 @@ Requests use HTTP GET with no body or POST with a nonempty form-encoded body. Fi
 | settings.php | GET | s/d with d and v attributes | yes, provisional values |
 | plantinfo.php | GET | ps/p, fields i,pop,rr,l,d,rt | empty valid root |
 | store_def.bin | GET | Binary store definition, format unresolved | 501 |
-| postpredictions.php | POST answerID=2&questionID=5&UDID=DEVICE&surveyResult=0 | postprediction.xml, acknowledgement schema unknown | 501 |
-| postuserquestions.php | POST question=Q&answer1=A&answer2=B&answer3=C&answer4=D | postprediction.xml, schema unknown | 501 |
-| surveyresults.php | POST qid=5 | survey/answer, answerID and answer attributes | 501 |
-| questionresults.php | POST qid=5 (shared request routine) | lifeline/answer, answerID and count | 501 |
+| postpredictions.php | POST answerID=2&questionID=5&UDID=DEVICE&surveyResult=0 | postprediction.xml, acknowledgement schema unknown | stores prediction; provisional <ok/> |
+| postuserquestions.php | POST question=Q&answer1=A&answer2=B&answer3=C&answer4=D | postprediction.xml, schema unknown | stores submission; provisional <ok/> |
+| surveyresults.php | POST qid=5 | survey/answer, repeated answerID entries | yes |
+| questionresults.php | POST qid=5 (shared request routine) | lifeline/answer, answerID and count | yes |
 | questionmasters.php | POST qid=5 (shared request routine; selection flag pending) | questionresults.xml, exact semantics pending | 501 |
 | highscore.php | udid=DEVICE&days=7 or days=30 strings recovered; verb requires further verification | highscores/highscore, count/user/position references | 501 |
 | rewards.php | udid=DEVICE candidate; verb/body not yet verified | rewards/reward, amount and message | 501 |
@@ -78,4 +78,4 @@ i, pop, rr, rt are read as integers; l and d as floats. Original gameplay meanin
 
 Separate responses, not a single XML document. Rewards display the message and rupee amount. No production reward issuance implemented.
 
-Survey result tags and highscore field references are documented as partial evidence; do not assume the full response schema. More details: [original disassembly notes](../docs/NETWORKING.md).
+Survey responses contain one answer element per response, not aggregate counts. Example: `<survey><answer answerID="1"/><answer answerID="1"/><answer answerID="2"/></survey>`. The native code increments its answer bucket for each entry. The development server stores predictions and submitted questions, but its <ok/> acknowledgement is provisional. Highscore request details and the rewards request remain partial evidence. More details: [original disassembly notes](../docs/NETWORKING.md).

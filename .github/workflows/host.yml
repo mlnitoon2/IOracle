@@ -16,10 +16,16 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: '3.12'
-      - run: python -m compileall -q tools
+      - run: python -m compileall -q tools server
+      - run: python tests/test_server.py
       - run: cmake -S . -B build
       - run: cmake --build build --config Release
       - run: ctest --test-dir build -C Release --output-on-failure
+      - name: Verify historical URL build
+        run: |
+          cmake -S . -B build-original -DLOCALSERVER=OFF
+          cmake --build build-original --config Release --target ioracle_protocol_tests
+          ctest --test-dir build-original -C Release -R ioracle_protocol --output-on-failure
       - uses: actions/upload-artifact@v4
         if: runner.os == 'Windows'
         with:

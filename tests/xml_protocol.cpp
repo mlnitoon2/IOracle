@@ -27,5 +27,7 @@ int main(){
     if(rewards.size()!=1 || rewards[0].amount!=4)return 8;
     auto counts=game::parseLifeline("<lifeline><answer answerID='1' count='5'/></lifeline>");
     if(counts.size()!=1 || counts[0].count!=5)return 9;
+    auto survey=game::parseSurvey("<survey><answer answerID='1'/><answer answerID='1'/><answer answerID='2'/></survey>");
+    if(survey[1]!=2 || survey[2]!=1)return 10;
     return 0;
 }
