@@ -42,7 +42,9 @@ namespace game {
         menuQuestion_ = -1;
         clouds_ = std::make_shared<Image>(loadAssetImage(root / "gfx/bg/cloud_tile.png"));
         backdrop_ = Image();
-        islandLayer_=Image();islandDirty_=true;islandDensity_=0;
+        islandLayer_ = Image();
+        islandDirty_ = true;
+        islandDensity_ = 0;
         camera_ = EyeInSky(320, 480, 0);
         ground_.load(root, "sprite_sheets/bg.xml");
         people_.load(root, "sprite_sheets/spritesheet.xml");
@@ -91,7 +93,8 @@ namespace game {
         if (!changed)
             return;
         terrainDirty_ = true;
-        if(land!=land_)islandDirty_=true;
+        if (land != land_)
+            islandDirty_ = true;
         land_ = land;
         occupied_ = std::move(occupied);
         int minX = 0, maxX = 0, maxY = 0;
@@ -161,66 +164,92 @@ namespace game {
         // Rasterize static world geometry into a camera-independent layer.
         // Camera changes only resample this layer; no repeated filtered atlas
         // rendering, tree rasterization, or path generation during a pan.
-        constexpr float originX=-160.f,originY=-120.f;
-        const float density=std::min(2.5f,viewScale_*1.3333333f);
-        if(islandDirty_ || std::abs(density-islandDensity_)>.001f){
-            islandDensity_=density;
-            islandLayer_=Image(int(std::ceil(640*density)),int(std::ceil(720*density)),Color{0,0,0,0});
-            auto submitTile=[&](int col,int row,const std::string& sprite,float priority){
-                float x=baseLandX_+(col-row)*32*baseLandScale_;
-                float y=baseLandY_+(col+row)*16*baseLandScale_;
-                ground_.submit(graphics_,sprite,(x-originX)*density,(y-originY)*density,
-                    .5f*density*baseLandScale_,priority);
+        constexpr float originX = -160.f, originY = -120.f;
+        const float density = std::min(2.5f, viewScale_ * 1.3333333f);
+        if (islandDirty_ || std::abs(density - islandDensity_) > .001f) {
+            islandDensity_ = density;
+            islandLayer_ = Image(int(std::ceil(640 * density)), int(std::ceil(720 * density)),
+                                 Color{0, 0, 0, 0});
+            auto submitTile = [&](int col, int row, const std::string& sprite, float priority) {
+                float x = baseLandX_ + (col - row) * 32 * baseLandScale_;
+                float y = baseLandY_ + (col + row) * 16 * baseLandScale_;
+                ground_.submit(graphics_, sprite, (x - originX) * density, (y - originY) * density,
+                               .5f * density * baseLandScale_, priority);
             };
-            for(auto [col,row]:land_){
-                bool right=!land_.count({col+1,row}),left=!land_.count({col,row+1});
+            for (auto [col, row] : land_) {
+                bool right = !land_.count({col + 1, row}), left = !land_.count({col, row + 1});
                 // The cliff cells already include their own irregular grass
                 // tops. Covering them with a full grass diamond caused seams.
-                if(right||left){
-                    submitTile(col,row,right&&left?"cliff_southbend":right?"cliff_southeast":"cliff_southwest",float(col+row));
-                }else{
-                    submitTile(col,row,"grass_tile_0"+std::to_string(1+(unsigned(row)*2654435761u ^ unsigned(col)*2246822519u)%8),float(col+row));
+                if (right || left) {
+                    submitTile(col, row,
+                               right && left ? "cliff_southbend"
+                               : right       ? "cliff_southeast"
+                                             : "cliff_southwest",
+                               float(col + row));
+                } else {
+                    submitTile(col, row,
+                               "grass_tile_0" + std::to_string(1 + (unsigned(row) * 2654435761u ^
+                                                                    unsigned(col) * 2246822519u) %
+                                                                       8),
+                               float(col + row));
                 }
             }
             graphics_.RenderScreen(islandLayer_);
-            for(auto [col,row]:land_)if(col+row<=2)
-                submitTile(col,row,col==0&&row==0?"roots":((col+row)%2?"rock_path_01":"rock_path_02"),40);
+            for (auto [col, row] : land_)
+                if (col + row <= 2)
+                    submitTile(col, row,
+                               col == 0 && row == 0
+                                   ? "roots"
+                                   : ((col + row) % 2 ? "rock_path_01" : "rock_path_02"),
+                               40);
             graphics_.RenderScreen(islandLayer_);
-            if(const auto* cell=tree_.sheet.findSpriteByName("wtree")){
-                float scale=.28f;
-                float x=baseLandX_+32*baseLandScale_,y=baseLandY_+24*baseLandScale_;
-                tree_.submit(graphics_,"wtree",(x-(cell->ox+cell->w*.5f)*scale-originX)*density,
-                    (y-(cell->oy+cell->h)*scale-originY)*density,scale*density,1.9f);
+            if (const auto* cell = tree_.sheet.findSpriteByName("wtree")) {
+                float scale = .28f;
+                float x = baseLandX_ + 32 * baseLandScale_, y = baseLandY_ + 24 * baseLandScale_;
+                tree_.submit(graphics_, "wtree",
+                             (x - (cell->ox + cell->w * .5f) * scale - originX) * density,
+                             (y - (cell->oy + cell->h) * scale - originY) * density,
+                             scale * density, 1.9f);
                 graphics_.RenderScreen(islandLayer_);
             }
-            islandDirty_=false;++islandRevision_;
+            islandDirty_ = false;
+            ++islandRevision_;
         }
         // Compute source columns once, then use a tight nearest-texel
         // source-over loop. The layer is oversampled to preserve detail.
         // The camera's cloud background remains screen-fixed.
         std::vector<int> columns(width);
-        const float step=islandDensity_/(viewScale_*z);
-        const float sx0=(center.x-originX-160.f/z-viewX_/(viewScale_*z))*islandDensity_;
-        const float sy0=(center.y-originY-240.f/z-viewY_/(viewScale_*z))*islandDensity_;
-        for(int x=0;x<width;++x)columns[x]=int(std::floor(sx0+(x+.5f)*step));
-        for(int y=0;y<height;++y){
-            const int sy=int(std::floor(sy0+(y+.5f)*step));
-            if(sy<0||sy>=islandLayer_.height)continue;
-            auto* dst=terrain_.pixels.data()+size_t(y)*width;
-            const auto* src=islandLayer_.pixels.data()+size_t(sy)*islandLayer_.width;
-            for(int x=0;x<width;++x){
-                int sx=columns[x];
-                if(sx<0||sx>=islandLayer_.width)continue;
-                const auto p=src[sx];
-                if(!p.a)continue;
-                if(p.a==255){dst[x]=p;continue;}
-                const unsigned a=p.a,b=255-a;
-                dst[x]={static_cast<unsigned char>((p.r*a+dst[x].r*b+127)/255),
-                    static_cast<unsigned char>((p.g*a+dst[x].g*b+127)/255),
-                    static_cast<unsigned char>((p.b*a+dst[x].b*b+127)/255),255};
+        const float step = islandDensity_ / (viewScale_ * z);
+        const float sx0 =
+            (center.x - originX - 160.f / z - viewX_ / (viewScale_ * z)) * islandDensity_;
+        const float sy0 =
+            (center.y - originY - 240.f / z - viewY_ / (viewScale_ * z)) * islandDensity_;
+        for (int x = 0; x < width; ++x)
+            columns[x] = int(std::floor(sx0 + (x + .5f) * step));
+        for (int y = 0; y < height; ++y) {
+            const int sy = int(std::floor(sy0 + (y + .5f) * step));
+            if (sy < 0 || sy >= islandLayer_.height)
+                continue;
+            auto* dst = terrain_.pixels.data() + size_t(y) * width;
+            const auto* src = islandLayer_.pixels.data() + size_t(sy) * islandLayer_.width;
+            for (int x = 0; x < width; ++x) {
+                int sx = columns[x];
+                if (sx < 0 || sx >= islandLayer_.width)
+                    continue;
+                const auto p = src[sx];
+                if (!p.a)
+                    continue;
+                if (p.a == 255) {
+                    dst[x] = p;
+                    continue;
+                }
+                const unsigned a = p.a, b = 255 - a;
+                dst[x] = {static_cast<unsigned char>((p.r * a + dst[x].r * b + 127) / 255),
+                          static_cast<unsigned char>((p.g * a + dst[x].g * b + 127) / 255),
+                          static_cast<unsigned char>((p.b * a + dst[x].b * b + 127) / 255), 255};
             }
         }
-        terrainDirty_=false;
+        terrainDirty_ = false;
         modalDirty_ = true;
         frame_ = terrain_;
         if (resized && menu_)

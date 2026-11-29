@@ -329,16 +329,22 @@ int main(int argc, char** argv) {
         std::cout << "First real questioner visibility verified\n";
         // Panning and pinching must reuse the static island raster.
         world.dismissPanel();
-        world.resize(640,960);world.frame();
-        auto cachedIsland=world.islandRevision();
-        world.touch(320,450,0,640,960);
-        world.touch(390,500,3,640,960);
-        world.touch(390,500,1,640,960);
-        world.resize(640,960);world.frame();
-        if(world.islandRevision()!=cachedIsland)return 43;
-        world.zoom(.8f);world.resize(640,960);world.frame();
-        if(world.islandRevision()!=cachedIsland)return 44;
-        std::cout<<"Camera-independent terrain raster reuse passed\n";
+        world.resize(640, 960);
+        world.frame();
+        auto cachedIsland = world.islandRevision();
+        world.touch(320, 450, 0, 640, 960);
+        world.touch(390, 500, 3, 640, 960);
+        world.touch(390, 500, 1, 640, 960);
+        world.resize(640, 960);
+        world.frame();
+        if (world.islandRevision() != cachedIsland)
+            return 43;
+        world.zoom(.8f);
+        world.resize(640, 960);
+        world.frame();
+        if (world.islandRevision() != cachedIsland)
+            return 44;
+        std::cout << "Camera-independent terrain raster reuse passed\n";
         return 0;
     } catch (const std::exception& e) {
         std::cerr << e.what() << '\n';

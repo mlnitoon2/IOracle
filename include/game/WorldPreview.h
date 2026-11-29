@@ -64,10 +64,10 @@ namespace game {
         bool dragging_ = false, worldTouch_ = false;
         std::shared_ptr<sys::gfx::Image> clouds_;
         sys::gfx::Image backdrop_;
-        bool terrainDirty_ = true, islandDirty_=true;
+        bool terrainDirty_ = true, islandDirty_ = true;
         sys::gfx::Image islandLayer_;
-        float islandDensity_=0;
-        std::uint64_t islandRevision_=0;
+        float islandDensity_ = 0;
+        std::uint64_t islandRevision_ = 0;
         std::vector<int> questionIDs_, resultIDs_;
         std::vector<std::pair<float, float>> resultLocations_;
         std::map<int, float> questionAge_;
