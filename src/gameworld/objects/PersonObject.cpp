@@ -49,7 +49,7 @@ namespace game::objects {
                 name_,
                 partnerName_,
                 birthTime_,
-                int(relationshipStatus_)};
+                int(relationshipStatus_),anniversary_,newbornAge_};
     }
     void PersonObject::getMove() {
         dx_ = dy_ = 0;
@@ -61,6 +61,7 @@ namespace game::objects {
     void PersonObject::tick(float delta) {
         if (!std::isfinite(delta) || delta <= 0 || !placed_)
             return;
+        if(newbornAge_>=0)newbornAge_=std::min(60.f,newbornAge_+delta);
         wait_ = std::max(0.f, wait_ - delta);
         if (followerState_ == QUESTION_WAITING || followerState_ == EXCLAMATION_WAITING) {
             dx_ = dy_ = 0;

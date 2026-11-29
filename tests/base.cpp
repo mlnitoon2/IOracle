@@ -471,5 +471,17 @@ int main() {
     birthReload.loadPopulation(afterBirth);
     if (birthReload.objects().population() != 14 || birthReload.nextBirth() != fakeNow + 86400)
         return 110;
+    // Pass 24 snapshots without anniversaries remain readable.
+    game::GameWorldContext oldSave;
+    oldSave.loadPopulation("IORACLE_POPULATION_1 0 0\n0\n");
+    if(oldSave.objects().population()!=0)return 111;
+    auto coupleSnapshot=nameWorld.savePopulation();
+    game::GameWorldContext coupleReload;coupleReload.loadPopulation(coupleSnapshot);
+    for(const auto& p:coupleReload.objects().people())if(p->getSoulMatePtr()){
+        if(p->visual().anniversary<=0 || p->visual().anniversary!=p->getSoulMatePtr()->visual().anniversary)return 112;
+    }
+    bool newborn=false;
+    for(const auto& p:persisted.objects().people())if(p->visual().newbornAge==0)newborn=true;
+    if(!newborn)return 113;
     return 0;
 }

@@ -696,7 +696,9 @@ public final class OracleActivity extends Activity {
         String date=birth>0?new java.text.SimpleDateFormat("MMM d, yyyy",java.util.Locale.US).format(new java.util.Date(birth*1000L)):"Not recorded";
         String text="Name: "+(row[0].isEmpty()?"Not recorded":row[0]);
         if(couple)text+=" & "+(row[1].isEmpty()?"Not recorded":row[1]);
-        text+="\n"+(couple?"Anniversary: Not recorded":"Birthday: "+date);
+        long anniversary=row.length>7?Long.parseLong(row[7]):0;
+        String anniversaryDate=anniversary>0?new java.text.SimpleDateFormat("MMM d, yyyy",java.util.Locale.US).format(new java.util.Date(anniversary*1000L)):"Not recorded";
+        text+="\n"+(couple?"Anniversary: "+anniversaryDate:"Birthday: "+date);
         text+="\nCategory: "+(cat>=0&&cat<categories.length?categories[cat]:"Unknown");
         if(!couple)text+="\nDenomination: "+row[4];
         text+="\nRelationship Status: "+(couple?"In a relationship":"Single");
