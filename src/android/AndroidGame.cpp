@@ -918,9 +918,9 @@ Java_com_bigbluebubble_ioracle_OracleActivity_nativeFollowerStory(JNIEnv* env, j
     if (!world || !world->selectedStory())
         return nullptr;
     const auto& p = *world->selectedStory();
-    return rows(
-        env, {{p.name, p.partner, std::to_string(p.birth), std::to_string(p.category),
-               std::to_string(p.denomination), p.coupled ? "1" : "0", std::to_string(p.question),std::to_string(p.anniversary)}});
+    return rows(env, {{p.name, p.partner, std::to_string(p.birth), std::to_string(p.category),
+                       std::to_string(p.denomination), p.coupled ? "1" : "0",
+                       std::to_string(p.question), std::to_string(p.anniversary)}});
 }
 
 extern "C" JNIEXPORT void JNICALL

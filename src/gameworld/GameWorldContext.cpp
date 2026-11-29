@@ -165,8 +165,9 @@ namespace game {
         std::string magic;
         std::int64_t deadline;
         size_t count;
-        if (!(in >> magic >> deadline >> count) || (magic != "IORACLE_POPULATION_1" && magic != "IORACLE_POPULATION_2") ||
-            deadline < 0 || count > 100000)
+        if (!(in >> magic >> deadline >> count) ||
+            (magic != "IORACLE_POPULATION_1" && magic != "IORACLE_POPULATION_2") || deadline < 0 ||
+            count > 100000)
             throw std::invalid_argument("Invalid population save header");
         std::vector<std::array<int, 4>> history;
         std::map<int, std::array<int, 4>> byID;
@@ -198,12 +199,12 @@ namespace game {
                     : (!byID.count(qid) || byID.at(qid)[1] != category ||
                        byID.at(qid)[3] != (state == 2 ? 0 : 2) || !waiting.insert(qid).second))
                 throw std::invalid_argument("Invalid saved follower prediction");
-            std::int64_t anniversary=0;
-            if(magic=="IORACLE_POPULATION_2" && (!(in>>anniversary)||anniversary<0))
+            std::int64_t anniversary = 0;
+            if (magic == "IORACLE_POPULATION_2" && (!(in >> anniversary) || anniversary < 0))
                 throw std::invalid_argument("Invalid anniversary");
             auto* p = next.addFollower(static_cast<objects::CATEGORIES>(category), denom, birth,
                                        name, partner, relation);
-            p->anniversary_=anniversary;
+            p->anniversary_ = anniversary;
             p->questionID_ = qid;
             p->setFollowerState(static_cast<objects::FOLLOWER_STATES>(state));
             p->setExclamationMarkVisible(state == 4);

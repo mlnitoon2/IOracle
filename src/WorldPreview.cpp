@@ -525,8 +525,9 @@ namespace game {
                 const char* name = "STAND";
                 if (ready)
                     name = "SIT";
-                else if(!question && p.newbornAge>=0 && p.newbornAge<list.animations.at("SPROUT").duration())
-                    name="SPROUT";
+                else if (!question && p.newbornAge >= 0 &&
+                         p.newbornAge < list.animations.at("SPROUT").duration())
+                    name = "SPROUT";
                 else if (question)
                     name = questionAge_[p.question] < list.animations.at("SPROUT").duration()
                                ? "SPROUT"
@@ -541,7 +542,7 @@ namespace game {
                     name = "WALK_UPRIGHT";
                 const auto& anim = list.animations.at(name);
                 bool sprout = std::string(name) == "SPROUT";
-                float t = sprout ? (question?questionAge_[p.question]:p.newbornAge)
+                float t = sprout ? (question ? questionAge_[p.question] : p.newbornAge)
                                  : std::fmod(time_ + p.x * .31f + p.y * .47f,
                                              std::max(.01f, anim.duration()));
                 auto* sprite = anim.at(t, !sprout);

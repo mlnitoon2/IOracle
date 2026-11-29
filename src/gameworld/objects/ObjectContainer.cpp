@@ -237,8 +237,10 @@ namespace game::objects {
         if (!first || !second || first == second || first->markedForDelete_ ||
             second->markedForDelete_)
             return;
-        const bool newCouple=first->partnerName_.empty()&&second->partnerName_.empty();
-        if(newCouple)first->anniversary_=second->anniversary_=static_cast<std::int64_t>(std::time(nullptr));
+        const bool newCouple = first->partnerName_.empty() && second->partnerName_.empty();
+        if (newCouple)
+            first->anniversary_ = second->anniversary_ =
+                static_cast<std::int64_t>(std::time(nullptr));
         first->setSoulMatePtr(second);
         if (first->field1dc_ == 0)
             first->setRelationshipStatus(static_cast<RELATIONSHIP_STATUS>(1 + std::rand() % 4));
@@ -256,13 +258,13 @@ namespace game::objects {
         if (std::any_of(people_.begin(), people_.end(),
                         [&](const auto& p) { return p.get() == partner; })) {
             partner->partnerName_.clear();
-            partner->anniversary_=0;
+            partner->anniversary_ = 0;
             partner->setRelationshipStatus(static_cast<RELATIONSHIP_STATUS>(5));
             partner->setSoulMatePtr(nullptr);
             partner->movementTarget_ = nullptr;
         }
         person->partnerName_.clear();
-        person->anniversary_=0;
+        person->anniversary_ = 0;
         person->setRelationshipStatus(static_cast<RELATIONSHIP_STATUS>(5));
         person->setSoulMatePtr(nullptr);
         person->movementTarget_ = nullptr;
@@ -433,9 +435,10 @@ namespace game::objects {
         int count = static_cast<int>(std::min(10000.0, factor * people_.size()));
         count = static_cast<int>(std::min<std::int64_t>(
             count, std::max<std::int64_t>(0, std::int64_t(capacity) - population())));
-        for(int i=0;i<count;++i){
-            auto* child=addFollower(static_cast<CATEGORIES>(std::rand()%6),1,static_cast<int>(std::time(nullptr)),"","",0);
-            child->newbornAge_=0;
+        for (int i = 0; i < count; ++i) {
+            auto* child = addFollower(static_cast<CATEGORIES>(std::rand() % 6), 1,
+                                      static_cast<int>(std::time(nullptr)), "", "", 0);
+            child->newbornAge_ = 0;
         }
     }
     std::int64_t ObjectContainer::population() const {

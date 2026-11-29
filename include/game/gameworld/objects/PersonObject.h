@@ -31,8 +31,8 @@ namespace game::objects {
             std::array<unsigned char, 3> color{255, 255, 255};
             std::string name, partner;
             int birth = 0, relationship = 0;
-            std::int64_t anniversary=0;
-            float newbornAge=-1;
+            std::int64_t anniversary = 0;
+            float newbornAge = -1;
         };
         Visual visual() const;
         bool deleted() const { return markedForDelete_; }
@@ -61,8 +61,8 @@ namespace game::objects {
         std::string name_, partnerName_;
         int x_ = 0, y_ = 0, questionID_ = -1, category_ = 0, denomSize_ = 1, mergeCount_ = 0,
             birthTime_ = 0, field1dc_ = 0;
-        std::int64_t anniversary_=0;
-        float newbornAge_=-1;
+        std::int64_t anniversary_ = 0;
+        float newbornAge_ = -1;
         bool markedForDelete_ = false, questionMark_ = false, exclamationMark_ = false;
         std::array<unsigned char, 3> color_{117, 140, 255};
         std::list<Pathfinder2D::Pos> path_;
