@@ -1,0 +1,65 @@
+{
+  "bundle_identifier": "com.bigbluebubble.ioracle",
+  "version": "1.0",
+  "minimum_ios": "3.0",
+  "ipa_sha256": "09844b43aa989cadbd9a6d0388ac159d1e50133bc6a4975baefe58b89000720d",
+  "executable": "ioracle",
+  "executable_sha256": "2a11534acdd1580cf001e13af753d80bbb1c49fd60b0ed113824e508f96dd90c",
+  "executable_size": 20829600,
+  "archive_files": 945,
+  "uncompressed_bytes": 34513737,
+  "slices": [
+    {
+      "arch": "armv7",
+      "offset": 4096,
+      "size": 10253536,
+      "nsyms": 112897,
+      "cryptid": 0
+    },
+    {
+      "arch": "armv6",
+      "offset": 10260480,
+      "size": 10569120,
+      "nsyms": 113284,
+      "cryptid": 0
+    }
+  ],
+  "data_files_by_directory": {
+    "gfx": 187,
+    "sprite_sheet_anim": 52,
+    "xml_bin": 48,
+    "menus": 44,
+    "menu_templates": 25,
+    "boxes": 18,
+    "audio": 11,
+    "xml_resources": 11,
+    "sprite_sheets": 8,
+    "text": 8,
+    "scripts": 6,
+    "font": 4,
+    "db": 1,
+    "particles": 1
+  },
+  "database": {
+    "path": "data/db/iOracle.db3",
+    "row_counts": {
+      "Answers": 0,
+      "AnswerKey": 0,
+      "Predictions": 0,
+      "Questions": 0
+    }
+  },
+  "armv7_methods": {
+    "unload": "0x1924a4",
+    "setSelectedEntity": "0x1924a8",
+    "questionSize": "0x1924ac",
+    "removeQuestionID": "0x1924c0",
+    "popQuestionID": "0x192580",
+    "pushSurveyQuestion": "0x1925ec",
+    "pushQuestion": "0x192600",
+    "SuperVector_remove": "0x194374",
+    "SuperVector_insert": "0x1959e8",
+    "ActiveQuestion_addThink": "0x1c0cac",
+    "ActiveQuestion_onExpired": "0x1c0ce8"
+  }
+}

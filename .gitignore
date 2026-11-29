@@ -1,0 +1,11 @@
+/build/
+/build-*/
+/assets/*
+!/assets/README.md
+/evidence/generated/
+/original/
+*.ipa
+*.apk
+*.pyc
+__pycache__/
+.vs/
