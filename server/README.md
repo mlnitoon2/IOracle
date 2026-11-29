@@ -17,7 +17,7 @@ Requests use HTTP GET with no body or POST with a nonempty form-encoded body. Fi
 | answers.php | POST 12=answer&34=answer, GET when empty | answers/answer | yes |
 | settings.php | GET | s/d with d and v attributes | yes, provisional values |
 | plantinfo.php | GET | ps/p, fields i,pop,rr,l,d,rt | empty valid root |
-| store_def.bin | GET | Binary store definition, format unresolved | 501 |
+| store_def.bin | GET | Original aligned binary store definition | yes, unchanged bytes |
 | postpredictions.php | POST answerID=2&questionID=5&UDID=DEVICE&surveyResult=0 | postprediction.xml, acknowledgement schema unknown | stores prediction; provisional <ok/> |
 | postuserquestions.php | POST question=Q&answer1=A&answer2=B&answer3=C&answer4=D | postprediction.xml, schema unknown | stores submission; provisional <ok/> |
 | surveyresults.php | POST qid=5 | survey/answer, repeated answerID entries | yes |
@@ -79,3 +79,7 @@ i, pop, rr, rt are read as integers; l and d as floats. Original gameplay meanin
 Separate responses, not a single XML document. Rewards display the message and rupee amount. No production reward issuance implemented.
 
 Survey responses contain one answer element per response, not aggregate counts. Example: `<survey><answer answerID="1"/><answer answerID="1"/><answer answerID="2"/></survey>`. The native code increments its answer bucket for each entry. The development server stores predictions and submitted questions, but its <ok/> acknowledgement is provisional. Highscore request details and the rewards request remain partial evidence. More details: [original disassembly notes](../docs/NETWORKING.md).
+
+### Store definition
+
+GET /store_def.bin returns application/octet-stream, 3244 original bytes. The server automatically reads the file from assets/data/xml_bin/store_def.bin or assets.zip (including nested data prefixes). Use --store PATH to override. No XML or JSON wrapping. The Android client loads the packaged catalog at startup and requests a refresh after login, retaining the local version on failed or invalid downloads. This is catalog loading only, not real-money purchase support. See [store layout and values](../docs/STORE.md).

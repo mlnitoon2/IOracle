@@ -20,6 +20,8 @@ public final class OracleActivity extends Activity {
     private static native int nativeLoginReply(boolean ok, String xml);
     private static native String[] nativeQuestionsRequest();
     private static native int nativeQuestionsReply(String xml);
+    private static native String[] nativeStoreRequest();
+    private static native boolean nativeStoreReply(byte[] data);
     private boolean connecting;
     private void connect() {
         if (connecting) return;
@@ -44,6 +46,14 @@ public final class OracleActivity extends Activity {
                     int count = nativeQuestionsReply(questions.text());
                     if (count<0) throw new IOException("Invalid question XML");
                     status = "Connected — "+count+" active questions";
+                    try {
+                        String[] store = nativeStoreRequest();
+                        HttpTransport.Response catalog = HttpTransport.request(store[0],store[1],4*1024*1024);
+                        if (catalog.status != 200 || !nativeStoreReply(catalog.body))
+                            android.util.Log.w("IOracle","Store refresh unavailable; keeping packaged catalog");
+                    } catch (IOException ex) {
+                        android.util.Log.w("IOracle","Store refresh unavailable",ex);
+                    }
                 } else status = state==2 ? "Server requires another version" : "Connection failed";
             } catch (Exception ex) {
                 nativeLoginReply(false,"");

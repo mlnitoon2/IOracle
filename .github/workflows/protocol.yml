@@ -15,7 +15,7 @@ jobs:
       - uses: actions/checkout@v4
         with:
           repository: mlnitoon2/HydraLegacy
-          ref: 38c87228d81022a9706f4db34355222e7bf66555
+          ref: bbfeebd200693cb519a93ca04c1340b65ac92a40
           token: ${{ secrets.HYDRA_REPO_TOKEN || github.token }}
           path: HydraLegacy
           persist-credentials: false
@@ -23,6 +23,8 @@ jobs:
       - working-directory: IOracle
         run: |
           cmake -S . -B build/integration -G Ninja -DIORACLE_USE_HYDRA=ON -DHYDRA_NATIVE_HTTP=ON -DHYDRA_TOOLS=OFF -DCMAKE_BUILD_TYPE=Release
-          cmake --build build/integration --target ioracle_tests ioracle_base_tests ioracle_protocol_tests ioracle_xml_tests ioracle_http_probe --parallel 4
+          cmake --build build/integration --target ioracle_tests ioracle_base_tests ioracle_protocol_tests ioracle_xml_tests ioracle_http_probe ioracle_asset_probe --parallel 4
           ctest --test-dir build/integration -R '^ioracle_' --output-on-failure
           python3 tests/http_fixture.py build/integration/ioracle_http_probe
+          python3 tools/stage_apk_assets.py assets.zip build/probe-assets
+          build/integration/ioracle_asset_probe build/probe-assets/data

@@ -1,4 +1,5 @@
 import pathlib
+import hashlib
 import tempfile
 import threading
 import unittest
@@ -22,6 +23,11 @@ class ServerTest(unittest.TestCase):
                     with urlopen(Request(base+path,data=data),timeout=5) as reply:
                         return ET.fromstring(reply.read())
                 try:
+                    with urlopen(base+"store_def.bin",timeout=5) as reply:
+                        self.assertEqual(reply.headers.get_content_type(),"application/octet-stream")
+                        catalog=reply.read()
+                        self.assertEqual(len(catalog),3244)
+                        self.assertEqual(hashlib.sha256(catalog).hexdigest(),"34583ad3e0b6103fd7b718ce0475ebc5eb0985afa27b73a1c594fbdf343b3ef2")
                     self.assertEqual(fetch("login.php","name=Oracle&udid=test").findtext("version"),"1.0")
                     self.assertEqual(fetch("activequestions.php").find("q").get("i"),"1")
                     self.assertEqual(fetch("postpredictions.php","answerID=1&questionID=1&UDID=test&surveyResult=0").tag,"ok")

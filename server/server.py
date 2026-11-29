@@ -3,6 +3,8 @@ import argparse
 from contextlib import contextmanager
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 import sqlite3
+from pathlib import Path
+import zipfile
 import time
 from urllib.parse import parse_qs, urlsplit
 import xml.etree.ElementTree as ET
@@ -15,9 +17,30 @@ def xml(tag, children=()):
             child.text = str(value)
     return root
 
+def load_store(path=None):
+    root = Path(__file__).resolve().parents[1]
+    if path is not None:
+        data = Path(path).read_bytes()
+    elif (root/"assets/data/xml_bin/store_def.bin").is_file():
+        data = (root/"assets/data/xml_bin/store_def.bin").read_bytes()
+    elif (root/"assets.zip").is_file():
+        with zipfile.ZipFile(root/"assets.zip") as z:
+            names = [n for n in z.namelist() if n == "xml_bin/store_def.bin" or n.endswith("/xml_bin/store_def.bin")]
+            if len(names) != 1:
+                return None
+            if z.getinfo(names[0]).file_size > 4*1024*1024:
+                raise ValueError("Store definition too large")
+            data = z.read(names[0])
+    else:
+        return None
+    if not data or len(data)>4*1024*1024:
+        raise ValueError("Invalid store definition size")
+    return data
+
 class OracleServer(ThreadingHTTPServer):
-    def __init__(self, address, database):
+    def __init__(self, address, database, store_path=None):
         self.database = database
+        self.store_data = load_store(store_path)
         with self.db() as db:
             db.executescript("""
                 CREATE TABLE IF NOT EXISTS players(device TEXT PRIMARY KEY,name TEXT NOT NULL);
@@ -70,6 +93,18 @@ class Handler(BaseHTTPRequestHandler):
     def dispatch(self, form):
         path = urlsplit(self.path).path
         endpoint = path.removeprefix("/iOracle/") if path.startswith("/iOracle/") else path.lstrip("/")
+        if endpoint == "store_def.bin":
+            if self.command != "GET":
+                return self.send_error(405)
+            data = self.server.store_data
+            if data is None:
+                return self.send_error(404,"No original store definition")
+            self.send_response(200)
+            self.send_header("Content-Type","application/octet-stream")
+            self.send_header("Content-Length",str(len(data)))
+            self.end_headers()
+            self.wfile.write(data)
+            return
         get = lambda key: form[key][0]
         now = int(time.time())
         try:
@@ -127,7 +162,7 @@ class Handler(BaseHTTPRequestHandler):
                     result=ET.Element("lifeline")
                     for aid,count in db.execute("SELECT answer,COUNT(*) FROM predictions WHERE qid=? AND survey=0 GROUP BY answer",(qid,)):
                         ET.SubElement(result,"answer",{"answerID":str(aid),"count":str(count)})
-                elif endpoint in ("questionmasters.php","highscore.php","rewards.php","store_def.bin"):
+                elif endpoint in ("questionmasters.php","highscore.php","rewards.php"):
                     # Do not claim unknown response contracts. These can be expanded after verification.
                     return self.send_xml(xml("error",[("message",{},"Response contract not yet implemented")]),501)
                 else:
@@ -142,8 +177,9 @@ def main():
     p.add_argument("--port",type=int,default=9060)
     p.add_argument("--db",default="ioracle-server.db")
     p.add_argument("--demo",action="store_true",help="Seed one synthetic test question")
+    p.add_argument("--store",type=Path,help="Override store_def.bin with a locally supplied file")
     a=p.parse_args()
-    with OracleServer((a.host,a.port),a.db) as server:
+    with OracleServer((a.host,a.port),a.db,a.store) as server:
         if a.demo: server.seed_demo()
         print(f"I, Oracle development server listening on {a.host}:{a.port}",flush=True)
         server.serve_forever()

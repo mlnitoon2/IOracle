@@ -4,9 +4,9 @@ An unofficial reconstruction of Big Blue Bubble's I, Oracle, based on the surviv
 
 ## Current progress
 
-![Estimated reimplementation](https://img.shields.io/badge/reimplemented-10%25-blue)
+![Estimated reimplementation](https://img.shields.io/badge/reimplemented-13%25-blue)
 
-**Estimated game reconstruction: 10%.** Provisional estimate, not measured coverage. Pass 5 adds the local-server build switch, Android login and question download, additional server XML decoders and a development Python backend. Original interactive menus and world simulation remain incomplete. [Network request reference](server/README.md).
+**Estimated game reconstruction: 13%.** Provisional estimate, not measured coverage. Pass 6 reconstructs the original store catalog reader and server download, and adds an asset-based terrain/character rendering preview after login. Original world layout, interactive menus, purchases and full simulation remain incomplete. [Store evidence](docs/STORE.md) · [Network request reference](server/README.md).
 
 `LOCALSERVER` defaults to ON: `http://192.168.1.207:9060/`. Run `python server/server.py` on your LAN host. [Server instructions](server/README.md).
 

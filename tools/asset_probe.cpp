@@ -2,6 +2,8 @@
 #include "sys/res/LegacySpriteAnimation.h"
 #include <iostream>
 #include <array>
+#include "sys/store/StoreData.h"
+#include "game/WorldPreview.h"
 
 int main(int argc, char** argv) {
     if (argc != 2) return 2;
@@ -33,6 +35,21 @@ int main(int argc, char** argv) {
         if (atlas.sprites.empty() || list.animations.empty()) return 4;
         std::cout << frames << " AE keyframes; " << atlas.sprites.size()
                   << " sprite cells; " << list.animations.size() << " animations\n";
+        auto store=sys::store::StoreData::load(root/"xml_bin/store_def.bin");
+        auto buildings=store.GetGroup("buildings"),rubies=store.GetGroup("rubies"),lifeline=store.GetGroup("lifeline");
+        if(store.currency.size()!=2 || !buildings || buildings->item.size()!=12 ||
+           !rubies || rubies->item.size()!=6 || !lifeline || lifeline->item.size()!=4 ||
+           store.GetItem("building12")->price!=5000 || store.GetItem("rubies.20000")->amount!=20000) return 7;
+        game::WorldPreview world;
+        world.load(root);
+        auto first=world.frame().pixels;
+        world.tick(.3f);
+        const auto& second=world.frame().pixels;
+        if(first.empty() || first.size()!=second.size())return 8;
+        bool changed=false;
+        for(size_t i=0;i<first.size();++i)if(first[i].r!=second[i].r || first[i].g!=second[i].g || first[i].b!=second[i].b){changed=true;break;}
+        if(!changed)return 9;
+        std::cout<<"Original store: 22 items; world preview animates\n";
         return 0;
     } catch (const std::exception& e) {
         std::cerr << e.what() << '\n';
