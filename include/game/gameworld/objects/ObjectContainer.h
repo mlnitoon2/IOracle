@@ -38,6 +38,10 @@ namespace game::objects {
         void recalculateEdges();
         const auto& edges() const { return edges_; }
         const auto& land() const { return land_; }
+        const auto& paths() const { return paths_; }
+        bool editTerrain(int mode, int x, int y);
+        std::string saveTerrain() const;
+        bool restoreTerrain(const std::string& snapshot);
         const auto& plants() const { return plants_; }
         bool plantPlaceable(int x, int y) const;
         void halfSplit(PersonObject* person);
@@ -70,11 +74,12 @@ namespace game::objects {
         std::vector<std::unique_ptr<PlantObject>> plants_;
         std::unique_ptr<PlantObject> tempPlant_;
         std::set<std::pair<int, int>> land_;
+        std::set<std::pair<int, int>> paths_{{0,1},{0,2},{1,0},{1,1},{2,0}};
         std::vector<std::pair<int, int>> edges_;
         std::vector<NewPPLStruct> pending_;
         Pathfinder2D::PathWorld movementGrid_{32, 32};
         std::vector<std::pair<int, int>> walkable_;
-        std::set<std::pair<int, int>> movementLand_, movementOccupied_;
+        std::set<std::pair<int, int>> movementLand_, movementOccupied_, movementPaths_;
         std::uint32_t nextWanderSeed_ = 1;
         float relationshipElapsed_ = 0;
         float spawnElapsed_ = 0, denomElapsed_ = 0;

@@ -274,11 +274,13 @@ namespace game {
         return true;
     }
     void GameWorldContext::restorePlants(const std::vector<PersistentData::PlantState>& states,
-                                         int rubies) {
+                                         int rubies, const std::string& terrain) {
         if (states.size() > 64 || rubies < 0)
             throw std::invalid_argument("Invalid plant save");
         // Validate the entire saved sequence in an independent container.
         objects::ObjectContainer next;
+        if (!terrain.empty() && !next.restoreTerrain(terrain))
+            throw std::invalid_argument("Invalid saved terrain");
         for (const auto& p : states) {
             if (p.nextRuby < 0 || p.nextRuby > INT32_MAX)
                 throw std::invalid_argument("Invalid ruby deadline");
@@ -290,8 +292,11 @@ namespace game {
             plant->setNextRubySpawn(static_cast<int>(p.nextRuby));
             if (p.rubyVisible)
                 plant->ruby().enable(true);
-            next.expandWorld();
+            if (terrain.empty()) next.expandWorld();
         }
+        if (!terrain.empty() && !next.restoreTerrain(terrain))
+            throw std::invalid_argument("Saved terrain overlaps a plant");
+        objects_.paths_ = std::move(next.paths_);
         objects_.plants_ = std::move(next.plants_);
         objects_.land_ = std::move(next.land_);
         objects_.recalculateEdges();

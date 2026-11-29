@@ -49,6 +49,7 @@ namespace game {
         gridBlack_ = std::make_shared<Image>(loadAssetImage(root / "gfx/bg/grid_black.png"));
         gridRed_ = std::make_shared<Image>(loadAssetImage(root / "gfx/bg/grid_red.png"));
         placementType_ = -1;
+        editorMode_ = -1;
         ground_.load(root, "sprite_sheets/bg.xml");
         people_.load(root, "sprite_sheets/spritesheet.xml");
         plants_.load(root, "sprite_sheets/plants_0_13.xml");
@@ -85,20 +86,22 @@ namespace game {
         time_ = 0;
     }
     void WorldPreview::updateWorld(const std::set<std::pair<int, int>>& land,
-                                   const std::vector<PersistentData::PlantState>& plants) {
+                                   const std::vector<PersistentData::PlantState>& plants,
+                                   const std::set<std::pair<int,int>>& paths) {
         if (land.empty())
             return;
         std::set<std::pair<int, int>> occupied;
         for (const auto& p : plants)
             occupied.emplace(p.x, p.y);
-        bool changed = land != land_ || occupied != occupied_;
+        bool changed = land != land_ || occupied != occupied_ || paths != paths_;
         worldPlants_ = plants;
         if (!changed)
             return;
         terrainDirty_ = true;
-        if (land != land_)
+        if (land != land_ || paths != paths_)
             islandDirty_ = true;
         land_ = land;
+        paths_ = paths;
         occupied_ = std::move(occupied);
         int minX = 0, maxX = 0, maxY = 0;
         for (auto [x, y] : land_) {
@@ -231,7 +234,7 @@ namespace game {
             }
             graphics_.RenderScreen(islandLayer_);
             for (auto [col, row] : land_)
-                if (col + row <= 2)
+                if ((col == 0 && row == 0) || paths_.count({col,row}))
                     submitTile(col, row,
                                col == 0 && row == 0
                                    ? "roots"
@@ -345,7 +348,18 @@ namespace game {
     }
     bool WorldPreview::placementValid() const {
         return placementType_ >= 0 && placementCell_ != std::pair<int, int>{0, 0} &&
-               land_.count(placementCell_) && !occupied_.count(placementCell_);
+               land_.count(placementCell_) && !occupied_.count(placementCell_) &&
+               !paths_.count(placementCell_);
+    }
+    void WorldPreview::setEditor(int mode) {
+        editorMode_ = std::clamp(mode,-1,3);
+        if (editorMode_ >= 0) {
+            placementType_ = -1;
+            dismissPanel();
+        }
+        worldTouch_ = false;
+        dragging_ = false;
+        hudPressed_ = -1;
     }
     void WorldPreview::setPlacement(int type) {
         placementType_ = type >= 0 && type < 12 ? type : -1;
@@ -438,6 +452,21 @@ namespace game {
                                viewX_ + (x - (cell->ox + cell->w * .5f) * scale) * viewScale_,
                                viewY_ + (y - (cell->oy + cell->h) * scale) * viewScale_,
                                scale * viewScale_, 2.f + (col + row) * .1f, false, false, 180);
+            }
+        }
+        if (editorMode_ >= 0 && gridBlack_) {
+            std::set<std::pair<int,int>> cells=land_;
+            for (auto [x,y] : land_)
+                for (auto [dx,dy] : std::array<std::pair<int,int>,4>{{{1,0},{-1,0},{0,1},{0,-1}}})
+                    if (x+dx>=0 && y+dy>=0 && x+dx<32 && y+dy<32) cells.emplace(x+dx,y+dy);
+            for (auto [x,y] : cells) {
+                float px=landX_+(x-y)*32*landScale_, py=landY_+(x+y)*16*landScale_;
+                GfxSprite cursor;
+                cursor.init((occupied_.count({x,y}) || (x==0&&y==0)) ? gridRed_ : gridBlack_);
+                cursor.SetPos(viewX_+px*viewScale_,viewY_+py*viewScale_);
+                cursor.SetScale(landScale_*viewScale_,landScale_*viewScale_);
+                cursor.SetPriority(1.99f);
+                graphics_.submit(cursor);
             }
         }
         // Stagger followers on a path through the temporary world grid.
@@ -695,7 +724,9 @@ namespace game {
             };
             overlay(0, 0, int(200 * u) + 2, int(65 * u) + 2);
             overlay(hw - int(150 * u) - 2, 0, int(150 * u) + 2, int(65 * u) + 2);
-            if (placementType_ < 0) {
+            if (editorMode_ >= 0) {
+                // Android supplies the editor toolbar.
+            } else if (placementType_ < 0) {
                 overlay(0, hh - int(115 * u) - 2, int(150 * u) + 2, int(115 * u) + 2);
                 overlay(hw - int(150 * u) - 2, hh - int(115 * u) - 2, int(150 * u) + 2,
                         int(115 * u) + 2);
@@ -1007,6 +1038,7 @@ namespace game {
             const float fx = viewX_ + wx * viewScale_, fy = viewY_ + wy * viewScale_,
                         u = viewScale_ * .5f;
             auto hudHit = [&]() {
+                if (editorMode_ >= 0) return -1;
                 if (fy < terrain_.height - 125 * u || fy > terrain_.height + 4 * u)
                     return -1;
                 if (placementType_ >= 0) {
@@ -1032,6 +1064,18 @@ namespace game {
                 placementCell_ = {std::clamp(int(std::lround((a + b) * .5f)), 0, 31),
                                   std::clamp(int(std::lround((b - a) * .5f)), 0, 31)};
             };
+            if (editorMode_ > 0) {
+                if (phase == 0) { touchX_=wx; touchY_=wy; worldTouch_=true; return -1; }
+                if (phase == 2) { worldTouch_=false; return -1; }
+                if (phase != 1 || !worldTouch_) return -1;
+                worldTouch_=false;
+                if (std::hypot(wx-touchX_,wy-touchY_) > 12) return -1;
+                float a=(wx-landX_-32*landScale_)/(32*landScale_);
+                float b=(wy-landY_-16*landScale_)/(16*landScale_);
+                int col=int(std::lround((a+b)*.5f)), row=int(std::lround((b-a)*.5f));
+                if (col<0 || row<0 || col>=32 || row>=32) return -1;
+                return -7000-col*32-row;
+            }
             if (phase == 0) {
                 hudPressed_ = hudHit();
                 if (placementType_ >= 0 && hudPressed_ == -1)
@@ -1087,6 +1131,7 @@ namespace game {
                 dragging_ = false;
                 return -1;
             }
+            if (editorMode_ >= 0) return -1;
             if (!placing) {
                 // HUD always wins over overlapping moving followers.
                 if (int button = hudHit(); button != -1)

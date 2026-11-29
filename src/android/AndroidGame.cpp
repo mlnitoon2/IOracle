@@ -155,7 +155,7 @@ extern "C" JNIEXPORT void JNICALL Java_com_bigbluebubble_ioracle_OracleActivity_
         previous = now;
         if (world && worldReady.load() && startup->phase() == iOracleStartup::Phase::Ready) {
             int followerSprites = 0;
-            std::set<std::pair<int, int>> land;
+            std::set<std::pair<int, int>> land, paths;
             std::vector<PersistentData::PlantState> plants;
             std::vector<int> questionIDs, resultIDs;
             std::vector<game::objects::PersonObject::Visual> followers;
@@ -178,6 +178,7 @@ extern "C" JNIEXPORT void JNICALL Java_com_bigbluebubble_ioracle_OracleActivity_
                     nextPopulationSave = now + std::chrono::seconds(60);
                 }
                 land = gameWorld.objects().land();
+                paths = gameWorld.objects().paths();
                 for (const auto& plant : gameWorld.objects().plants())
                     plants.push_back(plant->state());
                 for (const auto& person : gameWorld.objects().people()) {
@@ -210,7 +211,7 @@ extern "C" JNIEXPORT void JNICALL Java_com_bigbluebubble_ioracle_OracleActivity_
                                  [](const auto& q) { return q.id == selectedQuestion->id; }))
                     selectedQuestion.reset();
             }
-            world->updateWorld(land, plants);
+            world->updateWorld(land, plants, paths);
             world->updateHUD(population, balance, questionIDs, resultIDs, capacity);
             world->updateFollowers(std::move(followers));
             world->resize(w, h);
@@ -728,7 +729,7 @@ Java_com_bigbluebubble_ioracle_OracleActivity_nativePlantCatalog(JNIEnv* env, jc
 }
 extern "C" JNIEXPORT jboolean JNICALL
 Java_com_bigbluebubble_ioracle_OracleActivity_nativeRestorePlants(JNIEnv* env, jclass,
-                                                                  jlongArray raw) {
+                                                                  jlongArray raw, jstring terrain) {
     if (!raw)
         return JNI_FALSE;
     try {
@@ -749,7 +750,7 @@ Java_com_bigbluebubble_ioracle_OracleActivity_nativeRestorePlants(JNIEnv* env, j
                 {int(v[i]), int(v[i + 1]), int(v[i + 2]), v[i + 3], bool(v[i + 4]), 127});
         }
         std::lock_guard<std::mutex> lock(networkMutex);
-        gameWorld.restorePlants(states, int(v[0]));
+        gameWorld.restorePlants(states, int(v[0]), fromJava(env, terrain));
         displayedRubies = int(v[0]);
         return JNI_TRUE;
     } catch (const std::exception& e) {
@@ -1004,6 +1005,35 @@ Java_com_bigbluebubble_ioracle_OracleActivity_nativeSavePopulation(JNIEnv*, jcla
     trySavePopulation();
 }
 
+extern "C" JNIEXPORT void JNICALL
+Java_com_bigbluebubble_ioracle_OracleActivity_nativeEditorMode(JNIEnv*, jclass, jint mode) {
+    if (world) {
+        selectedQuestion.reset();
+        selectedAnswer=-1;
+        world->setEditor(mode);
+    }
+}
+extern "C" JNIEXPORT jstring JNICALL
+Java_com_bigbluebubble_ioracle_OracleActivity_nativeTerrainState(JNIEnv* env, jclass) {
+    std::lock_guard<std::mutex> lock(networkMutex);
+    try { return env->NewStringUTF(gameWorld.objects().saveTerrain().c_str()); }
+    catch (const std::exception&) { return nullptr; }
+}
+extern "C" JNIEXPORT jboolean JNICALL
+Java_com_bigbluebubble_ioracle_OracleActivity_nativeRestoreTerrain(JNIEnv* env, jclass, jstring state) {
+    std::lock_guard<std::mutex> lock(networkMutex);
+    try { return gameWorld.objects().restoreTerrain(fromJava(env,state)) ? JNI_TRUE : JNI_FALSE; }
+    catch (const std::exception&) { return JNI_FALSE; }
+}
+extern "C" JNIEXPORT jstring JNICALL
+Java_com_bigbluebubble_ioracle_OracleActivity_nativeEditTerrain(JNIEnv* env, jclass, jint cell) {
+    if (!world || cell<0 || cell>=1024 || world->editorMode()<1) return nullptr;
+    std::lock_guard<std::mutex> lock(networkMutex);
+    try {
+        if (!gameWorld.objects().editTerrain(world->editorMode(),cell/32,cell%32)) return nullptr;
+        return env->NewStringUTF(gameWorld.objects().saveTerrain().c_str());
+    } catch (const std::exception&) { return nullptr; }
+}
 extern "C" JNIEXPORT void JNICALL
 Java_com_bigbluebubble_ioracle_OracleActivity_nativeSetPlacement(JNIEnv*, jclass, jint type) {
     if (world)

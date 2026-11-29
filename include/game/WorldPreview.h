@@ -39,7 +39,10 @@ namespace game {
         }
         void setPanelArt(std::string art) { panelArt_ = std::move(art); }
         void updateWorld(const std::set<std::pair<int, int>>& land,
-                         const std::vector<PersistentData::PlantState>& plants);
+                         const std::vector<PersistentData::PlantState>& plants,
+                         const std::set<std::pair<int,int>>& paths = {{0,1},{0,2},{1,0},{1,1},{2,0}});
+        void setEditor(int mode);
+        int editorMode() const { return editorMode_; }
         const sys::gfx::Image& frame(const Question* question = nullptr, int answer = -1,
                                      int followerSprites = 1);
         int touch(float x, float y, int phase, int surfaceWidth = 0, int surfaceHeight = 0,
@@ -67,6 +70,8 @@ namespace game {
         std::optional<objects::PersonObject::Visual> selectedStory_;
         std::shared_ptr<sys::gfx::Image> heart_, gridBlack_, gridRed_;
         int placementType_ = -1;
+        int editorMode_ = -1;
+        std::set<std::pair<int,int>> paths_;
         std::pair<int, int> placementCell_{2, 2};
         bool placementValid() const;
         sys::gfx::Image frame_, terrain_;

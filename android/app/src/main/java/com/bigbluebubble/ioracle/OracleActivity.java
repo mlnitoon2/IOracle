@@ -41,7 +41,15 @@ public final class OracleActivity extends Activity {
     private static native boolean nativeShowSurveyPrediction(int id);
     private static native int nativeMenuTouch(float x,float y,int phase,int width,int height,boolean placing);
     private static native String[][] nativePlantCatalog();
-    private static native boolean nativeRestorePlants(long[] state);
+    private static native boolean nativeRestorePlants(long[] state,String terrain);
+    private static native void nativeEditorMode(int mode);
+    private static native String nativeTerrainState();
+    private static native boolean nativeRestoreTerrain(String terrain);
+    private static native String nativeEditTerrain(int cell);
+    private android.widget.FrameLayout gameLayout;
+    private android.widget.LinearLayout editorToolbar;
+    private int editorMode=1;
+    private boolean editorLocked;
     private static native long[] nativePlantAction(int type,int x,int y,long balance);
     private volatile boolean plantSaveReady;
     private int plantToPlace=-1,plantPrice=0;
@@ -263,12 +271,13 @@ public final class OracleActivity extends Activity {
                             String[] parts=saved.isEmpty()?new String[0]:saved.split(",");
                             long[] state=new long[parts.length+1];state[0]=prefs.getLong("rubies",0);
                             for(int i=0;i<parts.length;i++)state[i+1]=Long.parseLong(parts[i]);
-                            plantSaveReady=nativeRestorePlants(state);
+                            plantSaveReady=nativeRestorePlants(state,prefs.getString("terrain_v1",""));
                         }catch(Exception e){plantSaveReady=false;}
                         if(!plantSaveReady)notifyUser("Plant save could not be restored; purchases disabled.");
                     }
                     nativeInitialized=true;
                     runOnUiThread(()->{
+                        if(editorToolbar!=null)closeEditor();
                         if(!initialConnectionStarted && !isFinishing() && !isDestroyed()){
                             initialConnectionStarted=true;
                             connect();
@@ -294,7 +303,9 @@ public final class OracleActivity extends Activity {
                 }
             });
             surface.setRenderMode(GLSurfaceView.RENDERMODE_WHEN_DIRTY);
-            setContentView(surface);
+            gameLayout=new android.widget.FrameLayout(this);
+            gameLayout.addView(surface,new android.widget.FrameLayout.LayoutParams(-1,-1));
+            setContentView(gameLayout);
             immersive();
             surface.setOnTouchListener((v,event)->{
                 int action=event.getActionMasked();
@@ -337,6 +348,18 @@ public final class OracleActivity extends Activity {
                     try{result=nativeMenuTouch(x,y,phase,width,height,placing);}
                     finally{if(phase==3)moveQueued.set(false);}
                     if(phase!=1)return;
+                    if(result<=-7000 && result>=-8023){
+                        String before=nativeTerrainState();
+                        String after=before==null?null:nativeEditTerrain(-7000-result);
+                        if(after!=null){
+                            if(!getSharedPreferences("oracle",MODE_PRIVATE).edit().putString("terrain_v1",after).commit()){
+                                nativeRestoreTerrain(before);
+                                notifyUser("Terrain save failed; edit rolled back.");
+                            }
+                        }else notifyUser("That tile cannot be edited.");
+                        runOnUiThread(()->inputPending=false);
+                        return;
+                    }
                     final int picked=result<=-4000 && result>=-4011?nativeQuestionAt(-4000-result):-1;
                     final int resolved=result<=-5000 && result>=-5011?nativeResultAt(-5000-result):-1;
                     final String[][] story=result==-6?nativeFollowerStory():null;
@@ -485,61 +508,46 @@ public final class OracleActivity extends Activity {
         android.media.SoundPool pool=soundPool;
         if(pool!=null && sample!=null)try{pool.play(sample,1,1,1,0,1);}catch(IllegalStateException ignored){}
     }
-    private void showAdminLogin(){
-        android.widget.EditText key=new android.widget.EditText(this);
-        key.setSingleLine(true);
-        key.setInputType(android.text.InputType.TYPE_CLASS_TEXT|android.text.InputType.TYPE_TEXT_VARIATION_PASSWORD);
-        key.setHint("Mobile admin key");
-        new android.app.AlertDialog.Builder(this).setTitle("Server administration")
-            .setMessage("Requires the local server's mobile admin key and ADB reverse on port 9061.")
-            .setView(key).setNegativeButton("Cancel",null)
-            .setPositiveButton("Open",(dialog,which)->{
-                String value=key.getText().toString().trim();
-                if(!value.isEmpty())showAdminDashboard(value);
-            }).show();
+    private void showEditor(){
+        if(!plantSaveReady || connecting || editorToolbar!=null || !renderReady)return;
+        editorMode=1;editorLocked=false;selectedQuestion=null;plantToPlace=-1;
+        editorToolbar=new android.widget.LinearLayout(this);
+        editorToolbar.setOrientation(android.widget.LinearLayout.HORIZONTAL);
+        editorToolbar.setBackgroundColor(0xDD243A37);
+        String[] labels={"Ground","Shovel","Path","Lock","Exit"};
+        android.widget.Button[] buttons=new android.widget.Button[5];
+        for(int i=0;i<5;i++){
+            final int index=i;
+            android.widget.Button button=new android.widget.Button(this);
+            buttons[i]=button;button.setText(labels[i]);button.setAllCaps(false);
+            button.setTextSize(12);button.setMinWidth(0);button.setMinimumWidth(0);
+            button.setPadding(0,0,0,0);
+            editorToolbar.addView(button,new android.widget.LinearLayout.LayoutParams(0,-2,1));
+            button.setOnClickListener(v->{
+                if(index==4){closeEditor();return;}
+                if(index==3)editorLocked=!editorLocked;
+                else{editorMode=index+1;editorLocked=false;}
+                for(int j=0;j<3;j++)buttons[j].setAlpha(!editorLocked&&editorMode==j+1?1f:.65f);
+                buttons[3].setText(editorLocked?"Unlock":"Lock");
+                final int mode=editorLocked?0:editorMode;
+                surface.queueEvent(()->nativeEditorMode(mode));
+            });
+        }
+        buttons[1].setAlpha(.65f);buttons[2].setAlpha(.65f);
+        android.widget.FrameLayout.LayoutParams params=new android.widget.FrameLayout.LayoutParams(-1,-2,android.view.Gravity.BOTTOM);
+        gameLayout.addView(editorToolbar,params);
+        surface.queueEvent(()->nativeEditorMode(1));
     }
 
-    private void showAdminDashboard(String key){
-        final String url="http://127.0.0.1:9061/mobile-admin";
-        android.webkit.WebView page=new android.webkit.WebView(this);
-        android.webkit.WebSettings settings=page.getSettings();
-        settings.setJavaScriptEnabled(false);
-        settings.setAllowFileAccess(false);
-        settings.setAllowContentAccess(false);
-        settings.setDomStorageEnabled(false);
-        settings.setCacheMode(android.webkit.WebSettings.LOAD_NO_CACHE);
-        page.setWebViewClient(new android.webkit.WebViewClient(){
-            private boolean allowed(android.net.Uri target){
-                return "http".equals(target.getScheme())&&"127.0.0.1".equals(target.getHost())&&
-                    target.getPort()==9061&&"/mobile-admin".equals(target.getPath());
-            }
-            @Override public boolean shouldOverrideUrlLoading(android.webkit.WebView view,android.webkit.WebResourceRequest request){
-                return !allowed(request.getUrl());
-            }
-            @Override public boolean shouldOverrideUrlLoading(android.webkit.WebView view,String target){
-                return !allowed(android.net.Uri.parse(target));
-            }
-        });
-        android.app.Dialog dialog=new android.app.Dialog(this,android.R.style.Theme_Material_NoActionBar);
-        android.widget.LinearLayout layout=new android.widget.LinearLayout(this);
-        layout.setOrientation(android.widget.LinearLayout.VERTICAL);
-        android.widget.Button close=new android.widget.Button(this);
-        close.setText("Close admin");
-        close.setOnClickListener(v->dialog.dismiss());
-        layout.addView(close);
-        layout.addView(page,new android.widget.LinearLayout.LayoutParams(-1,0,1));
-        dialog.setContentView(layout);
-        dialog.setOnDismissListener(d->{
-            page.stopLoading();
-            page.destroy();
-            android.webkit.CookieManager.getInstance().setCookie(url,"oracle_admin=; Path=/mobile-admin; Max-Age=0");
-            immersive();
-        });
-        dialog.show();
-        try{
-            String body="action=login&key="+java.net.URLEncoder.encode(key,"UTF-8");
-            page.postUrl(url,body.getBytes(StandardCharsets.UTF_8));
-        }catch(Exception e){dialog.dismiss();notifyUser("Admin login could not start.");}
+    private void closeEditor(){
+        if(editorToolbar==null)return;
+        gameLayout.removeView(editorToolbar);editorToolbar=null;
+        surface.queueEvent(()->nativeEditorMode(-1));
+    }
+
+    @Override public void onBackPressed(){
+        if(editorToolbar!=null){closeEditor();return;}
+        super.onBackPressed();
     }
 
     private void showGameMenu(){
@@ -552,8 +560,8 @@ public final class OracleActivity extends Activity {
         else if(action==102)connect();
         else if(action==103)panel("Options",new String[]{"Leaderboards","Claim rewards","Submit question","Settings"},new int[]{129,106,107,130});
         else if(action==129)panel("Leaderboards",new String[]{"Weekly leaderboard","Monthly leaderboard"},new int[]{104,105});
-        else if(action==130)panel("Settings",new String[]{"Music: "+(musicEnabled?"On":"Off"),"Sound: "+(soundEnabled?"On":"Off"),"Replay tutorial","Admin access"},new int[]{131,132,133,199});
-        else if(action==199)showAdminLogin();
+        else if(action==130)panel("Settings",new String[]{"Music: "+(musicEnabled?"On":"Off"),"Sound: "+(soundEnabled?"On":"Off"),"Replay tutorial","Editor"},new int[]{131,132,133,199});
+        else if(action==199)showEditor();
         else if(action==131){
             musicEnabled=!musicEnabled;
             getSharedPreferences("oracle",MODE_PRIVATE).edit().putBoolean("music_enabled",musicEnabled).apply();
@@ -662,17 +670,20 @@ public final class OracleActivity extends Activity {
         connecting=true;
         final long balance=rubies;
         surface.queueEvent(()->{
+            android.content.SharedPreferences prefs=getSharedPreferences("oracle",MODE_PRIVATE);
+            String terrainBefore=prefs.getString("terrain_v1","");
             long[] before=nativePlantAction(-2,0,0,balance);
             long[] after=before==null?null:nativePlantAction(type,x,y,balance);
             String message="Plant unavailable or insufficient rubies.";
             if(after!=null){
                 StringBuilder saved=new StringBuilder();
                 for(int i=1;i<after.length;i++){if(i>1)saved.append(',');saved.append(after[i]);}
-                if(getSharedPreferences("oracle",MODE_PRIVATE).edit().putString("plants_v1",saved.toString())
-                    .putLong("rubies",after[0]).commit()){
+                android.content.SharedPreferences.Editor save=prefs.edit().putString("plants_v1",saved.toString()).putLong("rubies",after[0]);
+                String terrainAfter=terrainBefore.isEmpty()?"":nativeTerrainState();
+                if(terrainAfter!=null && save.putString("terrain_v1",terrainAfter).commit()){
                     rubies=after[0];if(type<0)playSound("ztink");message=type<0?"Collected "+(after[0]-balance)+" rubies":"Plant purchased.";
                 }else{
-                    plantSaveReady=nativeRestorePlants(before);
+                    plantSaveReady=nativeRestorePlants(before,terrainBefore);
                     message="Save failed; plant action rolled back.";
                 }
             }

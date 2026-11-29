@@ -540,5 +540,23 @@ int main() {
     gathering.objects().tick(0);
     if (gathering.objects().population() != 8)
         return 122;
+    ObjectContainer editor;
+    if (!editor.editTerrain(1,5,2) || !editor.land().count({5,2}) ||
+        !editor.editTerrain(3,5,2) || !editor.paths().count({5,2}) ||
+        editor.editTerrain(1,31,31) || editor.editTerrain(2,0,0))
+        return 124;
+    auto editedTerrain=editor.saveTerrain();
+    ObjectContainer editorReload;
+    if (!editorReload.restoreTerrain(editedTerrain) || editorReload.saveTerrain()!=editedTerrain ||
+        !editorReload.editTerrain(2,5,2) || editorReload.land().count({5,2}) ||
+        editorReload.restoreTerrain("bad"))
+        return 125;
+    auto gardenTerrain=garden.objects().saveTerrain();
+    game::GameWorldContext gardenEditorReload;
+    gardenEditorReload.restorePlants(saved,15,gardenTerrain);
+    if (gardenEditorReload.objects().saveTerrain()!=gardenTerrain ||
+        gardenEditorReload.objects().editTerrain(2,2,2) ||
+        gardenEditorReload.objects().editTerrain(3,2,2))
+        return 127;
     return 0;
 }

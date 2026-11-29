@@ -15,7 +15,8 @@ namespace game {
         bool addTemporaryPlant(int type, int x, int y);
         void cancelPlant();
         bool acceptPlant(int price);
-        void restorePlants(const std::vector<PersistentData::PlantState>& states, int rubies);
+        void restorePlants(const std::vector<PersistentData::PlantState>& states, int rubies,
+                           const std::string& terrain = {});
         void tickPlants(float delta);
         void tick(float delta);
         // Portable synchronization from HTTP catalog and local predictions.
