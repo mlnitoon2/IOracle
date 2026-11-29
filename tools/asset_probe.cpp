@@ -9,6 +9,13 @@ int main(int argc, char** argv) {
         const std::filesystem::path root(argv[1]);
         iOracleStartup startup;
         startup.load(root);
+        std::cout << startup.menus().size() << " menus parsed; "
+                  << startup.menuErrors().size() << " errors\n";
+        for (auto& entry : startup.menuErrors()) std::cerr << entry.first << ": " << entry.second << '\n';
+        for (auto& path : startup.missingImages()) std::cerr << "Missing texture: " << path << '\n';
+        if (!startup.menus().count("mainmenu") || !startup.menus().count("tryconnect")) return 5;
+        startup.tick(.1f);
+        if (startup.frame().pixels.empty()) return 6;
         const std::array<const char*,8> names = {"bbb_splash", "checkmark", "xmark",
             "showerTest", "level_complete_dance", "logo_anim_horizontal",
             "logo_anim_vertical", "loading_animation"};

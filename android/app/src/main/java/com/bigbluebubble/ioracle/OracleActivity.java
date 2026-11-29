@@ -35,7 +35,7 @@ public final class OracleActivity extends Activity {
                 }
                 @Override public void onDrawFrame(GL10 gl) { nativeDraw(width, height); }
             });
-            surface.setRenderMode(GLSurfaceView.RENDERMODE_WHEN_DIRTY);
+            surface.setRenderMode(GLSurfaceView.RENDERMODE_CONTINUOUSLY);
             setContentView(surface);
         } catch (IOException ex) { showError(ex.toString()); }
     }
