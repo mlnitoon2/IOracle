@@ -1,5 +1,6 @@
 #pragma once
 #include <vector>
+#include <cstdint>
 #include <string>
 #include <utility>
 
@@ -13,6 +14,13 @@ class PersistentData {
     struct FollowerState {
         int state = 0, questionID = 0, category = 0, denomination = 0, timestamp = 0, field1dc = 0;
         std::string name, partnerName;
+    };
+    struct PlantState {
+        int type=0,x=0,y=0;
+        std::int64_t nextRuby=0;
+        // Transient renderer state; not part of recovered disk format.
+        bool rubyVisible=false;
+        unsigned char alpha=127;
     };
     struct PlantStoreInfo {
         int i = 0, unknown = 0, pop = 0, rr = 0, rt = 0;
@@ -29,6 +37,7 @@ class PersistentData {
     void replacePlantStoreInfo(std::vector<PlantStoreInfo> info) {
         plantStoreInfo_ = std::move(info);
     }
+    std::vector<PlantState> plants;
     void clearFollowers();
     unsigned numFollowers();
     FollowerState followerData(unsigned index);

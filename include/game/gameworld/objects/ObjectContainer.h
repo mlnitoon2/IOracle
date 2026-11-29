@@ -1,5 +1,7 @@
 #pragma once
 #include "game/gameworld/objects/PersonObject.h"
+#include "game/gameworld/objects/PlantObject.h"
+#include <set>
 #include <memory>
 #include <vector>
 #include <cstdint>
@@ -12,7 +14,7 @@ namespace game::objects {
         friend class game::GameWorldContext;
 
       public:
-        ObjectContainer() = default;
+        ObjectContainer();
         ~ObjectContainer() = default;
         ObjectContainer(const ObjectContainer&) = delete;
         ObjectContainer& operator=(const ObjectContainer&) = delete;
@@ -28,6 +30,14 @@ namespace game::objects {
         void removePeople(CATEGORIES category, int count);
         void tick(float delta);
         void HandleDenom();
+        PlantObject* addPlant(const std::string& animation,int x,int y,int type,int id,bool temporary,
+                              PersistentData& data,tools::ToolBox& clock);
+        bool acceptTempObject(int price,PersistentData& data);
+        void cancelTempObject();
+        void expandWorld();
+        const auto& land() const { return land_; }
+        const auto& plants() const { return plants_; }
+        bool plantPlaceable(int x,int y) const;
         void halfSplit(PersonObject* person);
         void handleCouple(PersonObject* first, PersonObject* second);
         void handleDivorce(PersonObject* person);
@@ -49,6 +59,9 @@ namespace game::objects {
             int x, y;
         };
         std::vector<std::unique_ptr<PersonObject>> people_;
+        std::vector<std::unique_ptr<PlantObject>> plants_;
+        std::unique_ptr<PlantObject> tempPlant_;
+        std::set<std::pair<int,int>> land_;
         std::vector<NewPPLStruct> pending_;
         float spawnElapsed_ = 0, denomElapsed_ = 0;
     };

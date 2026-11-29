@@ -36,8 +36,9 @@ namespace game {
         return true;
     }
     void GameWorldContext::saveState() {
-        // Follower portion of the original saveState; plants, terrain, and
-        // original serialized save file remain to be reconstructed.
+        // In-memory snapshots; original disk serializer is still pending.
+        data_.plants.clear();
+        for(const auto& plant:objects_.plants_)data_.plants.push_back(plant->state());
         data_.clearFollowers();
         for (const auto& p : objects_.people_) {
             if (p->markedForDelete_)
@@ -88,5 +89,41 @@ namespace game {
         }
         objects_.tick(0);
         saveState();
+    }
+    bool GameWorldContext::addTemporaryPlant(int type,int x,int y) {
+        return objects_.addPlant("sprite_sheet_anim/Plants/plant"+std::to_string(type+1)+".xml",
+                                 x,y,type,static_cast<int>(objects_.plants_.size()),true,data_,toolBox_)!=nullptr;
+    }
+    void GameWorldContext::cancelPlant() { objects_.cancelTempObject(); }
+    bool GameWorldContext::acceptPlant(int price) {
+        if(!objects_.acceptTempObject(price,data_))return false;
+        saveState();
+        return true;
+    }
+    void GameWorldContext::restorePlants(const std::vector<PersistentData::PlantState>& states,int rubies) {
+        if(states.size()>64 || rubies<0)throw std::invalid_argument("Invalid plant save");
+        // Validate the entire saved sequence in an independent container.
+        objects::ObjectContainer next;
+        for(const auto& p:states){
+            if(p.nextRuby<0 || p.nextRuby>INT32_MAX)throw std::invalid_argument("Invalid ruby deadline");
+            auto* plant=next.addPlant("sprite_sheet_anim/Plants/plant"+std::to_string(p.type+1)+".xml",
+                                      p.x,p.y,p.type,static_cast<int>(next.plants_.size()),false,data_,toolBox_);
+            if(!plant)throw std::invalid_argument("Invalid saved plant placement");
+            plant->setNextRubySpawn(static_cast<int>(p.nextRuby));
+            if(p.rubyVisible)plant->ruby().enable(true);
+            next.expandWorld();
+        }
+        objects_.plants_=std::move(next.plants_);
+        objects_.land_=std::move(next.land_);
+        objects_.cancelTempObject();
+        data_.setRubies(rubies);
+        saveState();
+    }
+    void GameWorldContext::tickPlants(float delta) {
+        objects_.plantLove=0;
+        for(auto& plant:objects_.plants_) {
+            plant->tick(delta);
+            objects_.plantLove+=data_.getPlantStoreInfo(plant->state().type).l;
+        }
     }
 } // namespace game

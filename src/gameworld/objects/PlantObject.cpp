@@ -67,4 +67,7 @@ namespace game::objects {
         else if (now > nextRubySpawn_)
             ruby_.enable(true);
     }
+    PersistentData::PlantState PlantObject::state() const {
+        return {type_,x_,y_,nextRubySpawn_,ruby_.enabled(),ruby_.alpha()};
+    }
 } // namespace game::objects

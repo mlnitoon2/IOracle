@@ -20,6 +20,7 @@ namespace game::objects {
         void touchCancel();
         void touchUp();
         void tick(float seconds);
+        PersistentData::PlantState state() const;
         RubyObject& ruby() { return ruby_; }
         std::int64_t nextRubySpawn() const { return nextRubySpawn_; }
         bool dragging() const { return dragging_; }
