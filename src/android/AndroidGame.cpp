@@ -18,6 +18,7 @@
 #include <filesystem>
 #include "sys/store/StoreData.h"
 #include "game/WorldPreview.h"
+#include "game/OriginalLua.h"
 #include "game/ServerData.h"
 
 namespace {
@@ -36,6 +37,7 @@ namespace {
     game::PreloadingContext preload;
     game::ActiveQuestionList activeQuestions;
     game::GameWorldContext gameWorld;
+    std::unique_ptr<game::OriginalLua> originalLua;
     std::vector<game::Question> downloadedQuestions;
     std::set<int> predictedIDs;
     int panelSerial = -100;
@@ -94,6 +96,19 @@ Java_com_bigbluebubble_ioracle_OracleActivity_nativeStart(JNIEnv* env, jclass, j
         auto game = std::make_unique<iOracleStartup>();
         sys::File::setSaveDir((std::filesystem::path(path).parent_path() / "save").string());
         game->load(path);
+        {
+            std::lock_guard<std::mutex> lock(networkMutex);
+            originalLua.reset();
+            try {
+                originalLua = std::make_unique<game::OriginalLua>(path);
+                for (const auto& message : originalLua->diagnostics())
+                    __android_log_print(ANDROID_LOG_WARN, "IOracle", "Original Lua: %s", message.c_str());
+                __android_log_print(ANDROID_LOG_INFO, "IOracle", "Original Lua: %zu scripts compiled",
+                                    originalLua->compiledScripts());
+            } catch (const std::exception& e) {
+                __android_log_print(ANDROID_LOG_WARN, "IOracle", "Original Lua: %s", e.what());
+            }
+        }
         {
             std::lock_guard<std::mutex> lock(catalogMutex);
             if (!downloadedCatalog)
@@ -885,9 +900,17 @@ Java_com_bigbluebubble_ioracle_OracleActivity_nativeBeginWorld(JNIEnv*, jclass, 
                 break;
         }
         gameWorld.syncQuestioners(active);
-        if (gate == 1)
+        if (gate == 1) {
+            // The original tutorial script requests stopSpawning. Execute the
+            // recovered callback when available, preserving the online gate.
+            try {
+                if (originalLua && originalLua->tutorialStop())
+                    __android_log_print(ANDROID_LOG_INFO, "IOracle", "Original Lua tutorial stop");
+            } catch (const std::exception& e) {
+                __android_log_print(ANDROID_LOG_WARN, "IOracle", "Tutorial Lua: %s", e.what());
+            }
             gameWorld.stopSpawning();
-        else {
+        } else {
             gameWorld.startSpawning(gate == 2);
             gameWorld.tick(0);
         }
@@ -905,6 +928,14 @@ extern "C" JNIEXPORT void JNICALL Java_com_bigbluebubble_ioracle_OracleActivity_
     JNIEnv*, jclass, jboolean firstOnly) {
     std::lock_guard<std::mutex> lock(networkMutex);
     try {
+        if (firstOnly) {
+            try {
+                if (originalLua && originalLua->tutorialStart())
+                    __android_log_print(ANDROID_LOG_INFO, "IOracle", "Original Lua tutorial start");
+            } catch (const std::exception& e) {
+                __android_log_print(ANDROID_LOG_WARN, "IOracle", "Tutorial Lua: %s", e.what());
+            }
+        }
         gameWorld.startSpawning(firstOnly);
         gameWorld.tick(0);
     } catch (const std::exception& e) {

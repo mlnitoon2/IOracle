@@ -5,6 +5,7 @@
 #include <array>
 #include "sys/store/StoreData.h"
 #include "game/WorldPreview.h"
+#include "game/OriginalLua.h"
 
 int main(int argc, char** argv) {
     if (argc != 2)
@@ -13,6 +14,16 @@ int main(int argc, char** argv) {
         const std::filesystem::path root(argv[1]);
         iOracleStartup startup;
         startup.load(root);
+#ifdef HYDRA_HAS_LUA
+        game::OriginalLua originalLua(root);
+        for (const auto& diagnostic : originalLua.diagnostics())
+            std::cerr << "Original Lua: " << diagnostic << '\n';
+        if (!originalLua.tutorialStart() || !originalLua.tutorialStop() ||
+            originalLua.compiledScripts() == 0)
+            return 123;
+        std::cout << originalLua.compiledScripts()
+                  << " original Lua scripts compiled; tutorial start/stop callbacks passed\n";
+#endif
         std::cout << startup.menus().size() << " menus parsed; " << startup.menuErrors().size()
                   << " errors\n";
         for (auto& entry : startup.menuErrors())
