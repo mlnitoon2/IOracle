@@ -6,6 +6,7 @@
 #include <array>
 #include <cstdlib>
 #include <ctime>
+#include <map>
 
 namespace game::objects {
     ObjectContainer::ObjectContainer() {
@@ -163,7 +164,7 @@ namespace game::objects {
                     break;
                 if (person->category_ == static_cast<int>(category) && !person->markedForDelete_ &&
                     person->questionID_ == -1 && person->denomSize_ == denom &&
-                    !person->movementTarget_) {
+                    person->field1dc_ == 0 && !person->movementTarget_ && !person->soulMate_) {
                     removePerson(person.get());
                     count -= denom;
                 }
@@ -177,7 +178,8 @@ namespace game::objects {
                 continue;
             auto it = std::find_if(people_.begin(), people_.end(), [&](const auto& p) {
                 return p->category_ == static_cast<int>(category) && !p->markedForDelete_ &&
-                       p->questionID_ == -1 && p->denomSize_ == denom && !p->movementTarget_;
+                       p->questionID_ == -1 && p->denomSize_ == denom && p->field1dc_ == 0 &&
+                       !p->movementTarget_ && !p->soulMate_;
             });
             if (it == people_.end())
                 continue;
@@ -299,7 +301,8 @@ namespace game::objects {
             occupied.emplace(p.x, p.y);
         }
         // Avoid rebuilding A* obstacle data for every frame.
-        if (land_ != movementLand_ || occupied != movementOccupied_) {
+        const bool gridChanged = land_ != movementLand_ || occupied != movementOccupied_;
+        if (gridChanged) {
             movementLand_ = land_;
             movementOccupied_ = std::move(occupied);
             movementGrid_.setArea(static_cast<Pathfinder2D::TILE_TYPE>(3), 0, 0, 32, 32);
@@ -324,19 +327,24 @@ namespace game::objects {
             if (!p->wanderSeed_)
                 p->wanderSeed_ = nextWanderSeed_++;
             auto& seed = p->wanderSeed_;
-            if (!p->placed_ || !grid.movablePosition(p->x_, p->y_, false)) {
-                auto [x, y] = free[random(seed) % free.size()];
-                p->x_ = x;
-                p->y_ = y;
-                p->px_ = float(x);
-                p->py_ = float(y);
+            // Explicit birth/arrival coordinates are already in world cells.
+            // Only relocate if the requested cell is blocked (including the tree).
+            if (!p->placed_ || (gridChanged && !grid.movablePosition(p->x_, p->y_, false))) {
+                if (!grid.movablePosition(p->x_, p->y_, false)) {
+                    auto [x, y] = free[random(seed) % free.size()];
+                    p->x_ = x;
+                    p->y_ = y;
+                }
+                p->px_ = float(p->x_);
+                p->py_ = float(p->y_);
                 p->placed_ = true;
                 p->path_.clear();
             }
-            bool valid = std::all_of(p->path_.begin(), p->path_.end(), [&](auto v) {
-                return grid.movablePosition(int(v.x), int(v.y), false);
-            });
-            if (!valid) {
+            // A* produces valid paths; recheck only when world obstacles change.
+            if (gridChanged &&
+                !std::all_of(p->path_.begin(), p->path_.end(), [&](auto v) {
+                    return grid.movablePosition(int(v.x), int(v.y), false);
+                })) {
                 p->px_ = float(p->x_);
                 p->py_ = float(p->y_);
                 p->path_.clear();
@@ -363,8 +371,21 @@ namespace game::objects {
         }
     }
     void ObjectContainer::refreshRelationships() {
-        for (auto& person : people_)
-            findSoulMate(person.get());
+        // The original pairing eligibility and vector order are retained.
+        // Pair the first two eligible followers of each category in one scan.
+        std::map<int, PersonObject*> waiting;
+        for (auto& owner : people_) {
+            auto* person = owner.get();
+            if (person->markedForDelete_ || person->questionID_ != -1 ||
+                person->denomSize_ != 1 || person->field1dc_ != 0 ||
+                person->movementTarget_ || person->soulMate_)
+                continue;
+            auto [it, inserted] = waiting.emplace(person->category_, person);
+            if (!inserted) {
+                handleCouple(it->second, person);
+                waiting.erase(it);
+            }
+        }
     }
     void ObjectContainer::linkSoulMates() {
         // Reconnect saved names only when both records identify each other.

@@ -491,5 +491,33 @@ int main() {
             newborn = true;
     if (!newborn)
         return 113;
+    ObjectContainer arrivals;
+    auto* arrived = arrivals.addPerson(3, 2);
+    arrivals.moveFollowers(0);
+    if (arrived->visual().x != 3 || arrived->visual().y != 2)
+        return 114;
+    auto* blocked = arrivals.addPerson(0, 0);
+    arrivals.moveFollowers(0);
+    if (blocked->visual().x == 0 && blocked->visual().y == 0)
+        return 115;
+    ObjectContainer protectedCouple;
+    auto* pairA = protectedCouple.addFollower(category, 1, 0, "Pair A", "", 0);
+    auto* pairB = protectedCouple.addFollower(category, 1, 0, "Pair B", "", 0);
+    protectedCouple.refreshRelationships();
+    protectedCouple.addFollower(category, 1, 0, "Single", "", 0);
+    protectedCouple.removePeople(category, 2);
+    protectedCouple.tick(0);
+    if (protectedCouple.population() != 2 || pairA->getSoulMatePtr() != pairB)
+        return 116;
+    game::GameWorldContext removedResult;
+    auto* resultPerson = removedResult.objects().addQuestionPerson(123, EXCLAMATION_WAITING);
+    removedResult.objects().removePerson(resultPerson);
+    if (removedResult.exclamationWaiting() != 0)
+        return 117;
+    try {
+        removedResult.restorePredictions({{123, 6, 1, 0}});
+        return 118;
+    } catch (const std::invalid_argument&) {
+    }
     return 0;
 }

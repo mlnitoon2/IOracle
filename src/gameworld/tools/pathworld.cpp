@@ -62,7 +62,8 @@ namespace Pathfinder2D {
         auto index = [&](int a, int b) { return a * height_ + b; };
         auto heuristic = [&](int a, int b) {
             int dx = std::abs(a - toX), dy = std::abs(b - toY);
-            return 14 * std::min(dx, dy) + 10 * std::abs(dx - dy);
+            // The search expands cardinal neighbors only.
+            return 10 * (dx + dy);
         };
         int start = index(x, y), goal = index(toX, toY);
         std::vector<int> cost(tiles_.size(), std::numeric_limits<int>::max()),
