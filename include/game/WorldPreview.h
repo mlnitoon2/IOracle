@@ -11,10 +11,10 @@ namespace game {
       public:
         void load(const std::filesystem::path& root);
         void tick(float seconds);
-        void resize(int surfaceWidth,int surfaceHeight);
+        void resize(int surfaceWidth, int surfaceHeight);
         const sys::gfx::Image& frame(const Question* question = nullptr, int answer = -1,
                                      int followerSprites = 1);
-        int touch(float x, float y, int phase, int surfaceWidth=0, int surfaceHeight=0);
+        int touch(float x, float y, int phase, int surfaceWidth = 0, int surfaceHeight = 0);
 
       private:
         struct Atlas {
@@ -29,7 +29,7 @@ namespace game {
         sys::gfx::Image frame_, terrain_;
         sys::gfx::GfxManager graphics_;
         float time_ = 0;
-        float viewScale_=1,viewX_=0,viewY_=0;
+        float viewScale_ = 1, viewX_ = 0, viewY_ = 0;
         std::filesystem::path root_;
         std::unique_ptr<sys::menu_redux::MenuRuntime> menu_;
         std::shared_ptr<sys::gfx::Image> menuImage_;
