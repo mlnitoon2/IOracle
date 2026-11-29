@@ -1108,17 +1108,19 @@ namespace game {
                         return -3000 - static_cast<int>(i);
                 }
                 // Non-temporary plants open plantstat2, rather than moving.
-                for(size_t i=worldPlants_.size();i>0;--i){
-                    const auto& p=worldPlants_[i-1];
-                    auto name="plant"+std::string(p.type+1<10?"0":"")+std::to_string(p.type+1);
-                    auto* cell=plants_.sheet.findSpriteByName(name);
-                    if(!cell)continue;
-                    float scale=.38f*landScale_;
-                    float px=landX_+((p.x-p.y)*32+32)*landScale_;
-                    float py=landY_+((p.x+p.y)*16+16)*landScale_;
-                    if(std::abs(wx-px)<=std::max(8.f,cell->w*scale*.5f)&&
-                        wy>=py-cell->oh*scale&&wy<=py+5*landScale_)
-                        return -6000-static_cast<int>(i-1);
+                for (size_t i = worldPlants_.size(); i > 0; --i) {
+                    const auto& p = worldPlants_[i - 1];
+                    auto name = "plant" + std::string(p.type + 1 < 10 ? "0" : "") +
+                                std::to_string(p.type + 1);
+                    auto* cell = plants_.sheet.findSpriteByName(name);
+                    if (!cell)
+                        continue;
+                    float scale = .38f * landScale_;
+                    float px = landX_ + ((p.x - p.y) * 32 + 32) * landScale_;
+                    float py = landY_ + ((p.x + p.y) * 16 + 16) * landScale_;
+                    if (std::abs(wx - px) <= std::max(8.f, cell->w * scale * .5f) &&
+                        wy >= py - cell->oh * scale && wy <= py + 5 * landScale_)
+                        return -6000 - static_cast<int>(i - 1);
                 }
             } else {
                 for (auto [col, row] : land_) {

@@ -950,7 +950,7 @@ Java_com_bigbluebubble_ioracle_OracleActivity_nativeLifelinePrice(JNIEnv*, jclas
     std::lock_guard<std::mutex> lock(catalogMutex);
     const auto* group = catalog.GetGroup("lifeline");
     // All four original records have item.id=0; Lua indexes the group.
-    if(group && id>=0 && size_t(id)<group->item.size() && group->item[id].price>=0)
+    if (group && id >= 0 && size_t(id) < group->item.size() && group->item[id].price >= 0)
         return group->item[id].price;
     return -1;
 }
@@ -1025,15 +1025,19 @@ Java_com_bigbluebubble_ioracle_OracleActivity_nativeShowSurveyChart(JNIEnv* env,
 }
 
 extern "C" JNIEXPORT jobjectArray JNICALL
-Java_com_bigbluebubble_ioracle_OracleActivity_nativePlantStats(JNIEnv* env,jclass,jint index) {
+Java_com_bigbluebubble_ioracle_OracleActivity_nativePlantStats(JNIEnv* env, jclass, jint index) {
     std::lock_guard<std::mutex> lock(networkMutex);
-    const auto& plants=gameWorld.objects().plants();
-    if(index<0||size_t(index)>=plants.size())return nullptr;
-    auto p=plants[index]->state();
-    auto info=gameWorld.persistentData().getPlantStoreInfo(p.type);
-    if(info.rt<=0)return nullptr;
-    auto remaining=p.rubyVisible?0:std::max<std::int64_t>(0,p.nextRuby-gameWorld.toolBox().getLocalTime());
-    return rows(env,{{std::to_string(p.type),std::to_string(remaining),std::to_string(info.rr),
-                     std::to_string(info.rt),std::to_string(info.pop),std::to_string(info.l),
-                     p.rubyVisible?"1":"0"}});
+    const auto& plants = gameWorld.objects().plants();
+    if (index < 0 || size_t(index) >= plants.size())
+        return nullptr;
+    auto p = plants[index]->state();
+    auto info = gameWorld.persistentData().getPlantStoreInfo(p.type);
+    if (info.rt <= 0)
+        return nullptr;
+    auto remaining =
+        p.rubyVisible ? 0
+                      : std::max<std::int64_t>(0, p.nextRuby - gameWorld.toolBox().getLocalTime());
+    return rows(env, {{std::to_string(p.type), std::to_string(remaining), std::to_string(info.rr),
+                       std::to_string(info.rt), std::to_string(info.pop), std::to_string(info.l),
+                       p.rubyVisible ? "1" : "0"}});
 }
