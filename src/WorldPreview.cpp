@@ -34,6 +34,7 @@ namespace game {
         hud_.reset();
         hudImage_.reset();
         hudDirty_ = true;
+        modalDirty_=true;menuImageDirty_=false;frameChanged_=true;
         menu_.reset();
         menuImage_.reset();
         menuQuestion_ = -1;
@@ -191,6 +192,16 @@ namespace game {
             }
         terrainDirty_ = false;
         graphics_.RenderScreen(terrain_);
+        // The large tree is static and behind the people. Composite it only
+        // when the terrain/camera/viewport changes, not every rendered frame.
+        if(const auto* cell=tree_.sheet.findSpriteByName("wtree")){
+            float scale=.28f*camera_.zoom()/.75f;
+            float x=landX_+32*landScale_,y=landY_+24*landScale_;
+            tree_.submit(graphics_,"wtree",viewX_+(x-(cell->ox+cell->w*.5f)*scale)*viewScale_,
+                viewY_+(y-(cell->oy+cell->h)*scale)*viewScale_,scale*viewScale_,1.9f);
+            graphics_.RenderScreen(terrain_);
+        }
+        modalDirty_=true;
         frame_ = terrain_;
         if (resized && menu_)
             menu_->touchCancel();
@@ -258,16 +269,13 @@ namespace game {
         }
     }
     const Image& WorldPreview::frame(const Question* question, int answer, int followerSprites) {
-        frame_ = terrain_;
-        // wtree.xml references the original 1001x710 trimmed sprite.
-        // Anchor the visible trunk bottom, not its transparent source rectangle.
-        if (const auto* cell = tree_.sheet.findSpriteByName("wtree")) {
-            float scale = .28f * camera_.zoom() / .75f;
-            float x = landX_ + 32 * landScale_, y = landY_ + 24 * landScale_;
-            tree_.submit(
-                graphics_, "wtree", viewX_ + (x - (cell->ox + cell->w * .5f) * scale) * viewScale_,
-                viewY_ + (y - (cell->oy + cell->h) * scale) * viewScale_, scale * viewScale_, 1.9f);
+        frameChanged_=true;
+        if(question && menuImage_ && menuQuestion_==question->id && menuAnswer_==answer &&
+           !modalDirty_ && !menuImageDirty_){
+            frameChanged_=false;
+            return frame_;
         }
+        frame_ = terrain_;
         for (const auto& p : worldPlants_) {
             const std::string name =
                 "plant" + std::string(p.type + 1 < 10 ? "0" : "") + std::to_string(p.type + 1);
@@ -449,7 +457,7 @@ namespace game {
         graphics_.RenderScreen(frame_);
         // Original HUD uses smallgreen followbox and star counts, Store at
         // bottom left and Menu at bottom center. Render at device canvas scale.
-        if (hudDirty_ || !hudImage_) {
+        if (!question && (hudDirty_ || !hudImage_)) {
             const int hw = frame_.width, hh = frame_.height;
             const float u = viewScale_ * .5f;
             std::ostringstream xml;
@@ -488,23 +496,26 @@ namespace game {
                 << hw * .5f - 44 * u << "' absoluteY='" << hh - 76 * u << "' width='" << 88 * u
                 << "' height='" << 88 * u << "' priority='0'/>";
             xml << "</menu>";
-            auto runtime = std::make_unique<sys::menu_redux::MenuRuntime>(root_);
-            runtime->resize(hw, hh);
-            runtime->load(sys::res::parseXML(xml.str()));
+            // Keep the same asset cache and solved layout for counter changes.
+            if(!hud_ || !hudImage_ || hudImage_->width!=hw || hudImage_->height!=hh){
+                hud_=std::make_unique<sys::menu_redux::MenuRuntime>(root_);
+                hud_->resize(hw,hh);
+                hud_->load(sys::res::parseXML(xml.str()));
+                hud_->initialize();
+                hudImage_=std::make_shared<Image>(hw,hh,Color{0,0,0,0});
+            }
+            auto& runtime=hud_;
             runtime->node(runtime->find(1, "followers"))
                 .set("text", "    " + std::to_string(population_));
             runtime->node(runtime->find(1, "rubies")).set("text", std::to_string(rubies_));
             runtime->node(runtime->find(1, "store")).set("text", std::string("Store"));
 
             runtime->node(runtime->find(1, "options")).set("text", std::string("Menu"));
-            runtime->initialize();
-            auto image = std::make_shared<Image>(hw, hh, Color{0, 0, 0, 0});
+            std::fill(hudImage_->pixels.begin(),hudImage_->pixels.end(),Color{0,0,0,0});
             runtime->submit(graphics_);
-            graphics_.RenderScreen(*image);
+            graphics_.RenderScreen(*hudImage_);
             if (!runtime->diagnostics.empty())
                 throw std::runtime_error(runtime->diagnostics.front());
-            hud_ = std::move(runtime);
-            hudImage_ = std::move(image);
             hudDirty_ = false;
         }
         if (!question) {
@@ -697,7 +708,7 @@ namespace game {
                     menuAction_ = -10 - gambleLevel_;
                     return true;
                 }
-                if (event == "onTouchDown" || event == "onTouchRelease") {
+                if (event == "onTouchDown" || event == "onTouchRelease" || event=="onTouchCancel") {
                     if (name.rfind("answer", 0) == 0 && name.size() > 6) {
                         auto box = m.find(1, name.substr(0, name.size() - 6) + "_box");
                         if (box)
@@ -728,7 +739,15 @@ namespace game {
             menuImage_ = std::move(image);
             menuQuestion_ = question->id;
             menuAnswer_ = answer;
+            menuImageDirty_=false;
         }
+        if(menuImageDirty_){
+            std::fill(menuImage_->pixels.begin(),menuImage_->pixels.end(),Color{0,0,0,105});
+            menu_->submit(graphics_);
+            graphics_.RenderScreen(*menuImage_);
+            menuImageDirty_=false;
+        }
+        modalDirty_=false;
         GfxSprite overlay;
         overlay.init(menuImage_);
         // Dim the exposed canvas outside the centered original modal too.
@@ -761,7 +780,16 @@ namespace game {
         }
         if (!menu_) {
             const float wx = x * .5f, wy = y * .5f;
+            const float fx=viewX_+wx*viewScale_,fy=viewY_+wy*viewScale_,u=viewScale_*.5f;
+            auto hudHit=[&](){
+                if(placing || fy<terrain_.height-125*u || fy>terrain_.height+4*u)return -1;
+                if(fx>=0&&fx<=164*u)return -4;
+                if(fx>=terrain_.width-164*u&&fx<=terrain_.width)return -3;
+                if(std::abs(fx-terrain_.width*.5f)<=55*u)return -5;
+                return -1;
+            };
             if (phase == 0) {
+                hudPressed_=hudHit();
                 worldTouch_ = true;
                 dragging_ = false;
                 touchX_ = lastTouchX_ = wx;
@@ -769,12 +797,13 @@ namespace game {
                 return -1;
             }
             if (phase == 2) {
+                hudPressed_=-1;
                 worldTouch_ = false;
                 dragging_ = false;
                 return -1;
             }
             if (phase == 3) {
-                if (!worldTouch_)
+                if (!worldTouch_ || hudPressed_!=-1)
                     return -1;
                 if (!dragging_ && std::hypot(wx - touchX_, wy - touchY_) > 5)
                     dragging_ = true;
@@ -789,11 +818,15 @@ namespace game {
             if (phase != 1)
                 return -1;
             worldTouch_ = false;
+            int pressed=hudPressed_;hudPressed_=-1;
+            if(pressed!=-1)return hudHit()==pressed?pressed:-1;
             if (dragging_) {
                 dragging_ = false;
                 return -1;
             }
             if (!placing) {
+                // HUD always wins over overlapping moving followers.
+                if(int button=hudHit();button!=-1)return button;
                 for (size_t i = 0; i < resultLocations_.size(); ++i) {
                     auto [px, py] = resultLocations_[i];
                     if (std::abs(wx - px) < 22 && std::abs(wy - py) < 34)
@@ -804,16 +837,7 @@ namespace game {
                     if (std::abs(wx - px) < 22 && std::abs(wy - py) < 34)
                         return -4000 - static_cast<int>(i);
                 }
-                const float fx = viewX_ + wx * viewScale_, fy = viewY_ + wy * viewScale_,
-                            u = viewScale_ * .5f;
-                if (fy >= terrain_.height - 112 * u) {
-                    if (fx >= 10 * u && fx <= 150 * u)
-                        return -4;
-                    if (fx >= terrain_.width - 150 * u)
-                        return -3;
-                    if (std::abs(fx - terrain_.width * .5f) <= 48 * u)
-                        return -5;
-                }
+
             }
             if (!placing) {
                 for (size_t i = 0; i < worldPlants_.size(); ++i) {
@@ -838,18 +862,15 @@ namespace game {
             }
             return placing ? -3 : -1;
         }
-        menuAction_ = -1;
-        if (phase == 0)
-            menu_->touchDown(x, y);
-        else if (phase == 1)
-            menu_->touchUp(x, y);
-        else if (phase == 2)
-            menu_->touchCancel();
-        if (menuImage_) {
-            std::fill(menuImage_->pixels.begin(), menuImage_->pixels.end(), Color{0, 0, 0, 105});
-            menu_->submit(graphics_);
-            graphics_.RenderScreen(*menuImage_);
-        }
+        menuAction_=-1;
+        // A MOVE event must not rerasterize the whole modal. This adapter has
+        // no scrolling controls, so only press/release/cancel can change art.
+        if(phase==3)return -1;
+        if(phase==0){menu_->touchCancel();menu_->touchDown(x,y);}
+        else if(phase==1)menu_->touchUp(x,y);
+        else if(phase==2)menu_->touchCancel();
+        else return -1;
+        menuImageDirty_=true;modalDirty_=true;
         return menuAction_;
     }
 } // namespace game

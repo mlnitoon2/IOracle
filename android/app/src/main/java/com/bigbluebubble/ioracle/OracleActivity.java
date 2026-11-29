@@ -62,7 +62,10 @@ public final class OracleActivity extends Activity {
     private OracleDatabase database;
     private volatile boolean connected;
     private String deviceId;
-    private boolean connecting;
+    private volatile boolean connecting;
+    private volatile boolean renderReady;
+    private boolean inputPending;
+    private long lastMoveTime;
     private static native String[] nativeAuxRequest(int kind,String device,String[] fields);
     private static native String[][] nativeAuxReply(int kind,byte[] xml);
     private volatile long rubies;
@@ -160,7 +163,7 @@ public final class OracleActivity extends Activity {
             final String result = status;
             runOnUiThread(() -> {
                 connecting=false;
-                connected=result.startsWith("Connected —");
+                connected=result.startsWith("Connected —") || (connected && renderReady);
                 if(connected){long now=android.os.SystemClock.elapsedRealtime();nextSettings=now+600000;nextFullPoll=now+21600000;}
                 if (!isFinishing() && !isDestroyed())
                     android.widget.Toast.makeText(this,result,android.widget.Toast.LENGTH_LONG).show();
@@ -205,7 +208,8 @@ public final class OracleActivity extends Activity {
                 }
                 @Override public void onDrawFrame(GL10 gl) {
                     nativeDraw(width,height);
-                    if(connected&&!tutorialSeen&&!tutorialScheduled&&nativeIsReady()){
+                    renderReady=nativeIsReady();
+                    if(renderReady&&!tutorialSeen&&!tutorialScheduled){
                         tutorialScheduled=true;
                         runOnUiThread(()->{if(!isFinishing()&&!isDestroyed())showTutorial(1);});
                     }
@@ -215,7 +219,8 @@ public final class OracleActivity extends Activity {
             setContentView(surface);
             surface.setOnTouchListener((v,event)->{
                 int action=event.getActionMasked();
-                if(!connected){if(action==android.view.MotionEvent.ACTION_UP)connect();return true;}
+                if(!renderReady){if(action==android.view.MotionEvent.ACTION_UP&&!connecting)connect();return true;}
+                if(inputPending)return true;
                 if(event.getPointerCount()>=2){
                     if(action==android.view.MotionEvent.ACTION_POINTER_UP){pinching=true;pinchDistance=0;return true;}
                     float dx=event.getX(0)-event.getX(1),dy=event.getY(0)-event.getY(1);
@@ -241,6 +246,9 @@ public final class OracleActivity extends Activity {
                     action==android.view.MotionEvent.ACTION_CANCEL?2:
                     action==android.view.MotionEvent.ACTION_MOVE?3:-1;
                 if(phase<0 || v.getWidth()==0 || v.getHeight()==0)return true;
+                if(phase==0)lastMoveTime=0;
+                if(phase==3){long now=event.getEventTime();if(now-lastMoveTime<33)return true;lastMoveTime=now;}
+                if(phase==1)inputPending=true;
                 float x=event.getX(),y=event.getY();
                 int width=v.getWidth(),height=v.getHeight();
                 boolean placing=plantToPlace>=0;
@@ -250,8 +258,10 @@ public final class OracleActivity extends Activity {
                     final int picked=result<=-4000 && result>=-4011?nativeQuestionAt(-4000-result):-1;
                     final int resolved=result<=-5000 && result>=-5011?nativeResultAt(-5000-result):-1;
                     runOnUiThread(()->{
+                        inputPending=false;
                         if(isFinishing()||isDestroyed())return;
-                        if(resolved>=0 && plantToPlace<0){showResolution(resolved);}
+                        if(picked==-999 && plantToPlace<0){showPractice();}
+                        else if(resolved>=0 && plantToPlace<0){showResolution(resolved);}
                         else if(picked>=0 && plantToPlace<0){
                             String[][] rows=nativeQuestionRows();
                             if(rows!=null)for(String[] row:rows)if(Integer.parseInt(row[0])==picked){showQuestion(row);break;}
@@ -405,7 +415,17 @@ public final class OracleActivity extends Activity {
             panelAction(130);
         }
         else if(action==133)showTutorial(1);
-        else if(action==128){if(tutorialStage==1)showTutorial(2);else finishTutorial();}
+        else if(action==128){
+            if(tutorialStage==1)showTutorial(2);
+            else if(tutorialStage==2){finishTutorial();showQuestions();}
+            else finishTutorial();
+        }
+        else if(action==140)showPractice();
+        else if(action==141 || action==142){
+            panel(action==141?"Correct! A practice prediction is now resolved.":"Not quite! A real prediction is resolved when its answer arrives.",
+                new String[]{"Finish practice","Try again"},new int[]{143,140});
+        }
+        else if(action==143){finishTutorial();showGameMenu();}
         else if(action==104)showAux(7,null);
         else if(action==105)showAux(30,null);
         else if(action==106)showAux(2,null);
@@ -552,10 +572,18 @@ public final class OracleActivity extends Activity {
             finally{runOnUiThread(()->connecting=false);}
         },"OracleAux").start();
     }
+    private void showPractice(){
+        panel("Practice question (no rewards): Which direction does the sun rise from?",
+            new String[]{"East","West","Back to menu"},new int[]{141,142,126});
+    }
     private void showQuestions(){
-        listedQuestions=nativeQuestionRows();questionPage=0;
-        if(listedQuestions==null||listedQuestions.length==0){
-            panel("No active questions",new String[]{"Refresh questions","Menu"},new int[]{102,126});return;
+        String[][] rows=nativeQuestionRows();
+        java.util.ArrayList<String[]> available=new java.util.ArrayList<>();
+        if(rows!=null)for(String[] row:rows)if(database.prediction(Integer.parseInt(row[0]))==null)available.add(row);
+        listedQuestions=available.toArray(new String[0][]);questionPage=0;
+        if(listedQuestions.length==0){
+            panel("No unanswered questions yet. You can practice or refresh.",
+                new String[]{"Practice question","Refresh questions","Menu"},new int[]{140,102,126});return;
         }
         showQuestionPage();
     }

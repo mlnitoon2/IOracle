@@ -24,6 +24,7 @@ namespace game {
         void resolveAnimation(int id, bool correct);
         void resize(int surfaceWidth, int surfaceHeight);
         void zoom(float factor);
+        bool frameChanged() const { return frameChanged_; }
         void setPanelArt(std::string art) { panelArt_ = std::move(art); }
         void updateWorld(const std::set<std::pair<int, int>>& land,
                          const std::vector<PersistentData::PlantState>& plants);
@@ -71,6 +72,8 @@ namespace game {
         std::unique_ptr<sys::menu_redux::MenuRuntime> hud_;
         std::shared_ptr<sys::gfx::Image> hudImage_;
         bool hudDirty_ = true;
+        bool modalDirty_=true,menuImageDirty_=false,frameChanged_=true;
+        int hudPressed_=-1;
         float time_ = 0;
         float viewScale_ = 1, viewX_ = 0, viewY_ = 0;
         std::filesystem::path root_;
