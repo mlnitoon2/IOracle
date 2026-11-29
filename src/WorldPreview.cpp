@@ -278,6 +278,7 @@ namespace game {
             frameChanged_ = false;
             return frame_;
         }
+        ++frameRevision_;
         frame_ = terrain_;
         for (const auto& p : worldPlants_) {
             const std::string name =

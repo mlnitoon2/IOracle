@@ -25,6 +25,7 @@ namespace game {
         void resize(int surfaceWidth, int surfaceHeight);
         void zoom(float factor);
         bool frameChanged() const { return frameChanged_; }
+        std::uint64_t frameRevision() const { return frameRevision_; }
         void setPanelArt(std::string art) { panelArt_ = std::move(art); }
         void updateWorld(const std::set<std::pair<int, int>>& land,
                          const std::vector<PersistentData::PlantState>& plants);
@@ -74,6 +75,7 @@ namespace game {
         bool hudDirty_ = true;
         bool modalDirty_ = true, menuImageDirty_ = false, frameChanged_ = true;
         int hudPressed_ = -1;
+        std::uint64_t frameRevision_=0;
         float time_ = 0;
         float viewScale_ = 1, viewX_ = 0, viewY_ = 0;
         std::filesystem::path root_;
