@@ -179,9 +179,9 @@ namespace game {
         }
         // An unanswered tutorial follower may expire while the player reads
         // the help screen. The next real catalog question replaces it.
-        if(firstQuestionOnly_ && questionWaiting()==0 && !activeQuestioners_.empty()){
-            spawning_=true;
-            questionSpawnElapsed_=.25f;
+        if (firstQuestionOnly_ && questionWaiting() == 0 && !activeQuestioners_.empty()) {
+            spawning_ = true;
+            questionSpawnElapsed_ = .25f;
         }
     }
     void GameWorldContext::tick(float delta) {

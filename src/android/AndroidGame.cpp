@@ -206,9 +206,9 @@ extern "C" JNIEXPORT jint JNICALL Java_com_bigbluebubble_ioracle_OracleActivity_
     JNIEnv* env, jclass, jboolean ok, jstring xml) {
     std::lock_guard<std::mutex> lock(networkMutex);
     preload.gotLogin(ok, fromJava(env, xml));
-    if(preload.state()==game::PreloadingContext::State::Ready){
-        if(preload.serverTime()<=0 || preload.serverTime()>std::numeric_limits<int>::max()){
-            __android_log_print(ANDROID_LOG_WARN,"IOracle","Invalid server login timestamp");
+    if (preload.state() == game::PreloadingContext::State::Ready) {
+        if (preload.serverTime() <= 0 || preload.serverTime() > std::numeric_limits<int>::max()) {
+            __android_log_print(ANDROID_LOG_WARN, "IOracle", "Invalid server login timestamp");
             return 0;
         }
         gameWorld.toolBox().calibrateTime(static_cast<int>(preload.serverTime()));

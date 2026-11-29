@@ -380,9 +380,10 @@ int main() {
     emptyTutorial.tick(.25f);
     if (emptyTutorial.questionWaiting() != 1 || emptyTutorial.spawning())
         return 90;
-    emptyTutorial.syncQuestioners({{9021,5}});
+    emptyTutorial.syncQuestioners({{9021, 5}});
     emptyTutorial.tick(0);
-    if(emptyTutorial.questionWaiting()!=1 || !emptyTutorial.objects().findPersonByQID(9021) ||
-       emptyTutorial.objects().findPersonByQID(9020))return 91;
+    if (emptyTutorial.questionWaiting() != 1 || !emptyTutorial.objects().findPersonByQID(9021) ||
+        emptyTutorial.objects().findPersonByQID(9020))
+        return 91;
     return 0;
 }
