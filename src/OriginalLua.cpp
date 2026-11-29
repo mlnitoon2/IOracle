@@ -109,7 +109,7 @@ function _ioracleRunEntity(wager, correct, coupled, story, liveID, grown)
     function e:setMovementState(state) self.movement=state end
     function e:movementState() return self.movement end
     function e:resetActions() end
-    function e:playAnim(name) table.insert(self.anim,name) end
+    function e:playAnim(name) self.anim[1]=name end
     function e:setQuestionMarkVisible(value) self.questionVisible=value end
     function e:getScreenPos() return {x=0,y=0} end
     function e:getSoulMatePtr()
@@ -143,7 +143,7 @@ function _ioracleRunEntity(wager, correct, coupled, story, liveID, grown)
     if story then
         -- A fresh closure prevents one entity's environment replacing
         -- another's while both original coroutines are suspended.
-        local original=assert(loadstring(string.dump(follower)))
+        local original=_ioracleNewFollower()
         setfenv(original,env)
         local co=coroutine.create(function() original(e) end)
         local waiting=resume(co)
@@ -250,7 +250,7 @@ function _ioracleLiveDrop(id) live[id]=nil end
             }
             try {
                 auto source = readScript(root / "scripts/tutorial.lua");
-                stop = findCall(source, "stopSpawning");
+                stop = findCall(source, "stopSpawning").empty()?std::string{}:source;
                 if (stop.empty())
                     errors.emplace_back("tutorial.lua: stopSpawning callback not found");
             } catch (const std::exception& e) {
@@ -264,8 +264,12 @@ function _ioracleLiveDrop(id) live[id]=nil end
                 errors.emplace_back(std::string("editor.xml: ") + e.what());
             }
             try {
-                for (const auto* name : {"questioner.lua", "follower.lua", "killFollower.lua"})
+                for (const auto* name : {"questioner.lua", "killFollower.lua"})
                     lua.run(readScript(root / "scripts" / name));
+                // Compile the original source once as a lexical factory.
+                // Hydra intentionally disables runtime bytecode loading.
+                lua.run("function _ioracleNewFollower()\nlocal follower\n"+
+                        readScript(root/"scripts/follower.lua")+"\nreturn follower\nend");
                 lua.run(entityBridge);
                 const std::array<const char*, 3> lists{"animlist.xml", "player_02_animlist.xml",
                                                        "player_03_animlist.xml"};
@@ -405,8 +409,12 @@ function _ioracleLiveDrop(id) live[id]=nil end
 #ifdef HYDRA_HAS_LUA
             if (call.empty())
                 return false;
+            navigation.clear();
             lua.run("_ioracleSpawnCommand = 0");
             lua.run(call);
+            if(expected==-1 && (navigation.size()!=1 ||
+               navigation.front()!=std::make_pair(std::string("pushPopUp"),std::string("tutorial1"))))
+                return false;
             return lua.evaluate("_ioracleSpawnCommand", menu.root()) == expected;
 #else
             (void)call;

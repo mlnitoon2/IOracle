@@ -458,6 +458,10 @@ namespace game::objects {
                 p->py_ = float(p->y_);
                 p->path_.clear();
             }
+            if (p->storyPose_) {
+                p->tick(delta);
+                continue;
+            }
             if (p->merging_) {
                 auto* target = p->movementTarget_;
                 if (target && target != p.get() && target->placed_ && !target->markedForDelete_ &&
@@ -527,13 +531,39 @@ namespace game::objects {
             refreshRelationships();
         }
     }
+    bool ObjectContainer::beginFollowerStory(std::uint64_t id) {
+        endFollowerStory();
+        for(auto& p:people_) {
+            if(p->runtimeID_!=id || p->markedForDelete_ || p->questionID_>=0 || p->merging_)
+                continue;
+            auto hold=[](PersonObject& person) {
+                person.storyPose_=true;
+                person.path_.clear();
+                person.dx_=person.dy_=0;
+                person.animationAge_=0;
+            };
+            hold(*p);
+            if(p->soulMate_ && !p->soulMate_->markedForDelete_ && !p->soulMate_->merging_)
+                hold(*p->soulMate_);
+            return true;
+        }
+        return false;
+    }
+    void ObjectContainer::endFollowerStory() {
+        for(auto& p:people_)
+            if(p->storyPose_) {
+                p->storyPose_=false;
+                p->wait_=0;
+                p->animationAge_=0;
+            }
+    }
     void ObjectContainer::refreshRelationships() {
         // The original pairing eligibility and vector order are retained.
         // Pair the first two eligible followers of each category in one scan.
         std::map<int, PersonObject*> waiting;
         for (auto& owner : people_) {
             auto* person = owner.get();
-            if (person->markedForDelete_ || person->questionID_ != -1 || person->denomSize_ != 1 ||
+            if (person->markedForDelete_ || person->storyPose_ || person->questionID_ != -1 || person->denomSize_ != 1 ||
                 person->field1dc_ != 0 || person->movementTarget_ || person->soulMate_)
                 continue;
             auto [it, inserted] = waiting.emplace(person->category_, person);
@@ -565,7 +595,7 @@ namespace game::objects {
                 std::array<PersonObject*, 10> group{};
                 size_t count = 0;
                 for (auto& p : people_) {
-                    if (!p->markedForDelete_ && p->category_ == category &&
+                    if (!p->markedForDelete_ && !p->storyPose_ && p->category_ == category &&
                         p->denomSize_ == denom && p->questionID_ == -1 && !p->movementTarget_ &&
                         !p->soulMate_ && p->field1dc_ == 0)
                         group[count++] = p.get();

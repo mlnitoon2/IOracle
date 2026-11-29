@@ -52,6 +52,8 @@ namespace game::objects {
         void refreshRelationships();
         // Portable world/path integration, not original exported ABI.
         void moveFollowers(float delta);
+        bool beginFollowerStory(std::uint64_t id);
+        void endFollowerStory();
         int maxNumPeople(PersistentData& data) const;
         void linkSoulMates();
         // Original spawnChildren depends on plant-derived love and server settings.

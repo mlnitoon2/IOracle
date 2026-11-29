@@ -553,9 +553,13 @@ extern "C" JNIEXPORT jint JNICALL Java_com_bigbluebubble_ioracle_OracleActivity_
         return -1;
     try {
         int action = world->touch(x, y, phase, width, height, placing);
-        if (action == -2) {
-            selectedQuestion.reset();
-            world->dismissPanel();
+        if (action == -2 || action == 137) {
+            std::lock_guard<std::mutex> lock(networkMutex);
+            gameWorld.objects().endFollowerStory();
+            if(action==-2) {
+                selectedQuestion.reset();
+                world->dismissPanel();
+            }
         }
         return action;
     } catch (const std::exception& e) {
@@ -877,6 +881,10 @@ extern "C" JNIEXPORT jboolean JNICALL Java_com_bigbluebubble_ioracle_OracleActiv
             artwork != "gfx/menus/help_screen_03" && artwork != "store" && artwork != "story" &&
             !plantArt)
             artwork.clear();
+        if(artwork!="story") {
+            std::lock_guard<std::mutex> lock(networkMutex);
+            gameWorld.objects().endFollowerStory();
+        }
         world->setPanelArt(std::move(artwork));
         world->frame(&panel);
         selectedQuestion = std::move(panel);
@@ -1022,8 +1030,10 @@ Java_com_bigbluebubble_ioracle_OracleActivity_nativeFollowerStory(JNIEnv* env, j
                                     : std::nullopt;
                 if (!original)
                     original = originalLua->followerStory(coupled);
-                if (original)
+                if (original) {
                     coupled = *original;
+                    gameWorld.objects().beginFollowerStory(p.runtimeID);
+                }
             }
         } catch (const std::exception& e) {
             __android_log_print(ANDROID_LOG_WARN, "IOracle", "Follower Lua: %s", e.what());

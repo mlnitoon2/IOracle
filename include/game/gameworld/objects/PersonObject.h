@@ -36,6 +36,7 @@ namespace game::objects {
             float animationAge = -1;
             int facing = 0;
             std::uint64_t runtimeID = 0;
+            bool storyPose = false;
         };
         Visual visual() const;
         bool deleted() const { return markedForDelete_; }
@@ -82,5 +83,6 @@ namespace game::objects {
         bool merging_ = false;
         float mergeElapsed_ = 0;
         bool relationshipDirty_ = false, touchEnabled_ = false;
+        bool storyPose_ = false;
     };
 } // namespace game::objects

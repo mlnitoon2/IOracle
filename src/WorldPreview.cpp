@@ -654,6 +654,8 @@ namespace game {
                     name = questionAge_[p.question] < list.animations.at("SPROUT").duration()
                                ? "SPROUT"
                                : "WAVE";
+                else if (p.storyPose)
+                    name = "STAND";
                 else if (p.dx > .001f)
                     name = "WALK_DOWNRIGHT";
                 else if (p.dx < -.001f)
@@ -699,7 +701,7 @@ namespace game {
                     auto& ids = ready ? resultIDs_ : questionIDs_;
                     auto& locations = ready ? resultLocations_ : questionLocations_;
                     auto it = std::find(ids.begin(), ids.end(), p.question);
-                    if (it != ids.end())
+                    if (it != ids.end() && !sprout)
                         locations[size_t(it - ids.begin())] = {x, (y + top) * .5f};
                 } else if (p.coupled && heart_) {
                     GfxSprite icon;
