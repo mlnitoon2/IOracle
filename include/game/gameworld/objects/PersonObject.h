@@ -8,9 +8,10 @@ namespace game::objects {
     enum ENTITY_MOVEMENT_STATES : int {};
     class PersonObject {
         friend class ObjectContainer;
+
       public:
         PersonObject() = default;
-        PersonObject(int x,int y) : x_(x),y_(y) {}
+        PersonObject(int x, int y) : x_(x), y_(y) {}
         void setCategory(int category);
         void setDenomSize(int size);
         void Merge(int amount);
@@ -33,8 +34,9 @@ namespace game::objects {
         ENTITY_MOVEMENT_STATES movementState_ = static_cast<ENTITY_MOVEMENT_STATES>(0);
         PersonObject* soulMate_ = nullptr;
         std::string name_, partnerName_;
-        int x_=0,y_=0,questionID_=-1,category_=0,denomSize_=1,mergeCount_=0,birthTime_=0;
-        bool markedForDelete_=false,questionMark_=false,exclamationMark_=false;
+        int x_ = 0, y_ = 0, questionID_ = -1, category_ = 0, denomSize_ = 1, mergeCount_ = 0,
+            birthTime_ = 0;
+        bool markedForDelete_ = false, questionMark_ = false, exclamationMark_ = false;
         bool relationshipDirty_ = false, touchEnabled_ = false;
     };
 } // namespace game::objects

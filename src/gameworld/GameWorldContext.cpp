@@ -6,14 +6,16 @@ namespace game {
     void GameWorldContext::stopSpawning() { spawning_ = false; }
     void GameWorldContext::startSpawning() { spawning_ = true; }
     int GameWorldContext::questionWaiting() {
-        return static_cast<int>(std::count_if(objects_.people_.begin(), objects_.people_.end(), [](const auto& p) {
-            return p->getFollowerState() == objects::QUESTION_WAITING;
-        }));
+        return static_cast<int>(
+            std::count_if(objects_.people_.begin(), objects_.people_.end(), [](const auto& p) {
+                return p->getFollowerState() == objects::QUESTION_WAITING;
+            }));
     }
     int GameWorldContext::exclamationWaiting() {
-        return static_cast<int>(std::count_if(objects_.people_.begin(), objects_.people_.end(), [](const auto& p) {
-            return p->getFollowerState() == objects::EXCLAMATION_WAITING;
-        }));
+        return static_cast<int>(
+            std::count_if(objects_.people_.begin(), objects_.people_.end(), [](const auto& p) {
+                return p->getFollowerState() == objects::EXCLAMATION_WAITING;
+            }));
     }
     void GameWorldContext::setPersonStates(std::vector<int> states) {
         objects_.people_.clear();

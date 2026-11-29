@@ -19,21 +19,22 @@ namespace game::objects {
         followerState_ = state;
         touchEnabled_ = true;
     }
-    void PersonObject::setCategory(int category) { category_=category; }
+    void PersonObject::setCategory(int category) { category_ = category; }
     void PersonObject::setDenomSize(int size) {
-        if(size<=0)throw std::invalid_argument("Invalid follower denomination");
-        denomSize_=size;
+        if (size <= 0)
+            throw std::invalid_argument("Invalid follower denomination");
+        denomSize_ = size;
     }
     void PersonObject::Merge(int amount) {
-        if(amount<=0 || amount>std::numeric_limits<int>::max()-denomSize_)
+        if (amount <= 0 || amount > std::numeric_limits<int>::max() - denomSize_)
             throw std::invalid_argument("Invalid merge amount");
-        denomSize_+=amount;
-        if(++mergeCount_==9) {
-            mergeCount_=0;
-            relationshipStatus_=static_cast<RELATIONSHIP_STATUS>(0);
+        denomSize_ += amount;
+        if (++mergeCount_ == 9) {
+            mergeCount_ = 0;
+            relationshipStatus_ = static_cast<RELATIONSHIP_STATUS>(0);
             setDenomSize(denomSize_);
         }
     }
-    void PersonObject::setQuestionMarkVisible(bool visible) { questionMark_=visible; }
-    void PersonObject::setExclamationMarkVisible(bool visible) { exclamationMark_=visible; }
+    void PersonObject::setQuestionMarkVisible(bool visible) { questionMark_ = visible; }
+    void PersonObject::setExclamationMarkVisible(bool visible) { exclamationMark_ = visible; }
 } // namespace game::objects

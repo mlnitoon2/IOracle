@@ -68,30 +68,40 @@ int main() {
         return 13;
     using namespace game::objects;
     ObjectContainer container;
-    auto category=static_cast<CATEGORIES>(1), other=static_cast<CATEGORIES>(2);
-    auto* question=container.addQuestionPerson(42,QUESTION_WAITING);
-    if(!question || container.findPersonByQID(42)!=question || container.population()!=1)return 14;
-    container.addPeople(42,category,5);
-    if(container.findPersonByQID(42) || container.population(category)!=1)return 15;
+    auto category = static_cast<CATEGORIES>(1), other = static_cast<CATEGORIES>(2);
+    auto* question = container.addQuestionPerson(42, QUESTION_WAITING);
+    if (!question || container.findPersonByQID(42) != question || container.population() != 1)
+        return 14;
+    container.addPeople(42, category, 5);
+    if (container.findPersonByQID(42) || container.population(category) != 1)
+        return 15;
     container.tick(.25f);
-    if(container.population()!=1)return 16;
+    if (container.population() != 1)
+        return 16;
     container.tick(.01f);
-    for(int i=0;i<4;++i)container.tick(.26f);
-    if(container.population(category)!=6)return 17;
-    container.addFollower(category,100,0,"Test","",0);
-    container.addFollower(other,10,0,"Other","",0);
-    container.removePeople(category,9);
-    if(container.population(category)!=97 || container.population(other)!=10)return 18;
+    for (int i = 0; i < 4; ++i)
+        container.tick(.26f);
+    if (container.population(category) != 6)
+        return 17;
+    container.addFollower(category, 100, 0, "Test", "", 0);
+    container.addFollower(other, 10, 0, "Other", "", 0);
+    container.removePeople(category, 9);
+    if (container.population(category) != 97 || container.population(other) != 10)
+        return 18;
     container.tick(0);
-    if(container.population()!=107)return 19;
-    auto* protectedQuestion=container.addQuestionPerson(43,QUESTION_WAITING);
+    if (container.population() != 107)
+        return 19;
+    auto* protectedQuestion = container.addQuestionPerson(43, QUESTION_WAITING);
     protectedQuestion->setCategory(1);
-    container.removePeople(category,10000);
+    container.removePeople(category, 10000);
     container.tick(0);
-    if(container.findPersonByQID(43)!=protectedQuestion || container.population(category)!=1)return 20;
+    if (container.findPersonByQID(43) != protectedQuestion || container.population(category) != 1)
+        return 20;
     container.removePerson(protectedQuestion);
-    if(container.findPersonByQID(43)!=protectedQuestion)return 21;
+    if (container.findPersonByQID(43) != protectedQuestion)
+        return 21;
     container.tick(0);
-    if(container.findPersonByQID(43))return 22;
+    if (container.findPersonByQID(43))
+        return 22;
     return 0;
 }
