@@ -35,13 +35,16 @@ namespace game {
         // shower-completion event rather than guessing when miracles occur.
         enum class MiracleEvent { Request, Accept, Execute, ShowerDone, Cancel, Dismiss };
         enum class MiraclePhase { None, Request, Waiting, Shower, Thanks };
-        std::optional<MiraclePhase> miracleEvent(std::uint64_t id,MiracleEvent event);
+        std::optional<MiraclePhase> miracleEvent(std::uint64_t id, MiracleEvent event);
         std::optional<MiraclePhase> miraclePhase(std::uint64_t id) const;
         void forgetMiracle(std::uint64_t id);
-        struct BounceFrame { double scale; bool active; };
+        struct BounceFrame {
+            double scale;
+            bool active;
+        };
         bool bounceInit(std::uint64_t id);
-        std::optional<BounceFrame> bounceTick(std::uint64_t id,float dt);
-        bool bounceScale(std::uint64_t id,double width,double scale);
+        std::optional<BounceFrame> bounceTick(std::uint64_t id, float dt);
+        bool bounceScale(std::uint64_t id, double width, double scale);
         void forgetBounce(std::uint64_t id);
         size_t compiledScripts() const;
         const std::vector<std::string>& diagnostics() const;

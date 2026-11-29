@@ -115,33 +115,41 @@ int main(int argc, char** argv) {
         if (originalLua.settleQuestion(2001, 4, true) != 7 ||
             originalLua.settleQuestion(2002, 5, false) != 4 || originalLua.liveQuestionCount() != 0)
             return 163;
-        using E=game::OriginalLua::MiracleEvent;
-        using P=game::OriginalLua::MiraclePhase;
-        if(originalLua.miracleEvent(3001,E::Execute) ||
-           originalLua.miracleEvent(3001,E::Request)!=P::Request ||
-           originalLua.miracleEvent(3002,E::Request)!=P::Request ||
-           originalLua.miracleEvent(3001,E::Accept)!=P::Waiting ||
-           originalLua.miracleEvent(3002,E::Cancel)!=P::None ||
-           originalLua.miracleEvent(3001,E::Execute)!=P::Shower ||
-           originalLua.miracleEvent(3001,E::Dismiss) ||
-           originalLua.miraclePhase(3001)!=P::Shower ||
-           originalLua.miracleEvent(3001,E::ShowerDone)!=P::Thanks ||
-           originalLua.miracleEvent(3001,E::Dismiss)!=P::None ||
-           originalLua.miraclePhase(3001))return 167;
-        if(!originalLua.bounceInit(4001)||!originalLua.bounceInit(4002))return 168;
-        auto bounce=originalLua.bounceTick(4001,.1f);
-        if(!bounce||bounce->scale!=0||!bounce->active)return 169;
-        bounce=originalLua.bounceTick(4001,.1f);
-        if(!bounce||bounce->scale<=0||bounce->scale>=1)return 170;
-        auto second=originalLua.bounceTick(4002,.1f);
-        if(!second||second->scale!=0||!second->active)return 171;
-        if(!originalLua.bounceScale(4001,250,1.2))return 172;
-        for(int i=0;i<25;++i)bounce=originalLua.bounceTick(4001,.1f);
-        if(!bounce||bounce->active||std::abs(bounce->scale-1)>.01)return 173;
+        using E = game::OriginalLua::MiracleEvent;
+        using P = game::OriginalLua::MiraclePhase;
+        if (originalLua.miracleEvent(3001, E::Execute) ||
+            originalLua.miracleEvent(3001, E::Request) != P::Request ||
+            originalLua.miracleEvent(3002, E::Request) != P::Request ||
+            originalLua.miracleEvent(3001, E::Accept) != P::Waiting ||
+            originalLua.miracleEvent(3002, E::Cancel) != P::None ||
+            originalLua.miracleEvent(3001, E::Execute) != P::Shower ||
+            originalLua.miracleEvent(3001, E::Dismiss) ||
+            originalLua.miraclePhase(3001) != P::Shower ||
+            originalLua.miracleEvent(3001, E::ShowerDone) != P::Thanks ||
+            originalLua.miracleEvent(3001, E::Dismiss) != P::None || originalLua.miraclePhase(3001))
+            return 167;
+        if (!originalLua.bounceInit(4001) || !originalLua.bounceInit(4002))
+            return 168;
+        auto bounce = originalLua.bounceTick(4001, .1f);
+        if (!bounce || bounce->scale != 0 || !bounce->active)
+            return 169;
+        bounce = originalLua.bounceTick(4001, .1f);
+        if (!bounce || bounce->scale <= 0 || bounce->scale >= 1)
+            return 170;
+        auto second = originalLua.bounceTick(4002, .1f);
+        if (!second || second->scale != 0 || !second->active)
+            return 171;
+        if (!originalLua.bounceScale(4001, 250, 1.2))
+            return 172;
+        for (int i = 0; i < 25; ++i)
+            bounce = originalLua.bounceTick(4001, .1f);
+        if (!bounce || bounce->active || std::abs(bounce->scale - 1) > .01)
+            return 173;
         originalLua.forgetBounce(4001);
         originalLua.forgetBounce(4002);
-        if(originalLua.bounceTick(4001,.1f))return 174;
-        std::cout<<"Original miracle coroutine and independent bounce helpers passed\n";
+        if (originalLua.bounceTick(4001, .1f))
+            return 174;
+        std::cout << "Original miracle coroutine and independent bounce helpers passed\n";
         std::cout << "Original live questioner lifecycle and settlements passed\n";
         std::cout << "Original live follower coroutine lifecycle passed\n";
         std::cout << "Original follower story/couplestory coroutines passed\n";

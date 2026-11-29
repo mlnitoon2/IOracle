@@ -405,7 +405,7 @@ function _ioracleLiveFinish(id) assert(live[id]).finish() end
 function _ioracleLiveTouch(id,coupled) return assert(live[id]).touch(coupled) end
 function _ioracleLiveDrop(id) live[id]=nil end
 )LUA";
-        constexpr auto helperBridge=R"LUA(
+        constexpr auto helperBridge = R"LUA(
 local miracles,bounces={},{}
 -- The enums here are scoped adapter tokens, not original ARM enum values.
 function _ioracleMiracle(id,action)
@@ -538,8 +538,8 @@ function _ioracleForgetBounce(id) bounces[id]=nil end
         std::string start, stop;
         std::map<int, std::string> editor;
         bool entityScriptsReady = false;
-        bool helpersReady=false;
-        std::map<std::uint64_t,OriginalLua::MiraclePhase> miracles;
+        bool helpersReady = false;
+        std::map<std::uint64_t, OriginalLua::MiraclePhase> miracles;
         std::set<std::uint64_t> bounces;
         std::map<std::uint64_t, bool> liveFollowers;
         struct QuestionState {
@@ -623,16 +623,21 @@ function _ioracleForgetBounce(id) bounces[id]=nil end
                 errors.emplace_back(std::string("Original entity scripts: ") + e.what());
             }
             try {
-                lua.run("function _ioracleNewMiracles()\nlocal executeMiracle,setupMiracle,setupMiracleRequest,setupMiracleText,cancelMiracle\n"+
-                        readScript(root/"scripts/miracles.lua")+
-                        "\nreturn executeMiracle,setupMiracle,setupMiracleRequest,setupMiracleText,cancelMiracle\nend");
-                lua.run("function _ioracleNewBounce()\nlocal bounceInit,bounceTick,scaleButtons,scaleBox,scaleElement\n"+
-                        readScript(root/"scripts/bounce.lua")+
+                lua.run("function _ioracleNewMiracles()\nlocal "
+                        "executeMiracle,setupMiracle,setupMiracleRequest,setupMiracleText,"
+                        "cancelMiracle\n" +
+                        readScript(root / "scripts/miracles.lua") +
+                        "\nreturn "
+                        "executeMiracle,setupMiracle,setupMiracleRequest,setupMiracleText,"
+                        "cancelMiracle\nend");
+                lua.run("function _ioracleNewBounce()\nlocal "
+                        "bounceInit,bounceTick,scaleButtons,scaleBox,scaleElement\n" +
+                        readScript(root / "scripts/bounce.lua") +
                         "\nreturn bounceInit,bounceTick,scaleButtons,scaleBox,scaleElement\nend");
                 lua.run(helperBridge);
-                helpersReady=true;
-            } catch(const std::exception& e) {
-                errors.emplace_back(std::string("Original helper scripts: ")+e.what());
+                helpersReady = true;
+            } catch (const std::exception& e) {
+                errors.emplace_back(std::string("Original helper scripts: ") + e.what());
             }
             // Compile all original script chunks without running their unbound
             // top-level game/engine actions. No synthetic scripts are counted.
@@ -874,43 +879,55 @@ function _ioracleForgetBounce(id) bounces[id]=nil end
 #endif
             return std::nullopt;
         }
-        std::optional<OriginalLua::MiraclePhase> miracleEvent(std::uint64_t id,OriginalLua::MiracleEvent event) {
+        std::optional<OriginalLua::MiraclePhase> miracleEvent(std::uint64_t id,
+                                                              OriginalLua::MiracleEvent event) {
 #ifdef HYDRA_HAS_LUA
-            using E=OriginalLua::MiracleEvent;
-            using P=OriginalLua::MiraclePhase;
-            if(!helpersReady || !id || id>9007199254740991ULL)return std::nullopt;
-            auto it=miracles.find(id);
-            auto phase=it==miracles.end()?P::None:it->second;
-            P expected=P::None;
-            if(event==E::Request&&phase==P::None)expected=P::Request;
-            else if(event==E::Accept&&phase==P::Request)expected=P::Waiting;
-            else if(event==E::Execute&&phase==P::Waiting)expected=P::Shower;
-            else if(event==E::ShowerDone&&phase==P::Shower)expected=P::Thanks;
-            else if(!((event==E::Cancel&&(phase==P::Request||phase==P::Waiting))||
-                      (event==E::Dismiss&&phase==P::Thanks)))return std::nullopt;
-            lua.run("_ioracleMiracleResult=_ioracleMiracle("+std::to_string(id)+","+
-                    std::to_string(int(event))+")");
-            if(lua.evaluate("_ioracleMiracleResult",menu.root())!=int(expected))
+            using E = OriginalLua::MiracleEvent;
+            using P = OriginalLua::MiraclePhase;
+            if (!helpersReady || !id || id > 9007199254740991ULL)
+                return std::nullopt;
+            auto it = miracles.find(id);
+            auto phase = it == miracles.end() ? P::None : it->second;
+            P expected = P::None;
+            if (event == E::Request && phase == P::None)
+                expected = P::Request;
+            else if (event == E::Accept && phase == P::Request)
+                expected = P::Waiting;
+            else if (event == E::Execute && phase == P::Waiting)
+                expected = P::Shower;
+            else if (event == E::ShowerDone && phase == P::Shower)
+                expected = P::Thanks;
+            else if (!((event == E::Cancel && (phase == P::Request || phase == P::Waiting)) ||
+                       (event == E::Dismiss && phase == P::Thanks)))
+                return std::nullopt;
+            lua.run("_ioracleMiracleResult=_ioracleMiracle(" + std::to_string(id) + "," +
+                    std::to_string(int(event)) + ")");
+            if (lua.evaluate("_ioracleMiracleResult", menu.root()) != int(expected))
                 throw std::runtime_error("Original miracle returned unexpected phase");
-            if(expected==P::None)miracles.erase(id);
-            else miracles[id]=expected;
+            if (expected == P::None)
+                miracles.erase(id);
+            else
+                miracles[id] = expected;
             return expected;
 #else
-            (void)id;(void)event;
+            (void)id;
+            (void)event;
             return std::nullopt;
 #endif
         }
         void forgetMiracle(std::uint64_t id) {
 #ifdef HYDRA_HAS_LUA
-            if(miracles.erase(id))lua.run("_ioracleForgetMiracle("+std::to_string(id)+")");
+            if (miracles.erase(id))
+                lua.run("_ioracleForgetMiracle(" + std::to_string(id) + ")");
 #else
             (void)id;
 #endif
         }
         bool bounceInit(std::uint64_t id) {
 #ifdef HYDRA_HAS_LUA
-            if(!helpersReady||!id||id>9007199254740991ULL||bounces.count(id))return false;
-            lua.run("_ioracleBounceInit("+std::to_string(id)+")");
+            if (!helpersReady || !id || id > 9007199254740991ULL || bounces.count(id))
+                return false;
+            lua.run("_ioracleBounceInit(" + std::to_string(id) + ")");
             bounces.insert(id);
             return true;
 #else
@@ -918,32 +935,43 @@ function _ioracleForgetBounce(id) bounces[id]=nil end
             return false;
 #endif
         }
-        std::optional<OriginalLua::BounceFrame> bounceTick(std::uint64_t id,float dt) {
+        std::optional<OriginalLua::BounceFrame> bounceTick(std::uint64_t id, float dt) {
 #ifdef HYDRA_HAS_LUA
-            if(!bounces.count(id)||!std::isfinite(dt)||dt<0||dt>60)return std::nullopt;
-            auto key=std::to_string(id);
-            lua.run("_ioracleBounceValue=_ioracleBounceTick("+key+","+std::to_string(dt)+")");
-            auto scale=lua.evaluate("_ioracleBounceValue",menu.root());
-            if(!std::isfinite(scale)||scale<0||scale>2)throw std::runtime_error("Invalid bounce scale");
-            return OriginalLua::BounceFrame{scale,lua.evaluate("_ioracleBounceActive("+key+")",menu.root())!=0};
+            if (!bounces.count(id) || !std::isfinite(dt) || dt < 0 || dt > 60)
+                return std::nullopt;
+            auto key = std::to_string(id);
+            lua.run("_ioracleBounceValue=_ioracleBounceTick(" + key + "," + std::to_string(dt) +
+                    ")");
+            auto scale = lua.evaluate("_ioracleBounceValue", menu.root());
+            if (!std::isfinite(scale) || scale < 0 || scale > 2)
+                throw std::runtime_error("Invalid bounce scale");
+            return OriginalLua::BounceFrame{
+                scale, lua.evaluate("_ioracleBounceActive(" + key + ")", menu.root()) != 0};
 #else
-            (void)id;(void)dt;
+            (void)id;
+            (void)dt;
             return std::nullopt;
 #endif
         }
-        bool bounceScale(std::uint64_t id,double width,double scale) {
+        bool bounceScale(std::uint64_t id, double width, double scale) {
 #ifdef HYDRA_HAS_LUA
-            if(!bounces.count(id)||!std::isfinite(width)||!std::isfinite(scale)||width<0||scale<0)return false;
-            return lua.evaluate("_ioracleBounceScale("+std::to_string(id)+","+std::to_string(width)+","+
-                std::to_string(scale)+")",menu.root())==1;
+            if (!bounces.count(id) || !std::isfinite(width) || !std::isfinite(scale) || width < 0 ||
+                scale < 0)
+                return false;
+            return lua.evaluate("_ioracleBounceScale(" + std::to_string(id) + "," +
+                                    std::to_string(width) + "," + std::to_string(scale) + ")",
+                                menu.root()) == 1;
 #else
-            (void)id;(void)width;(void)scale;
+            (void)id;
+            (void)width;
+            (void)scale;
             return false;
 #endif
         }
         void forgetBounce(std::uint64_t id) {
 #ifdef HYDRA_HAS_LUA
-            if(bounces.erase(id))lua.run("_ioracleForgetBounce("+std::to_string(id)+")");
+            if (bounces.erase(id))
+                lua.run("_ioracleForgetBounce(" + std::to_string(id) + ")");
 #else
             (void)id;
 #endif
@@ -1002,23 +1030,25 @@ function _ioracleForgetBounce(id) bounces[id]=nil end
     void OriginalLua::closeQuestion(std::uint64_t id) { impl_->closeQuestion(id); }
     size_t OriginalLua::liveQuestionCount() const { return impl_->liveQuestions.size(); }
     size_t OriginalLua::liveFollowerCount() const { return impl_->liveFollowers.size(); }
-    std::optional<OriginalLua::MiraclePhase> OriginalLua::miracleEvent(std::uint64_t id,MiracleEvent event) {
-        return impl_->miracleEvent(id,event);
+    std::optional<OriginalLua::MiraclePhase> OriginalLua::miracleEvent(std::uint64_t id,
+                                                                       MiracleEvent event) {
+        return impl_->miracleEvent(id, event);
     }
     std::optional<OriginalLua::MiraclePhase> OriginalLua::miraclePhase(std::uint64_t id) const {
-        auto it=impl_->miracles.find(id);
-        if(it==impl_->miracles.end())return std::nullopt;
+        auto it = impl_->miracles.find(id);
+        if (it == impl_->miracles.end())
+            return std::nullopt;
         return it->second;
     }
-    void OriginalLua::forgetMiracle(std::uint64_t id){impl_->forgetMiracle(id);}
-    bool OriginalLua::bounceInit(std::uint64_t id){return impl_->bounceInit(id);}
-    std::optional<OriginalLua::BounceFrame> OriginalLua::bounceTick(std::uint64_t id,float dt){
-        return impl_->bounceTick(id,dt);
+    void OriginalLua::forgetMiracle(std::uint64_t id) { impl_->forgetMiracle(id); }
+    bool OriginalLua::bounceInit(std::uint64_t id) { return impl_->bounceInit(id); }
+    std::optional<OriginalLua::BounceFrame> OriginalLua::bounceTick(std::uint64_t id, float dt) {
+        return impl_->bounceTick(id, dt);
     }
-    bool OriginalLua::bounceScale(std::uint64_t id,double width,double scale){
-        return impl_->bounceScale(id,width,scale);
+    bool OriginalLua::bounceScale(std::uint64_t id, double width, double scale) {
+        return impl_->bounceScale(id, width, scale);
     }
-    void OriginalLua::forgetBounce(std::uint64_t id){impl_->forgetBounce(id);}
+    void OriginalLua::forgetBounce(std::uint64_t id) { impl_->forgetBounce(id); }
     size_t OriginalLua::compiledScripts() const { return impl_->compiled; }
     const std::vector<std::string>& OriginalLua::diagnostics() const { return impl_->errors; }
 } // namespace game
