@@ -40,7 +40,7 @@ namespace game {
         void setPersonStates(std::vector<int> states);
 
       private:
-        int questionCost_=0;
+        int questionCost_ = 0;
         bool spawning_ = false;
         bool firstQuestionOnly_ = false;
         objects::ObjectContainer objects_;

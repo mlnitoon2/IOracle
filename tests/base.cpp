@@ -400,8 +400,14 @@ int main() {
         return 95;
     game::GameWorldContext economy;
     economy.setQuestionCost(10);
-    if(economy.getQuestionCost()!=10)return 96;
-    try{economy.setQuestionCost(-1);return 97;}catch(const std::invalid_argument&){}
-    if(economy.getQuestionCost()!=10 || aa->visual().name!="A" || aa->visual().partner!="B")return 98;
+    if (economy.getQuestionCost() != 10)
+        return 96;
+    try {
+        economy.setQuestionCost(-1);
+        return 97;
+    } catch (const std::invalid_argument&) {
+    }
+    if (economy.getQuestionCost() != 10 || aa->visual().name != "A" || aa->visual().partner != "B")
+        return 98;
     return 0;
 }

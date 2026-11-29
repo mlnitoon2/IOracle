@@ -7,8 +7,9 @@
 
 namespace game {
     void GameWorldContext::setQuestionCost(int cost) {
-        if(cost<0)throw std::invalid_argument("Negative question cost");
-        questionCost_=cost;
+        if (cost < 0)
+            throw std::invalid_argument("Negative question cost");
+        questionCost_ = cost;
     }
     void GameWorldContext::stopSpawning() { spawning_ = false; }
     void GameWorldContext::startSpawning() { startSpawning(false); }

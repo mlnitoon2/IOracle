@@ -53,7 +53,10 @@ namespace game {
         sys::res::LegacySpriteAnimationList animations_, level2_, level3_;
         std::vector<objects::PersonObject::Visual> followers_;
         bool liveFollowers_ = false;
-        struct StoryHit { objects::PersonObject::Visual person; float x,y,w,h; };
+        struct StoryHit {
+            objects::PersonObject::Visual person;
+            float x, y, w, h;
+        };
         std::vector<StoryHit> storyHits_;
         std::optional<objects::PersonObject::Visual> selectedStory_;
         std::shared_ptr<sys::gfx::Image> heart_;
