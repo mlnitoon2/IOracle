@@ -31,7 +31,7 @@ namespace {
     game::ActiveQuestionList activeQuestions;
     game::GameWorldContext gameWorld;
     std::vector<game::Question> downloadedQuestions;
-    std::int64_t lastQuestionTick=0;
+    std::int64_t lastQuestionTick = 0;
 } // namespace
 
 extern "C" JNIEXPORT jstring JNICALL
@@ -95,18 +95,20 @@ extern "C" JNIEXPORT void JNICALL Java_com_bigbluebubble_ioracle_OracleActivity_
         if (world && worldReady.load() && startup->phase() == iOracleStartup::Phase::Ready) {
             {
                 std::lock_guard<std::mutex> lock(networkMutex);
-                auto serverNow=gameWorld.toolBox().getServerTime();
-                if (serverNow>lastQuestionTick) {
-                    activeQuestions.tick(float(serverNow-lastQuestionTick),[](int id){
+                auto serverNow = gameWorld.toolBox().getServerTime();
+                if (serverNow > lastQuestionTick) {
+                    activeQuestions.tick(float(serverNow - lastQuestionTick), [](int id) {
                         gameWorld.persistentData().removeQuestionID(id);
                         gameWorld.checkForNewQuestions();
-                        if(selectedQuestion && selectedQuestion->id==id)selectedQuestion.reset();
+                        if (selectedQuestion && selectedQuestion->id == id)
+                            selectedQuestion.reset();
                     });
-                    lastQuestionTick=serverNow;
+                    lastQuestionTick = serverNow;
                 }
-                if(selectedQuestion && std::none_of(downloadedQuestions.begin(),downloadedQuestions.end(),[](const auto& q){
-                    return q.id==selectedQuestion->id;
-                }))selectedQuestion.reset();
+                if (selectedQuestion &&
+                    std::none_of(downloadedQuestions.begin(), downloadedQuestions.end(),
+                                 [](const auto& q) { return q.id == selectedQuestion->id; }))
+                    selectedQuestion.reset();
             }
             world->tick(dt);
             presenter.present(world->frame(selectedQuestion ? &*selectedQuestion : nullptr), w, h);
@@ -171,10 +173,11 @@ Java_com_bigbluebubble_ioracle_OracleActivity_nativeQuestionsReply(JNIEnv* env, 
             next.pushNewQuestion(
                 q.id, float(double(q.expires) - double(gameWorld.toolBox().getServerTime())));
         activeQuestions = std::move(next);
-        lastQuestionTick=gameWorld.toolBox().getServerTime();
+        lastQuestionTick = gameWorld.toolBox().getServerTime();
         downloadedQuestions = questions;
         // Replace only the question queue; preserve other persistent world state.
-        while(gameWorld.persistentData().questionSize()>0)gameWorld.persistentData().popQuestionID();
+        while (gameWorld.persistentData().questionSize() > 0)
+            gameWorld.persistentData().popQuestionID();
         for (const auto& q : questions)
             if (q.expires > gameWorld.toolBox().getServerTime())
                 gameWorld.persistentData().pushQuestion(q.id);
