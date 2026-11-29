@@ -4,9 +4,9 @@ An unofficial reconstruction of Big Blue Bubble's I, Oracle, based on the surviv
 
 ## Current progress
 
-![Estimated reimplementation](https://img.shields.io/badge/reimplemented-4%25-blue)
+![Estimated reimplementation](https://img.shields.io/badge/reimplemented-6%25-blue)
 
-**Estimated game reconstruction: 4%.** This is a provisional estimate, not measured coverage. Pass 3 adds startup animation playback when original textures are available, original menu XML loading, recovered world-state queries and server polling intervals. The Android preview remains incomplete; actual menu interaction, world simulation and network transport are not implemented. See [Pass 3 evidence](docs/PASS3.md).
+**Estimated game reconstruction: 6%.** Provisional estimate, not measured coverage. Pass 4 adds recovered HTTP request builders, XML response decoders, preloading login state, active-question timers and optional host SQLite persistence. The Android startup preview builds; gameplay and live networking are not yet wired. [Original networking findings](docs/NETWORKING.md).
 
 [Android APK builds](https://github.com/mlnitoon2/IOracle/actions/workflows/android.yml)
 
