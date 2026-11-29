@@ -37,6 +37,8 @@ namespace game::objects {
             int facing = 0;
             std::uint64_t runtimeID = 0;
             bool storyPose = false;
+            // Renderer-only original questioner pose, populated by the Lua bridge.
+            int luaQuestionPose = 0;
         };
         Visual visual() const;
         bool deleted() const { return markedForDelete_; }
