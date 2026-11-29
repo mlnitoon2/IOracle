@@ -124,3 +124,5 @@ Mobile administration runs on a dedicated localhost listener on port 9061, with 
 
 ## Pass 31 — island editor
 The surviving editor.xml references setEditor(1/2/3/-1) and setEditorLock(). Portable tools map 1 to ground, 2 to shovel, 3 to path, -1 to exit; lock is interpreted as pan-only. Exact callback bodies are unavailable. Original grid and rock path sprites render actual coarse terrain; type 2 is walkable but not placeable. Connected terrain, tree and plants are protected; the editor saves the full 32x32 tile map alongside plant data. Legacy saves replay deterministic expansion. Toolbar art is replaced. Mobile dashboard is no longer in the game menu. This is functional reconstruction, not original fine-grid or ABI equivalence.
+
+Pass 31 removes the unnecessary Pass 30 mobile listener and authentication implementation. The preexisting localhost-only desktop server dashboard is retained; category/type inputs are constrained to recovered protocol IDs.
