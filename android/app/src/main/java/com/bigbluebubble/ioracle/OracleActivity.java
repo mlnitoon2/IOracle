@@ -19,7 +19,7 @@ public final class OracleActivity extends Activity {
     private static native String[] nativeLoginRequest(String device);
     private static native int nativeLoginReply(boolean ok, String xml);
     private static native String[] nativeQuestionsRequest();
-    private static native int nativeQuestionsReply(String xml);
+    private static native int nativeQuestionsReply(byte[] xml);
     private static native String[] nativeStoreRequest();
     private static native boolean nativeStoreReply(byte[] data);
     private static native String[][] nativeQuestionRows();
@@ -54,7 +54,7 @@ public final class OracleActivity extends Activity {
                     String[] q = nativeQuestionsRequest();
                     HttpTransport.Response questions = HttpTransport.request(q[0],q[1],4*1024*1024);
                     if (questions.status!=200) throw new IOException("Questions HTTP "+questions.status);
-                    int count = nativeQuestionsReply(questions.text());
+                    int count = nativeQuestionsReply(questions.body);
                     if (count<0) throw new IOException("Invalid question XML");
                     database.questions(nativeQuestionRows());
                     status = "Connected — "+count+" active questions";

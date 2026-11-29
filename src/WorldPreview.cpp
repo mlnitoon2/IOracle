@@ -93,7 +93,7 @@ namespace game {
                 if (touch)
                     xml << "<touchComponent name='" << name << "_touch' absoluteX='40' absoluteY='"
                         << y << "' width='560' height='" << height
-                        << "' priority='-10'><event name='onTouchUp' params='component, "
+                        << "' priority='-10'><event name='onTouchDown'>press</event><event name='onTouchRelease'>release</event><event name='onTouchUp' params='component, "
                            "element'>select</event></touchComponent>";
             };
             panel("contents", 70, 180, "boxes/textbox_green.xml", false);
