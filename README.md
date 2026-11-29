@@ -6,7 +6,7 @@ An unofficial reconstruction of Big Blue Bubble's I, Oracle, based on the surviv
 
 ![Estimated reimplementation](https://img.shields.io/badge/reimplemented-43%25-blue)
 
-**Estimated game reconstruction: 43%.** Provisional estimate, not measured coverage. Pass 17 adds original cloud backdrop, EyeInSky-derived pan/zoom, visible questioner sprouting and tap-to-reveal prediction results, original audio, and mobile packaging fixes. The claim ledger and gesture adapters are portable implementations. Exact terrain, original saves, population caps, Lua menus and reproduction scheduling remain incomplete.
+**Estimated game reconstruction: 43%.** Provisional estimate, not measured coverage. Pass 17 adds original cloud backdrop, EyeInSky-derived pan/zoom, visible questioner sprouting and tap-to-reveal prediction results, original audio, original-asset tutorial screens, and mobile packaging fixes. The claim ledger and gesture adapters are portable implementations. Exact terrain, original saves, population caps, Lua menus and reproduction scheduling remain incomplete.
 
 `LOCALSERVER` defaults to ON: `http://192.168.1.207:9060/`. Copy the self-contained `server/` folder to your LAN host and run `python server.py` from it (or `start.bat`). A Git checkout supports `server/start.bat update`. See the server README before migrating an existing root database. [Server instructions](server/README.md).
 

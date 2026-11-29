@@ -436,7 +436,16 @@ namespace game {
                            "params='component, "
                            "element'>select</event></touchComponent>";
             };
-            if (answer < 0) {
+            if(answer<0 && question->id<0 && !panelArt_.empty()){
+                const bool title=panelArt_=="gfx/menus/title";
+                panel("contents",60,170,"boxes/textbox_green.xml",false);
+                const int height=title?207:530,width=title?560:501;
+                xml << "<spriteComponent name='tutorialArt' spriteName='"<<panelArt_
+                    <<"' absoluteX='"<<(640-width)/2<<"' absoluteY='"<<(title?265:230)
+                    <<"' width='"<<width<<"' height='"<<height<<"' priority='0'/>";
+                panel("answer0",title?620:765,title?116:60,"boxes/textbox_purple_oneline.xml",true);
+                panel("back",840,90,"boxes/textbox_blue.xml",true);
+            } else if (answer < 0) {
                 panel("contents", 70, 180, "boxes/textbox_green.xml", false);
                 if (question->id >= 0)
                     xml << "<spriteComponent name='speechhook' "
@@ -482,7 +491,7 @@ namespace game {
             runtime->node(runtime->find(1, "contents"))
                 .set("text",
                      answer < 0 ? question->text : std::string("What would you like to wager?"));
-            runtime->node(runtime->find(1, "back")).set("text", std::string("Back"));
+            runtime->node(runtime->find(1, "back")).set("text", std::string(panelArt_.empty()?"Back":"Skip"));
             if (answer < 0) {
                 for (size_t i = 0; i < question->answers.size(); ++i)
                     runtime->node(runtime->find(1, "answer" + std::to_string(i)))

@@ -43,9 +43,12 @@ public final class OracleActivity extends Activity {
     private final java.util.Map<String,Integer> sounds=new java.util.HashMap<>();
     private android.media.SoundPool soundPool;
     private android.media.MediaPlayer music;
-    private boolean tutorialSeen;
+    private volatile boolean tutorialSeen,tutorialScheduled;
+    private int tutorialStage=0;
+    private volatile boolean musicEnabled=true,soundEnabled=true;
+    private static native boolean nativeIsReady();
     private static native void nativeRubyBalance(long amount);
-    private static native boolean nativeShowPanel(String title,String[] labels,int[] ids);
+    private static native boolean nativeShowPanel(String title,String[] labels,int[] ids,String art);
     private int shopPage,questionPage,resultPage,selectedCell;
     private String[][] listedQuestions;
     private String[] displayedResults;
@@ -56,7 +59,7 @@ public final class OracleActivity extends Activity {
     private static native long nativeRestorePopulation(int[] history);
     private volatile long population;
     private OracleDatabase database;
-    private boolean connected;
+    private volatile boolean connected;
     private String deviceId;
     private boolean connecting;
     private static native String[] nativeAuxRequest(int kind,String device,String[] fields);
@@ -164,6 +167,8 @@ public final class OracleActivity extends Activity {
         try {
             File root = new File(getFilesDir(), "data");
             extractAssets(root);
+            musicEnabled=getSharedPreferences("oracle",MODE_PRIVATE).getBoolean("music_enabled",true);
+            soundEnabled=getSharedPreferences("oracle",MODE_PRIVATE).getBoolean("sound_enabled",true);
             initAudio(root);
             tutorialSeen=getSharedPreferences("oracle",MODE_PRIVATE).getBoolean("tutorial_seen",false);
             new File(getFilesDir(), "save").mkdirs();
@@ -190,7 +195,13 @@ public final class OracleActivity extends Activity {
                 @Override public void onSurfaceChanged(GL10 gl, int w, int h) {
                     width = w; height = h;
                 }
-                @Override public void onDrawFrame(GL10 gl) { nativeDraw(width, height); }
+                @Override public void onDrawFrame(GL10 gl) {
+                    nativeDraw(width,height);
+                    if(connected&&!tutorialSeen&&!tutorialScheduled&&nativeIsReady()){
+                        tutorialScheduled=true;
+                        runOnUiThread(()->{if(!isFinishing()&&!isDestroyed())showTutorial(1);});
+                    }
+                }
             });
             surface.setRenderMode(GLSurfaceView.RENDERMODE_CONTINUOUSLY);
             setContentView(surface);
@@ -248,7 +259,7 @@ public final class OracleActivity extends Activity {
                                 panel("Tap an empty grass tile",new String[]{"Continue","Cancel placement"},new int[]{122,123});
                             }else showGameMenu();
                         }
-                        else if(result==-2){selectedQuestion=null;resolutionID=-1;}
+                        else if(result==-2){selectedQuestion=null;resolutionID=-1;if(tutorialStage>0)finishTutorial();}
                         else if(result>=100 && selectedQuestion==null)panelAction(result);
                         else if(result<=-11 && result>=-15 && selectedQuestion!=null && selectedAnswer>=0){
                             predict(Integer.parseInt(selectedQuestion[0]),selectedAnswer,-10-result);
@@ -276,8 +287,24 @@ public final class OracleActivity extends Activity {
     private void panel(String title,String[] labels,int[] ids){
         selectedQuestion=null;
         surface.queueEvent(()->{
-            if(!nativeShowPanel(title,labels,ids))notifyUser("Unable to open menu.");
+            if(!nativeShowPanel(title,labels,ids,null))notifyUser("Unable to open menu.");
         });
+    }
+    private void showTutorial(int stage){
+        tutorialStage=stage;
+        String text=stage==1?"Hello and welcome to I,Oracle, the game where you try to predict the future!":
+                    stage==2?"Tap a follower with a question mark to make a prediction.":
+                    "Great! Now we will have to wait to see if your prediction is correct. Tap on the other followers to answer more questions.";
+        String art=stage==1?"gfx/menus/title":stage==2?"gfx/menus/help_screen_01":"gfx/menus/help_screen_03";
+        selectedQuestion=null;
+        surface.queueEvent(()->{
+            if(!nativeShowPanel(text,new String[]{"Continue"},new int[]{128},art))
+                runOnUiThread(()->{finishTutorial();notifyUser(text);});
+        });
+    }
+    private void finishTutorial(){
+        tutorialStage=0;tutorialSeen=true;
+        getSharedPreferences("oracle",MODE_PRIVATE).edit().putBoolean("tutorial_seen",true).apply();
     }
     private void creditClaimRubies() throws IOException {
         android.content.SharedPreferences prefs=getSharedPreferences("oracle",MODE_PRIVATE);
@@ -336,11 +363,12 @@ public final class OracleActivity extends Activity {
             if(theme.isFile()){
                 music=new android.media.MediaPlayer();
                 music.setDataSource(theme.getAbsolutePath());music.setLooping(true);
-                music.setVolume(.65f,.65f);music.prepare();music.start();
+                music.setVolume(.65f,.65f);music.prepare();if(musicEnabled)music.start();
             }
         }catch(Exception e){android.util.Log.w("IOracle","Audio initialization",e);}
     }
     private void playSound(String name){
+        if(!soundEnabled)return;
         Integer sample=sounds.get(name);
         android.media.SoundPool pool=soundPool;
         if(pool!=null && sample!=null)try{pool.play(sample,1,1,1,0,1);}catch(IllegalStateException ignored){}
@@ -353,7 +381,22 @@ public final class OracleActivity extends Activity {
         if(action==100)showQuestions();
         else if(action==101)refreshAnswers();
         else if(action==102)connect();
-        else if(action==103)panel("Options",new String[]{"Weekly leaderboard","Monthly leaderboard","Claim rewards","Submit question"},new int[]{104,105,106,107});
+        else if(action==103)panel("Options",new String[]{"Leaderboards","Claim rewards","Submit question","Settings"},new int[]{129,106,107,130});
+        else if(action==129)panel("Leaderboards",new String[]{"Weekly leaderboard","Monthly leaderboard"},new int[]{104,105});
+        else if(action==130)panel("Settings",new String[]{"Music: "+(musicEnabled?"On":"Off"),"Sound: "+(soundEnabled?"On":"Off"),"Replay tutorial"},new int[]{131,132,133});
+        else if(action==131){
+            musicEnabled=!musicEnabled;
+            getSharedPreferences("oracle",MODE_PRIVATE).edit().putBoolean("music_enabled",musicEnabled).apply();
+            if(music!=null)try{if(musicEnabled)music.start();else music.pause();}catch(IllegalStateException ignored){}
+            panelAction(130);
+        }
+        else if(action==132){
+            soundEnabled=!soundEnabled;
+            getSharedPreferences("oracle",MODE_PRIVATE).edit().putBoolean("sound_enabled",soundEnabled).apply();
+            panelAction(130);
+        }
+        else if(action==133)showTutorial(1);
+        else if(action==128){if(tutorialStage==1)showTutorial(2);else finishTutorial();}
         else if(action==104)showAux(7,null);
         else if(action==105)showAux(30,null);
         else if(action==106)showAux(2,null);
@@ -553,7 +596,14 @@ public final class OracleActivity extends Activity {
                 playSound("bet"+wager);
                 population=nativeRestorePopulation(database.populationRows());
                 surface.queueEvent(()->nativeShowQuestion(0,-1));
-                runOnUiThread(()->selectedQuestion=null);
+                runOnUiThread(()->{
+                    selectedQuestion=null;
+                    android.content.SharedPreferences prefs=getSharedPreferences("oracle",MODE_PRIVATE);
+                    if(!prefs.getBoolean("tutorial_first_wager",false)){
+                        prefs.edit().putBoolean("tutorial_first_wager",true).apply();
+                        showTutorial(3);
+                    }
+                });
                 notifyUser("Prediction submitted — "+wager+" follower wager");
             }catch(Exception e){notifyUser("Prediction failed: "+e.getMessage());}
             finally{runOnUiThread(()->connecting=false);}
@@ -634,6 +684,6 @@ public final class OracleActivity extends Activity {
     }
     @Override protected void onResume() {
         super.onResume(); if (surface != null) surface.onResume();
-        if(music!=null)try{music.start();}catch(IllegalStateException ignored){}
+        if(musicEnabled&&music!=null)try{music.start();}catch(IllegalStateException ignored){}
     }
 }

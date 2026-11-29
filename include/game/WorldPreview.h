@@ -22,6 +22,7 @@ namespace game {
         void resolveAnimation(int id, bool correct);
         void resize(int surfaceWidth, int surfaceHeight);
         void zoom(float factor);
+        void setPanelArt(std::string art) { panelArt_=std::move(art); }
         void updateWorld(const std::set<std::pair<int, int>>& land,
                          const std::vector<PersistentData::PlantState>& plants);
         const sys::gfx::Image& frame(const Question* question = nullptr, int answer = -1,
@@ -67,6 +68,7 @@ namespace game {
         float time_ = 0;
         float viewScale_ = 1, viewX_ = 0, viewY_ = 0;
         std::filesystem::path root_;
+        std::string panelArt_;
         std::unique_ptr<sys::menu_redux::MenuRuntime> menu_;
         std::shared_ptr<sys::gfx::Image> menuImage_;
         int menuQuestion_ = -1, menuAction_ = -1, menuAnswer_ = -1, gambleLevel_ = 1;

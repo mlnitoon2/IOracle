@@ -220,6 +220,16 @@ int main(int argc, char** argv) {
         world.tick(.15f);
         world.frame(nullptr, -1, 6);
         std::cout << "Resolved follower picking and burst animation passed\n";
+        game::Question tutorial{-100,0,0,0,"Welcome to I, Oracle",{{128,"Continue"}}};
+        world.setPanelArt("gfx/menus/help_screen_01");
+        world.frame(&tutorial);
+        world.touch(320,795,0);
+        if(world.touch(320,795,1)!=128)return 28;
+        world.setPanelArt({});
+        world.frame();
+        for(const auto* name:{"audio/music/iOTheme1test.mp3","audio/sfx/correct.wav","audio/sfx/wrong.wav","audio/sfx/grow.wav"})
+            if(!std::filesystem::is_regular_file(root/name))return 29;
+        std::cout<<"Tutorial artwork and original audio assets verified\n";
         return 0;
     } catch (const std::exception& e) {
         std::cerr << e.what() << '\n';
