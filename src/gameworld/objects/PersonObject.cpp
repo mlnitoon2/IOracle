@@ -1,6 +1,7 @@
 #include "game/gameworld/objects/PersonObject.h"
 #include <stdexcept>
 #include <limits>
+#include <ctime>
 
 namespace game::objects {
     void PersonObject::setRelationshipStatus(RELATIONSHIP_STATUS status) {
@@ -33,6 +34,8 @@ namespace game::objects {
             mergeCount_ = 0;
             relationshipStatus_ = static_cast<RELATIONSHIP_STATUS>(0);
             setDenomSize(denomSize_);
+            movementTarget_=nullptr;
+            birthTime_=static_cast<int>(std::time(nullptr));
         }
     }
     void PersonObject::setQuestionMarkVisible(bool visible) { questionMark_ = visible; }

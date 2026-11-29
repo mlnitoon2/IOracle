@@ -3,6 +3,9 @@
 #include <cmath>
 #include <stdexcept>
 #include <utility>
+#include <array>
+#include <cstdlib>
+#include <ctime>
 
 namespace game::objects {
     void ObjectContainer::addPerson(PersonObject* person) {
@@ -80,7 +83,7 @@ namespace game::objects {
                     break;
                 if (person->category_ == static_cast<int>(category) && !person->markedForDelete_ &&
                     person->questionID_ == -1 && person->denomSize_ == denom &&
-                    static_cast<int>(person->relationshipStatus_) == 0) {
+                    !person->movementTarget_) {
                     removePerson(person.get());
                     count -= denom;
                 }
@@ -95,7 +98,7 @@ namespace game::objects {
             auto it = std::find_if(people_.begin(), people_.end(), [&](const auto& p) {
                 return p->category_ == static_cast<int>(category) && !p->markedForDelete_ &&
                        p->questionID_ == -1 && p->denomSize_ == denom &&
-                       static_cast<int>(p->relationshipStatus_) == 0;
+                       !p->movementTarget_;
             });
             if (it == people_.end())
                 continue;
@@ -127,16 +130,9 @@ namespace game::objects {
                 pending_.pop_back();
             }
         }
-        for (auto& person : people_) {
-            if (!person->markedForDelete_)
-                continue;
-            for (auto& other : people_) {
-                if (other->soulMate_ == person.get()) {
-                    other->setSoulMatePtr(nullptr);
-                    other->setRelationshipStatus(static_cast<RELATIONSHIP_STATUS>(0));
-                }
-            }
-        }
+        for(auto& person:people_)if(person->markedForDelete_)handleDivorce(person.get());
+        for(auto& person:people_)if(person->movementTarget_ && person->movementTarget_->markedForDelete_)
+            person->movementTarget_=nullptr;
         // Preserve original SuperVector swap-last removal.
         for (size_t i = 0; i < people_.size();) {
             if (people_[i]->markedForDelete_) {
@@ -146,6 +142,98 @@ namespace game::objects {
             } else
                 ++i;
         }
+        denomElapsed_+=delta;
+        if(denomElapsed_>5.f){denomElapsed_=0;HandleDenom();}
+    }
+    void ObjectContainer::handleCouple(PersonObject* first,PersonObject* second) {
+        if(!first || !second || first==second || first->markedForDelete_ || second->markedForDelete_)return;
+        first->setSoulMatePtr(second);
+        if(first->field1dc_==0)first->setRelationshipStatus(static_cast<RELATIONSHIP_STATUS>(1+std::rand()%4));
+        else first->setRelationshipStatus(static_cast<RELATIONSHIP_STATUS>(first->field1dc_));
+        first->setMovementState(static_cast<ENTITY_MOVEMENT_STATES>(3));
+        second->setSoulMatePtr(first);
+        second->setRelationshipStatus(first->getRelationshipStatus());
+        second->movementTarget_=first;
+    }
+    void ObjectContainer::handleDivorce(PersonObject* person) {
+        if(!person || !person->soulMate_)return;
+        auto* partner=person->soulMate_;
+        if(std::any_of(people_.begin(),people_.end(),[&](const auto& p){return p.get()==partner;})) {
+            partner->partnerName_.clear();
+            partner->setRelationshipStatus(static_cast<RELATIONSHIP_STATUS>(5));
+            partner->setSoulMatePtr(nullptr);
+            partner->movementTarget_=nullptr;
+        }
+        person->partnerName_.clear();
+        person->setRelationshipStatus(static_cast<RELATIONSHIP_STATUS>(5));
+        person->setSoulMatePtr(nullptr);
+        person->movementTarget_=nullptr;
+    }
+    void ObjectContainer::findSoulMate(PersonObject* person) {
+        if(!person || person->markedForDelete_ || person->questionID_!=-1 || person->denomSize_!=1 ||
+           person->field1dc_!=0 || person->movementTarget_ || person->soulMate_)return;
+        for(auto& candidate:people_)if(candidate.get()!=person && !candidate->markedForDelete_ &&
+            candidate->category_==person->category_ && candidate->denomSize_==1 &&
+            candidate->field1dc_==0 && !candidate->movementTarget_ && !candidate->soulMate_ &&
+            candidate->questionID_==-1) {
+            handleCouple(person,candidate.get());
+            return;
+        }
+    }
+    void ObjectContainer::refreshRelationships() {
+        for(auto& person:people_)findSoulMate(person.get());
+    }
+    void ObjectContainer::linkSoulMates() {
+        // Reconnect saved names only when both records identify each other.
+        for(auto& person:people_) {
+            if(person->soulMate_ || person->partnerName_.empty() || person->markedForDelete_)continue;
+            for(auto& other:people_)if(other.get()!=person.get() && !other->soulMate_ &&
+                !other->markedForDelete_ && other->name_==person->partnerName_ &&
+                other->partnerName_==person->name_) {
+                handleCouple(person.get(),other.get());break;
+            }
+        }
+    }
+    void ObjectContainer::HandleDenom() {
+        // Binary scans categories 0..5 and tiers 1,10,100, taking ten eligible
+        // people. Movement to the merge target is not implemented; finish
+        // the nine Merge calls synchronously, preserving population.
+        for(int category=0;category<6;++category)for(int denom:{1,10,100}) {
+            std::array<PersonObject*,10> group{};
+            size_t count=0;
+            for(auto& p:people_) {
+                if(!p->markedForDelete_ && p->category_==category && p->denomSize_==denom &&
+                   p->questionID_==-1 && !p->movementTarget_ && !p->soulMate_)group[count++]=p.get();
+                if(count==group.size())break;
+            }
+            if(count!=group.size())continue;
+            for(size_t i=1;i<group.size();++i){group[0]->Merge(denom);removePerson(group[i]);}
+        }
+    }
+    void ObjectContainer::halfSplit(PersonObject* person) {
+        if(!person || person->markedForDelete_ || person->denomSize_<=1)return;
+        const int denom=person->denomSize_;
+        int smaller=1;
+        while(smaller<=denom/100)smaller*=10;
+        if(denom%smaller)return;
+        const int count=denom/smaller;
+        if(count>10000)return;
+        // Original splits by powers of ten. Keep the portable total invariant.
+        for(int i=1;i<count;++i)addFollower(static_cast<CATEGORIES>(person->category_),smaller,
+                                           person->birthTime_,"","",0);
+        person->setDenomSize(smaller);
+    }
+    void ObjectContainer::spawnChildren() {
+        if(!std::isfinite(plantLove)||!std::isfinite(loveFactorDenom)||!std::isfinite(percentSpawnCap)||
+           plantLove<=0 || loveFactorDenom<=0 || percentSpawnCap<=0)return;
+        // Original derives a capped multiplier from plant love, then
+        // multiplies by person-vector count (not represented population).
+        // Plant tuning and exact cap units remain unverified; caller supplies
+        // already-normalized factors. No default invented tuning.
+        double factor=std::min(double(plantLove)/loveFactorDenom,double(percentSpawnCap));
+        int count=static_cast<int>(std::min(10000.0,factor*people_.size()));
+        for(int i=0;i<count;++i)addFollower(static_cast<CATEGORIES>(std::rand()%6),1,
+                                           static_cast<int>(std::time(nullptr)),"","",0);
     }
     std::int64_t ObjectContainer::population() const {
         std::int64_t total = 0;

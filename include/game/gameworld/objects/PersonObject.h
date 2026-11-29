@@ -37,6 +37,7 @@ namespace game::objects {
         RELATIONSHIP_STATUS relationshipStatus_ = static_cast<RELATIONSHIP_STATUS>(0);
         ENTITY_MOVEMENT_STATES movementState_ = static_cast<ENTITY_MOVEMENT_STATES>(0);
         PersonObject* soulMate_ = nullptr;
+        PersonObject* movementTarget_ = nullptr;
         std::string name_, partnerName_;
         int x_ = 0, y_ = 0, questionID_ = -1, category_ = 0, denomSize_ = 1, mergeCount_ = 0,
             birthTime_ = 0, field1dc_ = 0;
