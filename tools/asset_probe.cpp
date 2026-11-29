@@ -136,8 +136,8 @@ int main(int argc, char** argv) {
         bounce = originalLua.bounceTick(4001, .1f);
         if (!bounce || bounce->scale <= 0 || bounce->scale >= 1)
             return 170;
-        auto second = originalLua.bounceTick(4002, .1f);
-        if (!second || second->scale != 0 || !second->active)
+        auto secondBounce = originalLua.bounceTick(4002, .1f);
+        if (!secondBounce || secondBounce->scale != 0 || !secondBounce->active)
             return 171;
         if (!originalLua.bounceScale(4001, 250, 1.2))
             return 172;
