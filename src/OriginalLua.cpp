@@ -173,6 +173,7 @@ end
         std::string start, stop;
         std::map<int, std::string> editor;
         bool entityScriptsReady = false;
+        std::vector<std::pair<std::string,std::string>> navigation;
         size_t compiled = 0;
         std::vector<std::string> errors;
 
@@ -185,6 +186,11 @@ end
         {
 #ifdef HYDRA_HAS_LUA
             menu.load(sys::res::parseXML("<menu name='ioracle_game_bridge'/>"));
+            // The recovered editor exit explicitly pops the editor and pushes HUD.
+            // Capture navigation so the native host can apply the equivalent once.
+            menu.navigate=[this](const std::string& operation,const std::string& name){
+                navigation.emplace_back(operation,name);
+            };
             lua.run("game = {}; _ioracleSpawnCommand = 0;"
                     "function game:startSpawning() _ioracleSpawnCommand = 1 end;"
                     "function game:stopSpawning() _ioracleSpawnCommand = -1 end;"
@@ -251,9 +257,14 @@ end
             auto it = editor.find(mode);
             if (it == editor.end())
                 return std::nullopt;
+            navigation.clear();
             lua.run("_ioracleEditorCommand=-99");
             lua.run(it->second);
             auto value = lua.evaluate("_ioracleEditorCommand", menu.root());
+            if (mode==-1 && (navigation.size()!=2 || navigation[0].first!="popMenu" ||
+                            navigation[1]!=std::make_pair(std::string("pushMenu"),std::string("hud"))))
+                return std::nullopt;
+            if (mode!=-1 && !navigation.empty())return std::nullopt;
             if (value == mode)
                 return mode;
 #else
