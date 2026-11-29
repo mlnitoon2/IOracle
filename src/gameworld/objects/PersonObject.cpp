@@ -1,4 +1,6 @@
 #include "game/gameworld/objects/PersonObject.h"
+#include <stdexcept>
+#include <limits>
 
 namespace game::objects {
     void PersonObject::setRelationshipStatus(RELATIONSHIP_STATUS status) {
@@ -17,4 +19,21 @@ namespace game::objects {
         followerState_ = state;
         touchEnabled_ = true;
     }
+    void PersonObject::setCategory(int category) { category_=category; }
+    void PersonObject::setDenomSize(int size) {
+        if(size<=0)throw std::invalid_argument("Invalid follower denomination");
+        denomSize_=size;
+    }
+    void PersonObject::Merge(int amount) {
+        if(amount<=0 || amount>std::numeric_limits<int>::max()-denomSize_)
+            throw std::invalid_argument("Invalid merge amount");
+        denomSize_+=amount;
+        if(++mergeCount_==9) {
+            mergeCount_=0;
+            relationshipStatus_=static_cast<RELATIONSHIP_STATUS>(0);
+            setDenomSize(denomSize_);
+        }
+    }
+    void PersonObject::setQuestionMarkVisible(bool visible) { questionMark_=visible; }
+    void PersonObject::setExclamationMarkVisible(bool visible) { exclamationMark_=visible; }
 } // namespace game::objects

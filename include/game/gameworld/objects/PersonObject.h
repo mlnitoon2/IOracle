@@ -3,10 +3,19 @@
 namespace game::objects {
     // Values 1 and 4 are confirmed by GameWorldContext's counting methods.
     enum FOLLOWER_STATES : int { QUESTION_WAITING = 1, EXCLAMATION_WAITING = 4 };
+    enum CATEGORIES : int {};
     enum RELATIONSHIP_STATUS : int {};
     enum ENTITY_MOVEMENT_STATES : int {};
     class PersonObject {
+        friend class ObjectContainer;
       public:
+        PersonObject() = default;
+        PersonObject(int x,int y) : x_(x),y_(y) {}
+        void setCategory(int category);
+        void setDenomSize(int size);
+        void Merge(int amount);
+        void setQuestionMarkVisible(bool visible);
+        void setExclamationMarkVisible(bool visible);
         void setRelationshipStatus(RELATIONSHIP_STATUS status);
         RELATIONSHIP_STATUS getRelationshipStatus() const { return relationshipStatus_; }
         PersonObject* getSoulMatePtr();
@@ -24,6 +33,8 @@ namespace game::objects {
         ENTITY_MOVEMENT_STATES movementState_ = static_cast<ENTITY_MOVEMENT_STATES>(0);
         PersonObject* soulMate_ = nullptr;
         std::string name_, partnerName_;
+        int x_=0,y_=0,questionID_=-1,category_=0,denomSize_=1,mergeCount_=0,birthTime_=0;
+        bool markedForDelete_=false,questionMark_=false,exclamationMark_=false;
         bool relationshipDirty_ = false, touchEnabled_ = false;
     };
 } // namespace game::objects

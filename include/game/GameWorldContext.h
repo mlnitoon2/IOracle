@@ -1,6 +1,6 @@
 #pragma once
 #include <vector>
-#include "game/gameworld/objects/PersonObject.h"
+#include "game/gameworld/objects/ObjectContainer.h"
 #include "game/gameworld/tools/ToolBox.h"
 #include "game/PersistentData.h"
 
@@ -13,6 +13,7 @@ namespace game {
         PersistentData& persistentData() { return data_; }
         tools::ToolBox& toolBox() { return toolBox_; }
         void startSpawning();
+        objects::ObjectContainer& objects() { return objects_; }
         int questionWaiting();
         int exclamationWaiting();
         bool spawning() const { return spawning_; }
@@ -21,7 +22,7 @@ namespace game {
 
       private:
         bool spawning_ = false;
-        std::vector<objects::PersonObject> people_;
+        objects::ObjectContainer objects_;
         PersistentData data_;
         tools::ToolBox toolBox_;
         bool questionsAvailable_ = false;

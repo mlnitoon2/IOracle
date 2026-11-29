@@ -6,20 +6,20 @@ namespace game {
     void GameWorldContext::stopSpawning() { spawning_ = false; }
     void GameWorldContext::startSpawning() { spawning_ = true; }
     int GameWorldContext::questionWaiting() {
-        return static_cast<int>(std::count_if(people_.begin(), people_.end(), [](const auto& p) {
-            return p.getFollowerState() == objects::QUESTION_WAITING;
+        return static_cast<int>(std::count_if(objects_.people_.begin(), objects_.people_.end(), [](const auto& p) {
+            return p->getFollowerState() == objects::QUESTION_WAITING;
         }));
     }
     int GameWorldContext::exclamationWaiting() {
-        return static_cast<int>(std::count_if(people_.begin(), people_.end(), [](const auto& p) {
-            return p.getFollowerState() == objects::EXCLAMATION_WAITING;
+        return static_cast<int>(std::count_if(objects_.people_.begin(), objects_.people_.end(), [](const auto& p) {
+            return p->getFollowerState() == objects::EXCLAMATION_WAITING;
         }));
     }
     void GameWorldContext::setPersonStates(std::vector<int> states) {
-        people_.clear();
+        objects_.people_.clear();
+        objects_.pending_.clear();
         for (int state : states) {
-            people_.emplace_back();
-            people_.back().setFollowerState(static_cast<objects::FOLLOWER_STATES>(state));
+            objects_.addPerson()->setFollowerState(static_cast<objects::FOLLOWER_STATES>(state));
         }
     }
     void GameWorldContext::checkForNewQuestions() {
