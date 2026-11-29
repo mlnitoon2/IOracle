@@ -23,8 +23,7 @@ namespace game {
             return source;
         }
         std::string findCall(const std::string& source, const char* method) {
-            const std::regex pattern(std::string("game\\s*:\\s*") + method +
-                                     "\\s*\\(\\s*\\)");
+            const std::regex pattern(std::string("game\\s*:\\s*") + method + "\\s*\\(\\s*\\)");
             std::smatch match;
             return std::regex_search(source, match, pattern) ? match.str() : std::string{};
         }
@@ -41,7 +40,7 @@ namespace game {
             }
             return {};
         }
-    }
+    } // namespace
     struct OriginalLua::Impl {
         sys::menu_redux::MenuRuntime menu;
 #ifdef HYDRA_HAS_LUA
@@ -51,9 +50,11 @@ namespace game {
         size_t compiled = 0;
         std::vector<std::string> errors;
 
-        explicit Impl(const std::filesystem::path& root) : menu(root)
+        explicit Impl(const std::filesystem::path& root)
+            : menu(root)
 #ifdef HYDRA_HAS_LUA
-            , lua(menu)
+              ,
+              lua(menu)
 #endif
         {
 #ifdef HYDRA_HAS_LUA
@@ -62,7 +63,8 @@ namespace game {
                     "function game:startSpawning() _ioracleSpawnCommand = 1 end;"
                     "function game:stopSpawning() _ioracleSpawnCommand = -1 end");
             try {
-                start = findMenuCall(sys::res::loadXML(root / "menus/tutorial1.xml"), "startSpawning");
+                start =
+                    findMenuCall(sys::res::loadXML(root / "menus/tutorial1.xml"), "startSpawning");
                 if (start.empty())
                     errors.emplace_back("tutorial1.xml: startSpawning callback not found");
             } catch (const std::exception& e) {
@@ -120,4 +122,4 @@ namespace game {
     bool OriginalLua::tutorialStop() { return impl_->invoke(impl_->stop, -1); }
     size_t OriginalLua::compiledScripts() const { return impl_->compiled; }
     const std::vector<std::string>& OriginalLua::diagnostics() const { return impl_->errors; }
-}
+} // namespace game

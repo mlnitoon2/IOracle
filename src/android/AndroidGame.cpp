@@ -102,8 +102,10 @@ Java_com_bigbluebubble_ioracle_OracleActivity_nativeStart(JNIEnv* env, jclass, j
             try {
                 originalLua = std::make_unique<game::OriginalLua>(path);
                 for (const auto& message : originalLua->diagnostics())
-                    __android_log_print(ANDROID_LOG_WARN, "IOracle", "Original Lua: %s", message.c_str());
-                __android_log_print(ANDROID_LOG_INFO, "IOracle", "Original Lua: %zu scripts compiled",
+                    __android_log_print(ANDROID_LOG_WARN, "IOracle", "Original Lua: %s",
+                                        message.c_str());
+                __android_log_print(ANDROID_LOG_INFO, "IOracle",
+                                    "Original Lua: %zu scripts compiled",
                                     originalLua->compiledScripts());
             } catch (const std::exception& e) {
                 __android_log_print(ANDROID_LOG_WARN, "IOracle", "Original Lua: %s", e.what());

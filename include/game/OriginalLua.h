@@ -21,4 +21,4 @@ namespace game {
         struct Impl;
         std::unique_ptr<Impl> impl_;
     };
-}
+} // namespace game
