@@ -6,6 +6,8 @@ import sqlite3
 from pathlib import Path
 import zipfile
 import time
+import secrets
+import admin
 from urllib.parse import parse_qs, urlsplit
 import xml.etree.ElementTree as ET
 
@@ -41,6 +43,7 @@ class OracleServer(ThreadingHTTPServer):
     def __init__(self, address, database, store_path=None):
         self.database = database
         self.store_data = load_store(store_path)
+        self.admin_token = secrets.token_urlsafe(32)
         with self.db() as db:
             db.executescript("""
                 CREATE TABLE IF NOT EXISTS players(device TEXT PRIMARY KEY,name TEXT NOT NULL);
@@ -50,6 +53,7 @@ class OracleServer(ThreadingHTTPServer):
                 CREATE TABLE IF NOT EXISTS options(qid INTEGER,id INTEGER,text TEXT,PRIMARY KEY(qid,id));
                 CREATE TABLE IF NOT EXISTS answers(qid INTEGER PRIMARY KEY,answer INTEGER,activation INTEGER,source TEXT);
                 CREATE TABLE IF NOT EXISTS submissions(id INTEGER PRIMARY KEY,question TEXT,a1 TEXT,a2 TEXT,a3 TEXT,a4 TEXT);
+                CREATE TABLE IF NOT EXISTS settings(name TEXT PRIMARY KEY,value REAL NOT NULL);
             """)
         super().__init__(address, Handler)
 
@@ -93,6 +97,8 @@ class Handler(BaseHTTPRequestHandler):
     def dispatch(self, form):
         path = urlsplit(self.path).path
         endpoint = path.removeprefix("/iOracle/") if path.startswith("/iOracle/") else path.lstrip("/")
+        if path.rstrip("/") == "/admin":
+            return admin.dispatch(self,form)
         if endpoint == "store_def.bin":
             if self.command != "GET":
                 return self.send_error(405)
@@ -132,9 +138,9 @@ class Handler(BaseHTTPRequestHandler):
                             aid,activation,source=row
                             ET.SubElement(result,"answer",{"questionID":str(qid),"answerID":str(aid),"activationDate":str(activation),"source":source})
                 elif endpoint == "settings.php" and self.command == "GET":
-                    # Development values; original live configuration was not recovered.
-                    result=xml("s",[("d",{"d":k,"v":str(v)},None) for k,v in
-                        {"ShowAds":0,"QuestionCost":10,"PercentSpawnCap":100,"LoveFactorDenom":1}.items()])
+                    values=dict(admin.DEFAULT_SETTINGS)
+                    values.update(dict(db.execute("SELECT name,value FROM settings")))
+                    result=xml("s",[("d",{"d":k,"v":str(v)},None) for k,v in values.items()])
                 elif endpoint == "plantinfo.php" and self.command == "GET":
                     result=ET.Element("ps")  # no invented original plant tuning
                 elif endpoint == "postpredictions.php" and self.command == "POST":
@@ -182,6 +188,7 @@ def main():
     with OracleServer((a.host,a.port),a.db,a.store) as server:
         if a.demo: server.seed_demo()
         print(f"I, Oracle development server listening on {a.host}:{a.port}",flush=True)
+        print(f"Admin panel: http://127.0.0.1:{server.server_port}/admin",flush=True)
         server.serve_forever()
 
 if __name__=="__main__":
