@@ -24,6 +24,11 @@ namespace game {
                            int& position);
         // Portable reconstruction from existing prediction rows, not an original export.
         void restorePredictions(const std::vector<std::array<int, 4>>& rows);
+        // Portable save envelope until original binary serializer is recovered.
+        std::string savePopulation() const;
+        void loadPopulation(const std::string& snapshot);
+        bool reproduceIfDue();
+        std::int64_t nextBirth() const { return nextBirth_; }
         void checkForNewQuestions();
         bool outOfStuffToDo();
         PersistentData& persistentData() { return data_; }
@@ -50,6 +55,7 @@ namespace game {
         std::vector<std::pair<int, int>> activeQuestioners_;
         float questionSpawnElapsed_ = 0;
         bool historyLoaded_ = false;
+        std::int64_t nextBirth_=0;
         std::vector<std::array<int, 4>> predictionHistory_;
     };
 } // namespace game

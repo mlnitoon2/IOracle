@@ -148,7 +148,7 @@ namespace game::objects {
         person->setExclamationMarkVisible(false);
         for (int i = 0; i < count; ++i)
             pending_.push_back({category, person->x_, person->y_,
-                                std::uint32_t(question) * 2654435761u + std::uint32_t(i + 1)});
+                                std::uint32_t(question) * 2654435761u + std::uint32_t(i + 1),person->birthTime_});
     }
     void ObjectContainer::removePeople(CATEGORIES category, int count) {
         if (count < 0)
@@ -206,6 +206,7 @@ namespace game::objects {
                 auto* child = addPerson(next.x, next.y);
                 child->setCategory(static_cast<int>(next.category));
                 child->name_ = tools::ToolBox::getRandomName(next.nameSeed);
+                child->birthTime_=next.birth;
                 pending_.pop_back();
             }
         }
@@ -412,7 +413,8 @@ namespace game::objects {
                         "", 0);
         person->setDenomSize(smaller);
     }
-    void ObjectContainer::spawnChildren() {
+    void ObjectContainer::spawnChildren() { spawnChildren(2147483647); }
+    void ObjectContainer::spawnChildren(int capacity) {
         if (!std::isfinite(plantLove) || !std::isfinite(loveFactorDenom) ||
             !std::isfinite(percentSpawnCap) || plantLove <= 0 || loveFactorDenom <= 0 ||
             percentSpawnCap <= 0)
@@ -423,6 +425,7 @@ namespace game::objects {
         // already-normalized factors. No default invented tuning.
         double factor = std::min(double(plantLove) / loveFactorDenom, double(percentSpawnCap));
         int count = static_cast<int>(std::min(10000.0, factor * people_.size()));
+        count=static_cast<int>(std::min<std::int64_t>(count,std::max<std::int64_t>(0,std::int64_t(capacity)-population())));
         for (int i = 0; i < count; ++i)
             addFollower(static_cast<CATEGORIES>(std::rand() % 6), 1,
                         static_cast<int>(std::time(nullptr)), "", "", 0);

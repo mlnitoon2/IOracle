@@ -52,6 +52,7 @@ namespace game::objects {
         // Original spawnChildren depends on plant-derived love and server settings.
         // Portable context inputs; no reproduction until configured.
         void spawnChildren();
+        void spawnChildren(int capacity);
         float plantLove = 0, loveFactorDenom = 0, percentSpawnCap = 0;
         // Portable inspection adapters: represented population, not sprite count.
         std::int64_t population() const;
@@ -63,6 +64,7 @@ namespace game::objects {
             CATEGORIES category;
             int x, y;
             std::uint32_t nameSeed = 0;
+            int birth=0;
         };
         std::vector<std::unique_ptr<PersonObject>> people_;
         std::vector<std::unique_ptr<PlantObject>> plants_;

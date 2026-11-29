@@ -4,6 +4,10 @@
 #include <stdexcept>
 #include <set>
 #include <cmath>
+#include <map>
+#include <sstream>
+#include <iomanip>
+#include <limits>
 
 namespace game {
     void GameWorldContext::setQuestionCost(int cost) {
@@ -77,49 +81,131 @@ namespace game {
                 !seen.insert(row[0]).second)
                 throw std::invalid_argument("Invalid prediction history");
         }
-        // Refreshing identical SQL rows must not rebuild or despawn the world.
-        if (historyLoaded_ && rows == predictionHistory_)
-            return;
-        std::vector<std::unique_ptr<objects::PersonObject>> liveQuestioners;
-        for (auto& person : objects_.people_) {
-            if (person->getFollowerState() == objects::QUESTION_WAITING &&
-                !person->markedForDelete_ && !seen.count(person->questionID_) &&
-                std::any_of(activeQuestioners_.begin(), activeQuestioners_.end(),
-                            [&](auto q) { return q.first == person->questionID_; }))
-                liveQuestioners.push_back(std::move(person));
+        if(historyLoaded_ && rows==predictionHistory_)return;
+        // The local DB is the ledger of prediction events. Apply only new
+        // transitions, retaining existing people, relationships and children.
+        std::map<int,std::array<int,4>> old,current;
+        for(auto row:predictionHistory_)old.emplace(row[0],row);
+        for(auto row:rows)current.emplace(row[0],row);
+        for(const auto& [id,row]:old){
+            auto it=current.find(id);
+            if(it==current.end()||it->second[1]!=row[1]||it->second[2]!=row[2]||
+               ((row[3]==1||row[3]==-1)&&it->second[3]!=row[3])||
+               (row[3]==2&&it->second[3]==0))
+                throw std::invalid_argument("Inconsistent prediction history");
         }
         data_.setSelectedEntity(nullptr);
-        objects_.people_.clear();
-        objects_.pending_.clear();
-        objects_.spawnElapsed_ = 0;
-        objects_.denomElapsed_ = 0;
-        for (const auto& row : rows) {
-            int qid = row[0], wager = row[2], outcome = row[3];
-            auto category = static_cast<objects::CATEGORIES>(row[1]);
-            auto* questioner = objects_.addQuestionPerson(qid, objects::QUESTION_WAITING);
+        for(const auto& row:rows){
+            int qid=row[0],wager=row[2],outcome=row[3];
+            auto it=old.find(qid);
+            if(it!=old.end()&&it->second[3]==outcome)continue;
+            auto category=static_cast<objects::CATEGORIES>(row[1]);
+            auto* questioner=objects_.findPersonByQID(qid);
+            if(!questioner){
+                questioner=objects_.addQuestionPerson(qid,objects::QUESTION_WAITING);
+                if(historyLoaded_)questioner->birthTime_=static_cast<int>(std::min<std::int64_t>(INT32_MAX,toolBox_.getServerTime()));
+            }
             questioner->setCategory(row[1]);
-            if (outcome == 1) {
-                objects_.addPeople(qid, category, 2 * wager - 1);
-                for (int i = 0; i < 2 * wager - 1; ++i)
-                    objects_.tick(.26f);
-            } else if (outcome == -1) {
-                objects_.removePeople(category, wager - 1);
+            questioner->setQuestionMarkVisible(false);
+            questioner->setExclamationMarkVisible(false);
+            if(outcome==1){
+                objects_.addPeople(qid,category,2*wager-1);
+                for(int i=0;i<2*wager-1;++i)objects_.tick(.26f);
+            }else if(outcome==-1){
+                objects_.removePeople(category,wager-1);
                 objects_.removePerson(questioner);
                 objects_.tick(0);
-            } else if (outcome == 2) {
+            }else if(outcome==2){
                 questioner->setFollowerState(objects::EXCLAMATION_WAITING);
                 questioner->setExclamationMarkVisible(true);
-            } else {
-                // Original questioner.lua waits for an answer after the wager.
-                questioner->setFollowerState(static_cast<objects::FOLLOWER_STATES>(2));
-            }
+            }else questioner->setFollowerState(static_cast<objects::FOLLOWER_STATES>(2));
         }
         objects_.tick(0);
-        for (auto& person : liveQuestioners)
-            objects_.people_.push_back(std::move(person));
-        predictionHistory_ = rows;
-        historyLoaded_ = true;
+        predictionHistory_=rows;historyLoaded_=true;
         saveState();
+    }
+    std::string GameWorldContext::savePopulation() const {
+        if(!historyLoaded_)return {};
+        std::ostringstream out;
+        out<<"IORACLE_POPULATION_1 "<<nextBirth_<<' '<<predictionHistory_.size()<<'\n';
+        for(const auto& row:predictionHistory_)out<<row[0]<<' '<<row[1]<<' '<<row[2]<<' '<<row[3]<<'\n';
+        std::vector<const objects::PersonObject*> people;
+        for(const auto& p:objects_.people_)
+            if(!p->markedForDelete_&&p->followerState_!=objects::QUESTION_WAITING)people.push_back(p.get());
+        std::map<const objects::PersonObject*,int> indices;
+        for(size_t i=0;i<people.size();++i)indices.emplace(people[i],static_cast<int>(i));
+        out<<people.size()<<'\n';
+        for(const auto* p:people){
+            auto mate=indices.find(p->soulMate_);
+            out<<int(p->followerState_)<<' '<<p->questionID_<<' '<<p->category_<<' '<<p->denomSize_<<' '
+               <<p->birthTime_<<' '<<p->field1dc_<<' '<<p->x_<<' '<<p->y_<<' '<<int(p->placed_)<<' '
+               <<(mate==indices.end()?-1:mate->second)<<' '<<std::quoted(p->name_)<<' '<<std::quoted(p->partnerName_)<<'\n';
+        }
+        return out.str();
+    }
+    void GameWorldContext::loadPopulation(const std::string& snapshot) {
+        if(snapshot.size()>16*1024*1024)throw std::invalid_argument("Population save too large");
+        std::istringstream in(snapshot);
+        std::string magic;std::int64_t deadline;size_t count;
+        if(!(in>>magic>>deadline>>count)||magic!="IORACLE_POPULATION_1"||deadline<0||count>100000)
+            throw std::invalid_argument("Invalid population save header");
+        std::vector<std::array<int,4>> history;
+        std::map<int,std::array<int,4>> byID;
+        for(size_t i=0;i<count;++i){
+            std::array<int,4> row;
+            if(!(in>>row[0]>>row[1]>>row[2]>>row[3])||row[0]<0||row[2]<1||row[2]>5||row[3]<-1||row[3]>2||
+               !byID.emplace(row[0],row).second)throw std::invalid_argument("Invalid saved prediction");
+            history.push_back(row);
+        }
+        if(!(in>>count)||count>100000)throw std::invalid_argument("Invalid follower count");
+        objects::ObjectContainer next;
+        std::vector<int> mates;
+        std::set<int> waiting;
+        for(size_t i=0;i<count;++i){
+            int state,qid,category,denom,birth,relation,x,y,placed,mate;
+            std::string name,partner;
+            if(!(in>>state>>qid>>category>>denom>>birth>>relation>>x>>y>>placed>>mate>>std::quoted(name)>>std::quoted(partner))||
+               (state!=0&&state!=2&&state!=4)||category<0||category>5||(denom!=1&&denom!=10&&denom!=100&&denom!=1000)||
+               birth<0||relation<0||relation>5||x<0||x>=32||y<0||y>=32||(placed!=0&&placed!=1)||
+               mate<-1||mate>=static_cast<int>(count)||mate==static_cast<int>(i)||name.size()>255||partner.size()>255)
+                throw std::invalid_argument("Invalid saved follower");
+            if(state==0 ? qid!=-1 : (!byID.count(qid)||byID.at(qid)[1]!=category||
+               byID.at(qid)[3]!=(state==2?0:2)||!waiting.insert(qid).second))
+                throw std::invalid_argument("Invalid saved follower prediction");
+            auto* p=next.addFollower(static_cast<objects::CATEGORIES>(category),denom,birth,name,partner,relation);
+            p->questionID_=qid;p->setFollowerState(static_cast<objects::FOLLOWER_STATES>(state));
+            p->setExclamationMarkVisible(state==4);
+            p->x_=x;p->y_=y;p->px_=float(x);p->py_=float(y);p->placed_=bool(placed);
+            mates.push_back(mate);
+        }
+        in>>std::ws;if(!in.eof())throw std::invalid_argument("Trailing population data");
+        for(auto row:history)if((row[3]==0||row[3]==2)&&!waiting.count(row[0]))
+            throw std::invalid_argument("Missing saved questioner");
+        for(size_t i=0;i<mates.size();++i)if(mates[i]>=0){
+            size_t m=static_cast<size_t>(mates[i]);
+            if(mates[m]!=static_cast<int>(i)||next.people_[i]->questionID_!=-1||next.people_[m]->questionID_!=-1)
+                throw std::invalid_argument("Invalid saved relationship");
+            next.people_[i]->setSoulMatePtr(next.people_[m].get());
+            if(i>m)next.people_[i]->movementTarget_=next.people_[m].get();
+        }
+        data_.setSelectedEntity(nullptr);
+        objects_.people_=std::move(next.people_);objects_.pending_.clear();
+        predictionHistory_=std::move(history);historyLoaded_=true;nextBirth_=deadline;
+        saveState();
+    }
+    bool GameWorldContext::reproduceIfDue() {
+        if(!historyLoaded_||firstQuestionOnly_||!spawning_||
+           objects_.loveFactorDenom<=0||objects_.percentSpawnCap<=0)return false;
+        const auto now=toolBox_.getLocalTime();
+        if(now<=0)return false;
+        if(!nextBirth_){nextBirth_=now+86400;return true;}
+        if(now<nextBirth_)return false;
+        // Original ObjectContainer tick resets its wall-clock deadline
+        // to now+86400. No multiplied catch-up for missed days.
+        nextBirth_=now+86400;
+        objects_.spawnChildren(objects_.maxNumPeople(data_));
+        saveState();
+        return true;
     }
     bool GameWorldContext::addTemporaryPlant(int type, int x, int y) {
         return objects_.addPlant(
@@ -210,6 +296,7 @@ namespace game {
             if (questionWaiting() >= 12 || objects_.population() >= objects_.maxNumPeople(data_))
                 break;
             auto* p = objects_.addQuestionPerson(qid, objects::QUESTION_WAITING);
+            p->birthTime_=static_cast<int>(std::min<std::int64_t>(INT32_MAX,toolBox_.getServerTime()));
             p->setCategory(category);
             p->setQuestionMarkVisible(true);
             objects_.moveFollowers(0);
