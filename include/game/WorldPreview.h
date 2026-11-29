@@ -72,8 +72,8 @@ namespace game {
         std::unique_ptr<sys::menu_redux::MenuRuntime> hud_;
         std::shared_ptr<sys::gfx::Image> hudImage_;
         bool hudDirty_ = true;
-        bool modalDirty_=true,menuImageDirty_=false,frameChanged_=true;
-        int hudPressed_=-1;
+        bool modalDirty_ = true, menuImageDirty_ = false, frameChanged_ = true;
+        int hudPressed_ = -1;
         float time_ = 0;
         float viewScale_ = 1, viewX_ = 0, viewY_ = 0;
         std::filesystem::path root_;

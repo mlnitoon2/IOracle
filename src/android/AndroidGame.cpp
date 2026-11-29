@@ -151,31 +151,43 @@ extern "C" JNIEXPORT void JNICALL Java_com_bigbluebubble_ioracle_OracleActivity_
             }
             // Offline/empty catalog guide is visual only: no fake server
             // question, prediction, currency or persisted population.
-            if(followers.empty()){
+            if (followers.empty()) {
                 game::objects::PersonObject::Visual guide;
-                guide.x=2;guide.y=2;guide.state=1;guide.question=-999;guide.color={74,240,121};
-                for(auto xy:land)if(xy!=std::pair<int,int>{0,0}&&
-                    std::none_of(plants.begin(),plants.end(),[&](const auto& p){return p.x==xy.first&&p.y==xy.second;})){
-                    guide.x=xy.first;guide.y=xy.second;
-                    if(xy.first==2&&xy.second==2)break;
-                }
-                followers.push_back(guide);questionIDs.push_back(-999);
+                guide.x = 2;
+                guide.y = 2;
+                guide.state = 1;
+                guide.question = -999;
+                guide.color = {74, 240, 121};
+                for (auto xy : land)
+                    if (xy != std::pair<int, int>{0, 0} &&
+                        std::none_of(plants.begin(), plants.end(), [&](const auto& p) {
+                            return p.x == xy.first && p.y == xy.second;
+                        })) {
+                        guide.x = xy.first;
+                        guide.y = xy.second;
+                        if (xy.first == 2 && xy.second == 2)
+                            break;
+                    }
+                followers.push_back(guide);
+                questionIDs.push_back(-999);
             }
             world->updateWorld(land, plants);
             world->updateHUD(population, balance, questionIDs, resultIDs);
             world->updateFollowers(std::move(followers));
             world->resize(w, h);
             world->tick(dt);
-            const auto& image=world->frame(selectedQuestion ? &*selectedQuestion : nullptr,
-                                          selectedAnswer,followerSprites);
-            presenter.present(image,w,h,world->frameChanged());
+            const auto& image = world->frame(selectedQuestion ? &*selectedQuestion : nullptr,
+                                             selectedAnswer, followerSprites);
+            presenter.present(image, w, h, world->frameChanged());
         } else
             presenter.present(startup->frame(), w, h);
     } catch (const std::exception& e) {
         __android_log_print(ANDROID_LOG_ERROR, "IOracle", "Frame: %s", e.what());
         // Do not permanently kill the renderer for a single malformed panel.
-        selectedQuestion.reset();selectedAnswer=-1;
-        if(world)world->setPanelArt({});
+        selectedQuestion.reset();
+        selectedAnswer = -1;
+        if (world)
+            world->setPanelArt({});
     }
 }
 

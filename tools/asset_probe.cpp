@@ -287,22 +287,35 @@ int main(int argc, char** argv) {
         world.setPanelArt({});
         world.frame();
         std::cout << "Original nine-item illustrated plant store passed\n";
-        game::Question cached{-201,0,0,0,"Practice",{{140,"Continue"}}};
-        world.frame(&cached);world.frame(&cached);
-        if(world.frameChanged())return 37;
-        world.touch(320,360,3);world.frame(&cached);
-        if(world.frameChanged())return 38;
-        world.touch(320,360,0);world.frame(&cached);
-        if(!world.frameChanged())return 39;
-        if(world.touch(320,360,1)!=140)return 40;
+        game::Question cached{-201, 0, 0, 0, "Practice", {{140, "Continue"}}};
+        world.frame(&cached);
+        world.frame(&cached);
+        if (world.frameChanged())
+            return 37;
+        world.touch(320, 360, 3);
+        world.frame(&cached);
+        if (world.frameChanged())
+            return 38;
+        world.touch(320, 360, 0);
+        world.frame(&cached);
+        if (!world.frameChanged())
+            return 39;
+        if (world.touch(320, 360, 1) != 140)
+            return 40;
         world.frame();
         // A marker covering the HUD cannot steal a Store or Menu tap.
         game::objects::PersonObject::Visual guide;
-        guide.question=-999;guide.state=1;guide.x=2;guide.y=2;
-        world.updateHUD(0,0,{-999});world.updateFollowers({guide});
-        world.resize(640,960);world.frame();
-        if(world.touch(580,920,0,640,960)!=-1||world.touch(580,920,1,640,960)!=-3)return 41;
-        std::cout<<"Cached modal, move-event, practice marker and HUD priority tests passed\n";
+        guide.question = -999;
+        guide.state = 1;
+        guide.x = 2;
+        guide.y = 2;
+        world.updateHUD(0, 0, {-999});
+        world.updateFollowers({guide});
+        world.resize(640, 960);
+        world.frame();
+        if (world.touch(580, 920, 0, 640, 960) != -1 || world.touch(580, 920, 1, 640, 960) != -3)
+            return 41;
+        std::cout << "Cached modal, move-event, practice marker and HUD priority tests passed\n";
         return 0;
     } catch (const std::exception& e) {
         std::cerr << e.what() << '\n';
