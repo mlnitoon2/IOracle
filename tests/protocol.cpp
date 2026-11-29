@@ -36,5 +36,7 @@ int main() {
     active.tick(100, emit);
     if (ids != std::vector<int>{6, 5})
         return 7;
+    if(highScore("device",7).body!="udid=device&days=7" || highScore("device",30).output!="highscore30.xml" ||
+        rewards("device").body!="udid=device" || !rewards("device").isPost())return 12;
     return 0;
 }

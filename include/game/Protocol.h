@@ -18,6 +18,8 @@ namespace game {
         HttpRequest settings();
         HttpRequest plantInfo();
         HttpRequest storeDef();
+        HttpRequest highScore(const std::string& udid, int days);
+        HttpRequest rewards(const std::string& udid);
         HttpRequest prediction(int answer, int question, const std::string& udid, int survey);
         HttpRequest userQuestion(const std::string& question,
                                  const std::array<std::string, 4>& answers);

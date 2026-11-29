@@ -4,11 +4,11 @@ An unofficial reconstruction of Big Blue Bubble's I, Oracle, based on the surviv
 
 ## Current progress
 
-![Estimated reimplementation](https://img.shields.io/badge/reimplemented-28%25-blue)
+![Estimated reimplementation](https://img.shields.io/badge/reimplemented-31%25-blue)
 
-**Estimated game reconstruction: 28%.** Provisional estimate, not measured coverage. Pass 12 adds original denomination merging, splitting, relationship methods, plant-dependent reproduction foundation and a local prediction settlement preview. Android restores its partial population from immutable prediction history. Original save serialization, terrain, pathfinding and animation-driven settlement remain incomplete.
+**Estimated game reconstruction: 31%.** Provisional estimate, not measured coverage. Pass 13 implements every known server route, adds plant/settings and leaderboard decoding, original version metadata, aspect-ratio correction, and Android leaderboard/reward/submission adapters. Original plant balance, ranking policies, menu execution, world pathfinding and save serialization remain incomplete.
 
-`LOCALSERVER` defaults to ON: `http://192.168.1.207:9060/`. Run `python server/server.py` on your LAN host. [Server instructions](server/README.md).
+`LOCALSERVER` defaults to ON: `http://192.168.1.207:9060/`. Run `python server/server.py` on your LAN host (Windows: `server\\start.bat update` to pull and start without copying files). [Server instructions](server/README.md).
 
 [Download IOracle.apk](https://github.com/mlnitoon2/IOracle/raw/refs/heads/main/IOracle.apk) (published after a verified default build) · [Android build logs](https://github.com/mlnitoon2/IOracle/actions/workflows/android.yml)
 

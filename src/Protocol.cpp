@@ -1,4 +1,5 @@
 #include "game/Protocol.h"
+#include <stdexcept>
 
 namespace game::protocol {
     const char* baseURL() {
@@ -32,6 +33,13 @@ namespace game::protocol {
     }
     HttpRequest settings() { return {"settings.php", "", "settings.xml"}; }
     HttpRequest plantInfo() { return {"plantinfo.php", "", "plantinfo.xml"}; }
+    HttpRequest highScore(const std::string& udid,int days) {
+        if(days!=7 && days!=30)throw std::invalid_argument("Invalid leaderboard period");
+        return {"highscore.php","udid="+udid+"&days="+std::to_string(days),days==7?"highscore.xml":"highscore30.xml"};
+    }
+    HttpRequest rewards(const std::string& udid) {
+        return {"rewards.php","udid="+udid,"rewards.xml"};
+    }
     HttpRequest storeDef() { return {"store_def.bin", "", "store_def.bin"}; }
     HttpRequest prediction(int answer, int question, const std::string& udid, int survey) {
         return {"postpredictions.php",

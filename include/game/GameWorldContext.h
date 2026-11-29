@@ -1,6 +1,8 @@
 #pragma once
 #include <vector>
 #include <array>
+#include <string>
+#include <utility>
 #include "game/gameworld/objects/ObjectContainer.h"
 #include "game/gameworld/tools/ToolBox.h"
 #include "game/PersistentData.h"
@@ -10,6 +12,7 @@ namespace game {
       public:
         void stopSpawning();
         void saveState();
+        void readHighScore(const std::string& xml,std::vector<std::pair<std::string,int>>& scores,int& position);
         // Portable reconstruction from existing prediction rows, not an original export.
         void restorePredictions(const std::vector<std::array<int, 4>>& rows);
         void checkForNewQuestions();

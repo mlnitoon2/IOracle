@@ -1,4 +1,7 @@
 #include "game/XMLToSQL.h"
+#include "game/PersistentData.h"
+#include "game/ServerData.h"
+#include <set>
 #include "sys/res/Resources.h"
 #include <stdexcept>
 
@@ -59,5 +62,22 @@ namespace game {
                 result.push_back({intAttr(n, "questionID"), intAttr(n, "answerID"),
                                   number(n.attr("activationDate", "0")), n.attr("source")});
         return result;
+    }
+    void XMLToSQL::adjustPlantInfo(const std::string& xml,PersistentData& data) {
+        std::vector<PersistentData::PlantStoreInfo> next;
+        std::set<int> ids;
+        for(const auto& p:parsePlantInfo(xml)) {
+            if(p.i<0 || p.i>11 || !ids.insert(p.i).second || p.pop<0 || p.rr<0 || p.rt<0)
+                throw std::runtime_error("Invalid plant catalog");
+            next.push_back({p.i,0,p.pop,p.rr,p.rt,p.l,p.d});
+        }
+        data.replacePlantStoreInfo(std::move(next));
+    }
+    void XMLToSQL::adjustSettings(const std::string& xml,PersistentData& data) {
+        auto settings=parseSettings(xml);
+        if(auto it=settings.find("ShowAds");it!=settings.end()) {
+            if(it->second!=0 && it->second!=1)throw std::runtime_error("Invalid ShowAds");
+            data.setShowAds(static_cast<int>(it->second));
+        }
     }
 } // namespace game

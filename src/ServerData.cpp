@@ -1,4 +1,6 @@
 #include "game/ServerData.h"
+#include "game/GameWorldContext.h"
+#include <limits>
 #include "sys/res/Resources.h"
 #include <cmath>
 #include <stdexcept>
@@ -73,5 +75,24 @@ namespace game {
             if (c.name == "answer")
                 result.push_back({integer(c, "answerID"), integer(c, "count")});
         return result;
+    }
+    void GameWorldContext::readHighScore(const std::string& xml,
+                  std::vector<std::pair<std::string,int>>& scores,int& position) {
+        auto n=root(xml,"highscores");
+        std::vector<std::pair<std::string,int>> next;
+        int rank=0;
+        for(const auto& c:n.children) {
+            if(c.name=="highscore") {
+                int count=integer(c,"count");
+                if(count<0 || next.size()>=10)throw std::runtime_error("Invalid highscore entry");
+                next.emplace_back(c.attr("user"),count);
+            }else if(c.name=="user") {
+                int value=integer(c,"position");
+                if(value<0 || value==std::numeric_limits<int>::max())throw std::runtime_error("Invalid highscore position");
+                rank=value+1;
+            }
+        }
+        scores=std::move(next);
+        position=rank;
     }
 } // namespace game

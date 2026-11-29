@@ -2,6 +2,7 @@
 #include <algorithm>
 #include <utility>
 #include <stdexcept>
+#include <limits>
 
 void PersistentData::unload() {}
 void PersistentData::setSelectedEntity(game::objects::PersonObject* entity) {
@@ -32,3 +33,19 @@ PersistentData::FollowerState PersistentData::followerData(unsigned index) {
     return followers_.at(index);
 }
 void PersistentData::pushFollower(FollowerState state) { followers_.push_back(std::move(state)); }
+
+PersistentData::PlantStoreInfo PersistentData::getPlantStoreInfo(int id) {
+    for(const auto& item:plantStoreInfo_)if(item.i==id)return item;
+    return {};
+}
+void PersistentData::pushPlantStoreInfo(PlantStoreInfo info) { plantStoreInfo_.push_back(info); }
+void PersistentData::setRubies(int amount) {
+    rubies_=amount;
+    // Original sends MsgUpdateCurrency; portable UI reads the stored value.
+}
+void PersistentData::addRubies(int amount) {
+    auto total=static_cast<long long>(rubies_)+amount;
+    if(total<0 || total>std::numeric_limits<int>::max())throw std::out_of_range("Ruby balance");
+    setRubies(static_cast<int>(total));
+}
+void PersistentData::setShowAds(int value) { showAds_=value; }

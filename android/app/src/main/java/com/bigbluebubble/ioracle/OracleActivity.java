@@ -36,6 +36,39 @@ public final class OracleActivity extends Activity {
     private boolean connected;
     private String deviceId;
     private boolean connecting;
+    private static native String[] nativeAuxRequest(int kind,String device,String[] fields);
+    private static native String[][] nativeAuxReply(int kind,byte[] xml);
+    private volatile long rubies;
+    private final android.os.Handler pollHandler=new android.os.Handler(android.os.Looper.getMainLooper());
+    private volatile long nextSettings=0,nextFullPoll=0;
+    private final Runnable pollTask=new Runnable(){
+        @Override public void run(){
+            if(isFinishing()||isDestroyed())return;
+            long now=android.os.SystemClock.elapsedRealtime();
+            if(connected&&!connecting){
+                if(now>=nextFullPoll)connect();
+                else if(now>=nextSettings){
+                    connecting=true;
+                    new Thread(()->{
+                        try{aux(0,null);nextSettings=android.os.SystemClock.elapsedRealtime()+600000;}
+                        catch(Exception e){android.util.Log.w("IOracle","Settings poll failed",e);}
+                        finally{runOnUiThread(()->connecting=false);}
+                    },"OracleSettings").start();
+                }
+            }
+            pollHandler.postDelayed(this,30000);
+        }
+    };
+    private String[][] aux(int kind,String[] fields) throws IOException {
+        String[] request=nativeAuxRequest(kind,deviceId,fields);
+        if(request==null)throw new IOException("Invalid server request");
+        HttpTransport.Response response=HttpTransport.request(request[0],request[1],4*1024*1024);
+        if(response.status!=200)throw new IOException("Server HTTP "+response.status);
+        if(kind==3)return new String[0][];
+        String[][] rows=nativeAuxReply(kind,response.body);
+        if(rows==null)throw new IOException("Invalid server response");
+        return rows;
+    }
     private void connect() {
         if (connecting) return;
         connecting = true;
@@ -63,6 +96,20 @@ public final class OracleActivity extends Activity {
                     population=nativeRestorePopulation(database.populationRows());
                     status = "Connected — "+count+" active questions";
                     try {
+                        aux(0,null);
+                        aux(1,null);
+                        int[] ids=database.unanswered();
+                        if(ids.length>0){
+                            String[] requestAnswers=nativeAnswersRequest(ids);
+                            HttpTransport.Response answers=HttpTransport.request(requestAnswers[0],requestAnswers[1],4*1024*1024);
+                            if(answers.status==200){
+                                String[][] rows=nativeAnswerRows(answers.body);
+                                if(rows!=null)database.answers(rows);
+                            }
+                            population=nativeRestorePopulation(database.populationRows());
+                        }
+                    }catch(Exception ex){android.util.Log.w("IOracle","Initial settings, plants or answers",ex);}
+                    try {
                         String[] store = nativeStoreRequest();
                         HttpTransport.Response catalog = HttpTransport.request(store[0],store[1],4*1024*1024);
                         if (catalog.status != 200 || !nativeStoreReply(catalog.body))
@@ -79,6 +126,7 @@ public final class OracleActivity extends Activity {
             runOnUiThread(() -> {
                 connecting=false;
                 connected=result.startsWith("Connected —");
+                if(connected){long now=android.os.SystemClock.elapsedRealtime();nextSettings=now+600000;nextFullPoll=now+21600000;}
                 if (!isFinishing() && !isDestroyed())
                     android.widget.Toast.makeText(this,result,android.widget.Toast.LENGTH_LONG).show();
             });
@@ -88,6 +136,7 @@ public final class OracleActivity extends Activity {
     @Override public void onCreate(Bundle saved) {
         super.onCreate(saved);
         database=new OracleDatabase(getApplicationContext());
+        rubies=getSharedPreferences("oracle",MODE_PRIVATE).getLong("rubies",0);
         try {
             File root = new File(getFilesDir(), "data");
             extractAssets(root);
@@ -158,14 +207,79 @@ public final class OracleActivity extends Activity {
                 return true;
             });
             connect();
+            pollHandler.postDelayed(pollTask,30000);
         } catch (IOException ex) { showError(ex.toString()); }
     }
 
     private void showGameMenu() {
-        new android.app.AlertDialog.Builder(this).setTitle("I, Oracle — "+Math.max(0,population)+" followers")
-            .setItems(new String[]{"Active questions","My predictions","Refresh questions"},(d,i)->{
-                if(i==0)showQuestions();else if(i==1)refreshAnswers();else connect();
+        new android.app.AlertDialog.Builder(this).setTitle("I, Oracle — "+Math.max(0,population)+" followers · "+rubies+" rubies")
+            .setItems(new String[]{"Active questions","My predictions","Refresh questions","Weekly leaderboard","Monthly leaderboard","Claim rewards","Submit question"},(d,i)->{
+                if(i==0)showQuestions();else if(i==1)refreshAnswers();else if(i==2)connect();
+                else if(i==3||i==4)showAux(i==3?7:30,null);else if(i==5)showAux(2,null);else submitQuestion();
             }).show();
+    }
+    private void submitQuestion(){
+        android.widget.LinearLayout layout=new android.widget.LinearLayout(this);
+        layout.setOrientation(android.widget.LinearLayout.VERTICAL);layout.setPadding(24,0,24,0);
+        android.widget.EditText[] fields=new android.widget.EditText[5];
+        for(int i=0;i<5;++i){
+            fields[i]=new android.widget.EditText(this);
+            fields[i].setHint(i==0?"Question":"Answer "+i+(i>=3?" (optional)":""));
+            fields[i].setFilters(new android.text.InputFilter[]{new android.text.InputFilter.LengthFilter(255)});
+            layout.addView(fields[i]);
+        }
+        android.app.AlertDialog dialog=new android.app.AlertDialog.Builder(this).setTitle("Submit a question").setView(layout)
+            .setNegativeButton("Cancel",null).setPositiveButton("Submit",null).create();
+        dialog.setOnShowListener(v->dialog.getButton(android.app.AlertDialog.BUTTON_POSITIVE).setOnClickListener(button->{
+            String[] form=new String[5];
+            java.util.HashSet<String> choices=new java.util.HashSet<>();
+            try{
+                for(int i=0;i<5;++i){
+                    String value=fields[i].getText().toString().trim();
+                    if(i==0&&value.isEmpty()){fields[i].setError("Enter a question");return;}
+                    if(i>0&&!value.isEmpty()&&!choices.add(value)){fields[i].setError("Answers must be distinct");return;}
+                    form[i]=java.net.URLEncoder.encode(value,"UTF-8");
+                }
+            }catch(java.io.UnsupportedEncodingException impossible){throw new AssertionError(impossible);}
+            if(choices.size()<2){fields[2].setError("Enter at least two answers");return;}
+            dialog.dismiss();showAux(3,form);
+        }));
+        dialog.show();
+    }
+    private void showAux(int kind,String[] fields){
+        if(connecting)return;
+        connecting=true;
+        new Thread(()->{
+            try {
+                String[][] rows=aux(kind,fields);
+                java.util.ArrayList<String> lines=new java.util.ArrayList<>();
+                String title;
+                if(kind==2){
+                    long amount=0;
+                    for(String[] row:rows){amount=Math.addExact(amount,Long.parseLong(row[0]));lines.add("+"+row[0]+" rubies — "+row[1]);}
+                    if(amount>0){
+                        long updated=Math.addExact(rubies,amount);
+                        if(!getSharedPreferences("oracle",MODE_PRIVATE).edit().putLong("rubies",updated).commit())
+                            throw new IOException("Could not save ruby balance");
+                        rubies=updated;
+                    }
+                    title="Rewards";if(lines.isEmpty())lines.add("No pending rewards.");
+                }else if(kind==3){title="Question submitted";lines.add("Your question is awaiting admin review.");}
+                else{
+                    title=kind==7?"Weekly leaderboard":"Monthly leaderboard";
+                    if(rows.length>0){
+                        for(int i=1;i<rows.length;++i)lines.add(i+") "+rows[i][0]+" — "+rows[i][1]);
+                        lines.add("My position: "+rows[0][0]);
+                    }
+                }
+                final String heading=title;
+                runOnUiThread(()->{
+                    if(!isFinishing()&&!isDestroyed())new android.app.AlertDialog.Builder(this).setTitle(heading)
+                        .setItems(lines.toArray(new String[0]),null).setPositiveButton("OK",null).show();
+                });
+            }catch(Exception e){notifyUser("Request failed: "+e.getMessage());}
+            finally{runOnUiThread(()->connecting=false);}
+        },"OracleAux").start();
     }
     private void showQuestions() {
         String[][] rows=nativeQuestionRows();
@@ -286,6 +400,10 @@ public final class OracleActivity extends Activity {
         }
     }
 
+    @Override protected void onDestroy() {
+        pollHandler.removeCallbacks(pollTask);
+        super.onDestroy();
+    }
     @Override protected void onPause() {
         super.onPause(); if (surface != null) surface.onPause();
     }
