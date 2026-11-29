@@ -32,6 +32,8 @@ namespace game {
         std::uint64_t islandRevision() const { return islandRevision_; }
         bool frameChanged() const { return frameChanged_; }
         std::uint64_t frameRevision() const { return frameRevision_; }
+        void setLifelines(int state) { lifelineState_=state; }
+        void setSurveyChart(std::vector<std::pair<std::string,int>> bars) { chartBars_=std::move(bars);panelArt_="chart"; }
         void setPanelArt(std::string art) { panelArt_ = std::move(art); }
         void updateWorld(const std::set<std::pair<int, int>>& land,
                          const std::vector<PersistentData::PlantState>& plants);
@@ -98,6 +100,8 @@ namespace game {
         float viewScale_ = 1, viewX_ = 0, viewY_ = 0;
         std::filesystem::path root_;
         std::string panelArt_;
+        int lifelineState_=0;
+        std::vector<std::pair<std::string,int>> chartBars_;
         std::unique_ptr<sys::menu_redux::MenuRuntime> menu_;
         std::shared_ptr<sys::gfx::Image> menuImage_;
         int menuQuestion_ = -1, menuAction_ = -1, menuAnswer_ = -1, gambleLevel_ = 1;

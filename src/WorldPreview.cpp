@@ -365,6 +365,7 @@ namespace game {
         modalDirty_ = true;
         menuImageDirty_ = false;
         panelArt_.clear();
+        lifelineState_=0;chartBars_.clear();
     }
     void WorldPreview::zoom(float factor) {
         if (menu_)
@@ -775,6 +776,17 @@ namespace game {
                     ++slot;
                 }
                 panel("back", 830, 100, "boxes/textbox_blue.xml", true);
+            } else if(answer<0 && question->id<0 && panelArt_=="chart"){
+                panel("contents",50,175,"boxes/textbox_green.xml",false);
+                for(size_t i=0;i<chartBars_.size();++i){
+                    int y=250+int(i)*128;
+                    xml<<"<boxComponent name='chart_bg"<<i<<"' boxName='boxes/textbox_grey_oneline.xml' absoluteX='40' absoluteY='"<<y<<"' width='560' height='110' priority='20'/>";
+                    if(chartBars_[i].second>0)
+                        xml<<"<boxComponent name='chart_fill"<<i<<"' boxName='boxes/textbox_purple_oneline.xml' absoluteX='40' absoluteY='"<<y<<"' width='"<<std::max(30,560*chartBars_[i].second/1000)<<"' height='110' priority='19'/>";
+                    xml<<"<textComponent name='chart_label"<<i<<"' font='iOracle_font' alignment='1' size='0.8' autoScale='1' verticalCenter='1' absoluteX='70' absoluteY='"<<y+10<<"' width='500' height='90' priority='0'/>";
+                }
+                panel("answer0",780,75,"boxes/textbox_purple_oneline.xml",true);
+                panel("back",865,75,"boxes/textbox_blue.xml",true);
             } else if (answer < 0 && question->id < 0 && panelArt_ == "story") {
                 panel("contents", 100, 470, "boxes/textbox_green.xml", false);
                 xml << "<spriteComponent name='speechhook' "
@@ -803,7 +815,14 @@ namespace game {
                 for (size_t i = 0; i < question->answers.size(); ++i)
                     panel("answer" + std::to_string(i), 308 + int(i) * 126, 116,
                           "boxes/textbox_purple_oneline.xml", true);
-                panel("back", 830, 100, "boxes/textbox_blue.xml", true);
+                if(question->id>=0 && (question->type==0||lifelineState_==2)){
+                    auto small=[&](const char* name,int x,int width){
+                        xml<<"<boxComponent name='"<<name<<"_box' boxName='boxes/textbox_blue.xml' absoluteX='"<<x<<"' absoluteY='830' width='"<<width<<"' height='100' priority='20'/>"
+                           <<"<textComponent name='"<<name<<"' font='iOracle_font' alignment='1' size='0.7' autoScale='1' verticalCenter='1' absoluteX='"<<x+8<<"' absoluteY='840' width='"<<width-16<<"' height='80' priority='0'/>"
+                           <<"<touchComponent name='"<<name<<"_touch' absoluteX='"<<x<<"' absoluteY='830' width='"<<width<<"' height='100' priority='-10'><event name='onTouchUp'>select</event></touchComponent>";
+                    };
+                    small("masters",20,240);small("back",266,108);small("audience",380,240);
+                }else panel("back",830,100,"boxes/textbox_blue.xml",true);
 
             } else {
                 // Original wager.xml/template_gamblebutton.xml assets and default level.
@@ -843,6 +862,12 @@ namespace game {
                 .set("text",
                      std::string(panelArt_.empty() || storePanel || panelArt_ == "story" ? "Back"
                                                                                          : "Skip"));
+            if(panelArt_=="chart")for(size_t i=0;i<chartBars_.size();++i)
+                runtime->node(runtime->find(1,"chart_label"+std::to_string(i))).set("text",chartBars_[i].first);
+            if(auto master=runtime->find(1,"masters");master){
+                runtime->node(master).set("text",std::string(lifelineState_==2?"Remove Lowest 1":"Ask Masters"));
+                runtime->node(runtime->find(1,"audience")).set("text",std::string(lifelineState_==2?"Remove Lowest 2":"Ask Audience"));
+            }
             if (answer < 0) {
                 for (size_t i = 0; i < question->answers.size(); ++i)
                     runtime->node(runtime->find(1, "answer" + std::to_string(i)))
@@ -885,7 +910,9 @@ namespace game {
                 }
                 if (event != "onTouchUp")
                     return false;
-                if (name == "back_touch")
+                if (name == "masters_touch")menuAction_=-20;
+                else if(name=="audience_touch")menuAction_=-21;
+                else if (name == "back_touch")
                     menuAction_ = -2;
                 else
                     for (size_t i = 0; i < ids.size(); ++i)
