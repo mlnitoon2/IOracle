@@ -560,13 +560,18 @@ Java_com_bigbluebubble_ioracle_OracleActivity_nativeAuxRequest(JNIEnv* env, jcla
             return requestArray(env, game::protocol::highScore(id, kind));
         case 2:
             return requestArray(env, game::protocol::rewards(id));
-        case 40: case 41: case 42: {
-            if(!fields||env->GetArrayLength(fields)!=1)return nullptr;
-            auto value=static_cast<jstring>(env->GetObjectArrayElement(fields,0));
-            auto qid=std::stoi(fromJava(env,value));env->DeleteLocalRef(value);
-            if(qid<0)return nullptr;
-            return requestArray(env,kind==42?game::protocol::surveyResults(qid):
-                                game::protocol::questionResults(qid,kind==41));
+        case 40:
+        case 41:
+        case 42: {
+            if (!fields || env->GetArrayLength(fields) != 1)
+                return nullptr;
+            auto value = static_cast<jstring>(env->GetObjectArrayElement(fields, 0));
+            auto qid = std::stoi(fromJava(env, value));
+            env->DeleteLocalRef(value);
+            if (qid < 0)
+                return nullptr;
+            return requestArray(env, kind == 42 ? game::protocol::surveyResults(qid)
+                                                : game::protocol::questionResults(qid, kind == 41));
         }
         case 3: {
             if (!fields || env->GetArrayLength(fields) != 5)
@@ -630,16 +635,19 @@ Java_com_bigbluebubble_ioracle_OracleActivity_nativeAuxReply(JNIEnv* env, jclass
                 result.push_back({entry.first, std::to_string(entry.second)});
             break;
         }
-        case 40: case 41:
-            for(auto entry:game::parseLifeline(text)){
-                if(entry.answerID<0||entry.count<0)throw std::runtime_error("Invalid lifeline count");
-                result.push_back({std::to_string(entry.answerID),std::to_string(entry.count)});
+        case 40:
+        case 41:
+            for (auto entry : game::parseLifeline(text)) {
+                if (entry.answerID < 0 || entry.count < 0)
+                    throw std::runtime_error("Invalid lifeline count");
+                result.push_back({std::to_string(entry.answerID), std::to_string(entry.count)});
             }
             break;
         case 42:
-            for(auto [id,count]:game::parseSurvey(text)){
-                if(id<0||count<0)throw std::runtime_error("Invalid survey count");
-                result.push_back({std::to_string(id),std::to_string(count)});
+            for (auto [id, count] : game::parseSurvey(text)) {
+                if (id < 0 || count < 0)
+                    throw std::runtime_error("Invalid survey count");
+                result.push_back({std::to_string(id), std::to_string(count)});
             }
             break;
         case 2:
@@ -936,52 +944,81 @@ Java_com_bigbluebubble_ioracle_OracleActivity_nativeSetPlacement(JNIEnv*, jclass
 }
 
 extern "C" JNIEXPORT jint JNICALL
-Java_com_bigbluebubble_ioracle_OracleActivity_nativeLifelinePrice(JNIEnv*,jclass,jint id) {
+Java_com_bigbluebubble_ioracle_OracleActivity_nativeLifelinePrice(JNIEnv*, jclass, jint id) {
     std::lock_guard<std::mutex> lock(catalogMutex);
-    const auto* group=catalog.GetGroup("lifeline");
-    if(group&&id>=0&&id<4)
-        for(const auto& item:group->item)if(item.id==id&&item.price>=0)return item.price;
+    const auto* group = catalog.GetGroup("lifeline");
+    if (group && id >= 0 && id < 4)
+        for (const auto& item : group->item)
+            if (item.id == id && item.price >= 0)
+                return item.price;
     return -1;
 }
 extern "C" JNIEXPORT jboolean JNICALL
-Java_com_bigbluebubble_ioracle_OracleActivity_nativeShowHintQuestion(JNIEnv* env,jclass,jint qid,
-    jboolean survey,jobjectArray labels) {
-    if(!world||!labels)return JNI_FALSE;
+Java_com_bigbluebubble_ioracle_OracleActivity_nativeShowHintQuestion(JNIEnv* env, jclass, jint qid,
+                                                                     jboolean survey,
+                                                                     jobjectArray labels) {
+    if (!world || !labels)
+        return JNI_FALSE;
     std::lock_guard<std::mutex> lock(networkMutex);
-    try{
-        for(const auto& q:downloadedQuestions){
-            if(q.id!=qid||q.expires<=gameWorld.toolBox().getServerTime()||
-               q.answers.size()!=size_t(env->GetArrayLength(labels)))continue;
-            auto next=q;
-            if(survey)next.text="What will be the most popular answer?";
-            for(size_t i=0;i<next.answers.size();++i){
-                auto value=static_cast<jstring>(env->GetObjectArrayElement(labels,static_cast<jsize>(i)));
-                next.answers[i].text=fromJava(env,value);env->DeleteLocalRef(value);
+    try {
+        for (const auto& q : downloadedQuestions) {
+            if (q.id != qid || q.expires <= gameWorld.toolBox().getServerTime() ||
+                q.answers.size() != size_t(env->GetArrayLength(labels)))
+                continue;
+            auto next = q;
+            if (survey)
+                next.text = "What will be the most popular answer?";
+            for (size_t i = 0; i < next.answers.size(); ++i) {
+                auto value =
+                    static_cast<jstring>(env->GetObjectArrayElement(labels, static_cast<jsize>(i)));
+                next.answers[i].text = fromJava(env, value);
+                env->DeleteLocalRef(value);
             }
-            world->dismissPanel();world->setLifelines(survey?2:0);
-            world->frame(&next,-1);selectedQuestion=std::move(next);selectedAnswer=-1;
+            world->dismissPanel();
+            world->setLifelines(survey ? 2 : 0);
+            world->frame(&next, -1);
+            selectedQuestion = std::move(next);
+            selectedAnswer = -1;
             return JNI_TRUE;
         }
-    }catch(const std::exception& e){__android_log_print(ANDROID_LOG_WARN,"IOracle","Hint: %s",e.what());}
+    } catch (const std::exception& e) {
+        __android_log_print(ANDROID_LOG_WARN, "IOracle", "Hint: %s", e.what());
+    }
     return JNI_FALSE;
 }
 extern "C" JNIEXPORT jboolean JNICALL
-Java_com_bigbluebubble_ioracle_OracleActivity_nativeShowSurveyChart(JNIEnv* env,jclass,jstring title,jobjectArray labels,jintArray percents) {
-    if(!world||!labels||!percents)return JNI_FALSE;
-    try{
-        auto n=env->GetArrayLength(labels);
-        if(n<2||n>4||env->GetArrayLength(percents)!=n)return JNI_FALSE;
-        std::vector<jint> values(n);env->GetIntArrayRegion(percents,0,n,values.data());
-        game::Question q;q.id=--panelSerial;q.text=fromJava(env,title);
-        std::vector<std::pair<std::string,int>> bars;
-        for(int i=0;i<n;++i){
-            if(values[i]<0||values[i]>1000)return JNI_FALSE;
-            auto value=static_cast<jstring>(env->GetObjectArrayElement(labels,i));
-            bars.emplace_back(fromJava(env,value),values[i]);env->DeleteLocalRef(value);
+Java_com_bigbluebubble_ioracle_OracleActivity_nativeShowSurveyChart(JNIEnv* env, jclass,
+                                                                    jstring title,
+                                                                    jobjectArray labels,
+                                                                    jintArray percents) {
+    if (!world || !labels || !percents)
+        return JNI_FALSE;
+    try {
+        auto n = env->GetArrayLength(labels);
+        if (n < 2 || n > 4 || env->GetArrayLength(percents) != n)
+            return JNI_FALSE;
+        std::vector<jint> values(n);
+        env->GetIntArrayRegion(percents, 0, n, values.data());
+        game::Question q;
+        q.id = --panelSerial;
+        q.text = fromJava(env, title);
+        std::vector<std::pair<std::string, int>> bars;
+        for (int i = 0; i < n; ++i) {
+            if (values[i] < 0 || values[i] > 1000)
+                return JNI_FALSE;
+            auto value = static_cast<jstring>(env->GetObjectArrayElement(labels, i));
+            bars.emplace_back(fromJava(env, value), values[i]);
+            env->DeleteLocalRef(value);
         }
-        q.answers.push_back({145,"Continue"});
-        world->dismissPanel();world->setSurveyChart(std::move(bars));
-        world->frame(&q);selectedQuestion=std::move(q);selectedAnswer=-1;
+        q.answers.push_back({145, "Continue"});
+        world->dismissPanel();
+        world->setSurveyChart(std::move(bars));
+        world->frame(&q);
+        selectedQuestion = std::move(q);
+        selectedAnswer = -1;
         return JNI_TRUE;
-    }catch(const std::exception& e){__android_log_print(ANDROID_LOG_WARN,"IOracle","Survey chart: %s",e.what());return JNI_FALSE;}
+    } catch (const std::exception& e) {
+        __android_log_print(ANDROID_LOG_WARN, "IOracle", "Survey chart: %s", e.what());
+        return JNI_FALSE;
+    }
 }
