@@ -88,20 +88,23 @@ int main(int argc, char** argv) {
             return 7;
         game::WorldPreview world;
         world.load(root);
-        std::cout<<"Original plant animation definitions: "<<world.plantAnimationCount()
-                 <<"/12; multi-frame: "<<world.animatedPlantCount()<<'\n';
+        std::cout << "Original plant animation definitions: " << world.plantAnimationCount()
+                  << "/12; multi-frame: " << world.animatedPlantCount() << '\n';
         // Print only relevant source statements for the next compatibility pass.
-        for(const auto* name:{"questioner.lua","follower.lua","killFollower.lua","bounce.lua",
-                               "tutorial.lua","miracles.lua"}) {
-            std::ifstream script(root/"scripts"/name);
+        for (const auto* name : {"questioner.lua", "follower.lua", "killFollower.lua", "bounce.lua",
+                                 "tutorial.lua", "miracles.lua"}) {
+            std::ifstream script(root / "scripts" / name);
             std::string line;
-            std::cout<<"Lua binding inventory: "<<name<<'\n';
-            while(std::getline(script,line))
-                if(line.find("game")!=std::string::npos || line.find("function")!=std::string::npos ||
-                   line.find("Follower")!=std::string::npos || line.find("wager")!=std::string::npos ||
-                   line.find("Wager")!=std::string::npos || line.find("sendMessage")!=std::string::npos ||
-                   line.find("wait")!=std::string::npos)
-                    std::cout<<line<<'\n';
+            std::cout << "Lua binding inventory: " << name << '\n';
+            while (std::getline(script, line))
+                if (line.find("game") != std::string::npos ||
+                    line.find("function") != std::string::npos ||
+                    line.find("Follower") != std::string::npos ||
+                    line.find("wager") != std::string::npos ||
+                    line.find("Wager") != std::string::npos ||
+                    line.find("sendMessage") != std::string::npos ||
+                    line.find("wait") != std::string::npos)
+                    std::cout << line << '\n';
         }
         auto first = world.frame().pixels;
         world.tick(.3f);

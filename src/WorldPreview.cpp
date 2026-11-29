@@ -29,34 +29,40 @@ namespace game {
         manager.submit(std::move(sprite));
     }
     size_t WorldPreview::plantAnimationCount() const {
-        return std::count_if(plantAnimations_.begin(),plantAnimations_.end(),
-                             [](const auto& anim){return anim.has_value();});
+        return std::count_if(plantAnimations_.begin(), plantAnimations_.end(),
+                             [](const auto& anim) { return anim.has_value(); });
     }
     size_t WorldPreview::animatedPlantCount() const {
-        return std::count_if(plantAnimations_.begin(),plantAnimations_.end(),
-                             [](const auto& anim){return anim && anim->animation.frames.size()>1;});
+        return std::count_if(
+            plantAnimations_.begin(), plantAnimations_.end(),
+            [](const auto& anim) { return anim && anim->animation.frames.size() > 1; });
     }
-    bool WorldPreview::submitPlant(int type,float x,float y,float scale,float priority,
-                                   float seconds,unsigned char alpha) {
-        if(type<0||type>=12)return false;
-        if(const auto& entry=plantAnimations_[type]) {
-            if(const auto* frame=entry->animation.at(seconds)) {
-                const auto* cell=entry->atlas->sheet.findSpriteByName(frame->sprite);
-                if(cell) {
-                    entry->atlas->submit(graphics_,frame->sprite,
-                        viewX_+(x-(cell->ox+cell->w*.5f)*scale+frame->xOffset*scale)*viewScale_,
-                        viewY_+(y-(cell->oy+cell->h)*scale+frame->yOffset*scale)*viewScale_,
-                        scale*viewScale_,priority,frame->hFlip,frame->vFlip,alpha);
+    bool WorldPreview::submitPlant(int type, float x, float y, float scale, float priority,
+                                   float seconds, unsigned char alpha) {
+        if (type < 0 || type >= 12)
+            return false;
+        if (const auto& entry = plantAnimations_[type]) {
+            if (const auto* frame = entry->animation.at(seconds)) {
+                const auto* cell = entry->atlas->sheet.findSpriteByName(frame->sprite);
+                if (cell) {
+                    entry->atlas->submit(
+                        graphics_, frame->sprite,
+                        viewX_ + (x - (cell->ox + cell->w * .5f) * scale + frame->xOffset * scale) *
+                                     viewScale_,
+                        viewY_ + (y - (cell->oy + cell->h) * scale + frame->yOffset * scale) *
+                                     viewScale_,
+                        scale * viewScale_, priority, frame->hFlip, frame->vFlip, alpha);
                     return true;
                 }
             }
         }
-        const auto name="plant"+std::string(type+1<10?"0":"")+std::to_string(type+1);
-        if(const auto* cell=plants_.sheet.findSpriteByName(name)) {
-            plants_.submit(graphics_,name,
-                viewX_+(x-(cell->ox+cell->w*.5f)*scale)*viewScale_,
-                viewY_+(y-(cell->oy+cell->h)*scale)*viewScale_,
-                scale*viewScale_,priority,false,false,alpha);
+        const auto name =
+            "plant" + std::string(type + 1 < 10 ? "0" : "") + std::to_string(type + 1);
+        if (const auto* cell = plants_.sheet.findSpriteByName(name)) {
+            plants_.submit(graphics_, name,
+                           viewX_ + (x - (cell->ox + cell->w * .5f) * scale) * viewScale_,
+                           viewY_ + (y - (cell->oy + cell->h) * scale) * viewScale_,
+                           scale * viewScale_, priority, false, false, alpha);
             return true;
         }
         return false;
@@ -88,32 +94,39 @@ namespace game {
         plants_.load(root, "sprite_sheets/plants_0_13.xml");
         tree_.load(root, "sprite_sheets/plants.xml");
         buttons_.load(root, "sprite_sheets/buttons.xml");
-        plantAnimations_={};
+        plantAnimations_ = {};
         plantAnimationAtlases_.clear();
-        plantAnimationTime_=0;
-        for(int type=0;type<12;++type) {
+        plantAnimationTime_ = 0;
+        for (int type = 0; type < 12; ++type) {
             try {
-                auto anim=sys::res::LegacySpriteAnimation::load(
-                    root/"sprite_sheet_anim/Plants"/("plant"+std::to_string(type+1)+".xml"));
+                auto anim = sys::res::LegacySpriteAnimation::load(
+                    root / "sprite_sheet_anim/Plants" /
+                    ("plant" + std::to_string(type + 1) + ".xml"));
                 std::filesystem::path sheet(anim.sheetPath);
-                if(sheet.is_absolute())continue;
-                bool safe=true;
-                for(const auto& part:sheet)if(part=="..")safe=false;
-                if(!safe)continue;
-                const Atlas* atlas=&plants_;
-                if(sheet.generic_string()!="sprite_sheets/plants_0_13.xml") {
-                    auto key=sheet.generic_string();
-                    auto it=plantAnimationAtlases_.find(key);
-                    if(it==plantAnimationAtlases_.end()) {
-                        Atlas loaded;loaded.load(root,key.c_str());
-                        it=plantAnimationAtlases_.emplace(key,std::move(loaded)).first;
+                if (sheet.is_absolute())
+                    continue;
+                bool safe = true;
+                for (const auto& part : sheet)
+                    if (part == "..")
+                        safe = false;
+                if (!safe)
+                    continue;
+                const Atlas* atlas = &plants_;
+                if (sheet.generic_string() != "sprite_sheets/plants_0_13.xml") {
+                    auto key = sheet.generic_string();
+                    auto it = plantAnimationAtlases_.find(key);
+                    if (it == plantAnimationAtlases_.end()) {
+                        Atlas loaded;
+                        loaded.load(root, key.c_str());
+                        it = plantAnimationAtlases_.emplace(key, std::move(loaded)).first;
                     }
-                    atlas=&it->second;
+                    atlas = &it->second;
                 }
-                if(std::all_of(anim.frames.begin(),anim.frames.end(),[&](const auto& frame){
-                    return atlas->sheet.findSpriteByName(frame.sprite)!=nullptr;
-                }))plantAnimations_[type]=PlantAnimation{std::move(anim),atlas};
-            } catch(const std::exception&) {
+                if (std::all_of(anim.frames.begin(), anim.frames.end(), [&](const auto& frame) {
+                        return atlas->sheet.findSpriteByName(frame.sprite) != nullptr;
+                    }))
+                    plantAnimations_[type] = PlantAnimation{std::move(anim), atlas};
+            } catch (const std::exception&) {
                 // Missing original animation or sheet: keep the surviving static atlas.
             }
         }
@@ -476,7 +489,7 @@ namespace game {
         if (std::isfinite(seconds) && seconds > 0)
             time_ = std::fmod(time_ + seconds, 16.f);
         if (std::isfinite(seconds) && seconds > 0) {
-            plantAnimationTime_+=seconds;
+            plantAnimationTime_ += seconds;
             const auto before = camera_.position();
             camera_.tick(seconds);
             const auto after = camera_.position();
@@ -501,8 +514,8 @@ namespace game {
             float x = landX_ + (p.x - p.y) * 32 * landScale_ + 32 * landScale_;
             float y = landY_ + (p.x + p.y + p.footprint) * 16 * landScale_;
             float scale = .38f * landScale_;
-            submitPlant(p.type,x,y,scale,2.f+(p.x+p.y+p.footprint-1)*.1f,
-                        plantAnimationTime_+p.x*.17f+p.y*.31f);
+            submitPlant(p.type, x, y, scale, 2.f + (p.x + p.y + p.footprint - 1) * .1f,
+                        plantAnimationTime_ + p.x * .17f + p.y * .31f);
             if (p.rubyVisible)
                 buttons_.submit(graphics_, "rubies", viewX_ + (x - 8 * landScale_) * viewScale_,
                                 viewY_ + (y - 45 * landScale_) * viewScale_,
@@ -526,8 +539,8 @@ namespace game {
                         graphics_.submit(cursor);
                     }
             y += 16 * landScale_;
-            submitPlant(placementType_,x,y,.38f*landScale_,
-                        2.f+(col+row+1)*.1f,plantAnimationTime_,180);
+            submitPlant(placementType_, x, y, .38f * landScale_, 2.f + (col + row + 1) * .1f,
+                        plantAnimationTime_, 180);
         }
         if (editorMode_ >= 0 && gridBlack_) {
             std::set<std::pair<int, int>> cells = land_;
