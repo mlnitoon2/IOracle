@@ -415,17 +415,19 @@ int main(int argc, char** argv) {
             return 128;
         world.setEditor(1);
         world.frame();
-        bool editorHit=false;
-        for (int y=200;y<760 && !editorHit;y+=20)
-            for (int x=100;x<540 && !editorHit;x+=20) {
-                world.touch(float(x),float(y),0,640,960);
-                int cell=world.touch(float(x),float(y),1,640,960);
-                editorHit=cell<=-7000 && cell>=-8023;
+        bool editorHit = false;
+        for (int y = 200; y < 760 && !editorHit; y += 20)
+            for (int x = 100; x < 540 && !editorHit; x += 20) {
+                world.touch(float(x), float(y), 0, 640, 960);
+                int cell = world.touch(float(x), float(y), 1, 640, 960);
+                editorHit = cell <= -7000 && cell >= -8023;
             }
-        if (!editorHit) return 129;
+        if (!editorHit)
+            return 129;
         world.setEditor(0);
-        world.touch(320,480,0,640,960);
-        if (world.touch(320,480,1,640,960)!=-1) return 130;
+        world.touch(320, 480, 0, 640, 960);
+        if (world.touch(320, 480, 1, 640, 960) != -1)
+            return 130;
         world.setEditor(-1);
         world.frame();
         std::cout << "Editor asset, terrain picking and lock mode verified\n";
