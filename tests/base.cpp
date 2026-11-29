@@ -103,16 +103,19 @@ int main() {
     container.tick(0);
     if (container.findPersonByQID(43))
         return 22;
-    world.objects().addFollower(category,10,123,"Saved","Partner",0);
-    world.objects().addQuestionPerson(99,QUESTION_WAITING);
+    world.objects().addFollower(category, 10, 123, "Saved", "Partner", 0);
+    world.objects().addQuestionPerson(99, QUESTION_WAITING);
     world.saveState();
-    auto& data=world.persistentData();
-    if(data.numFollowers()!=2 || data.followerData(0).denomination!=10 ||
-       data.followerData(0).timestamp!=123 || data.followerData(0).name!="Saved" ||
-       data.followerData(1).questionID!=99)return 23;
+    auto& data = world.persistentData();
+    if (data.numFollowers() != 2 || data.followerData(0).denomination != 10 ||
+        data.followerData(0).timestamp != 123 || data.followerData(0).name != "Saved" ||
+        data.followerData(1).questionID != 99)
+        return 23;
     world.saveState();
-    if(data.numFollowers()!=2)return 24;
+    if (data.numFollowers() != 2)
+        return 24;
     data.clearFollowers();
-    if(data.numFollowers()!=0)return 25;
+    if (data.numFollowers() != 0)
+        return 25;
     return 0;
 }

@@ -28,5 +28,7 @@ void PersistentData::pushSurveyQuestion(int id) { surveyQuestions_.push_back(id)
 
 void PersistentData::clearFollowers() { followers_.clear(); }
 unsigned PersistentData::numFollowers() { return static_cast<unsigned>(followers_.size()); }
-PersistentData::FollowerState PersistentData::followerData(unsigned index) { return followers_.at(index); }
+PersistentData::FollowerState PersistentData::followerData(unsigned index) {
+    return followers_.at(index);
+}
 void PersistentData::pushFollower(FollowerState state) { followers_.push_back(std::move(state)); }

@@ -37,17 +37,18 @@ namespace game {
         // Follower portion of the original saveState; plants, terrain, and
         // original serialized save file remain to be reconstructed.
         data_.clearFollowers();
-        for(const auto& p:objects_.people_) {
-            if(p->markedForDelete_)continue;
+        for (const auto& p : objects_.people_) {
+            if (p->markedForDelete_)
+                continue;
             PersistentData::FollowerState state;
-            state.state=static_cast<int>(p->followerState_);
-            state.questionID=p->questionID_;
-            state.category=p->category_;
-            state.denomination=p->denomSize_;
-            state.timestamp=p->birthTime_;
-            state.field1dc=p->field1dc_;
-            state.name=p->name_;
-            state.partnerName=p->partnerName_;
+            state.state = static_cast<int>(p->followerState_);
+            state.questionID = p->questionID_;
+            state.category = p->category_;
+            state.denomination = p->denomSize_;
+            state.timestamp = p->birthTime_;
+            state.field1dc = p->field1dc_;
+            state.name = p->name_;
+            state.partnerName = p->partnerName_;
             data_.pushFollower(std::move(state));
         }
     }

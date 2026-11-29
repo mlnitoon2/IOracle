@@ -10,7 +10,7 @@ namespace game::objects {
 class PersistentData {
   public:
     struct FollowerState {
-        int state=0, questionID=0, category=0, denomination=0, timestamp=0, field1dc=0;
+        int state = 0, questionID = 0, category = 0, denomination = 0, timestamp = 0, field1dc = 0;
         std::string name, partnerName;
     };
     void clearFollowers();

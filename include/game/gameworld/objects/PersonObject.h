@@ -1,6 +1,8 @@
 #pragma once
 #include <string>
-namespace game { class GameWorldContext; }
+namespace game {
+    class GameWorldContext;
+}
 namespace game::objects {
     // Values 1 and 4 are confirmed by GameWorldContext's counting methods.
     enum FOLLOWER_STATES : int { QUESTION_WAITING = 1, EXCLAMATION_WAITING = 4 };
