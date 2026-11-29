@@ -7,6 +7,7 @@ from pathlib import Path
 import struct
 import time
 import secrets
+import threading
 import admin
 from urllib.parse import parse_qs, urlsplit
 import xml.etree.ElementTree as ET
@@ -121,8 +122,12 @@ class Handler(BaseHTTPRequestHandler):
     def dispatch(self, form):
         path = urlsplit(self.path).path
         endpoint = path.removeprefix("/iOracle/") if path.startswith("/iOracle/") else path.lstrip("/")
+        if self.server.mobile_admin_key:
+            if path.rstrip("/") == "/mobile-admin":
+                return admin.mobile_dispatch(self,form)
+            return self.send_error(404)
         if path.rstrip("/") == "/mobile-admin":
-            return admin.mobile_dispatch(self,form)
+            return self.send_error(403)
         if path.rstrip("/") == "/admin":
             return admin.dispatch(self,form)
         if endpoint == "store_def.bin":
@@ -245,13 +250,23 @@ def main():
     p.add_argument("--store",type=Path,help="Override store_def.bin with a locally supplied file")
     p.add_argument("--mobile-admin",action="store_true",help="Enable authenticated admin access over ADB localhost forwarding")
     a=p.parse_args()
-    with OracleServer((a.host,a.port),a.db,a.store,mobile_admin=a.mobile_admin) as server:
+    with OracleServer((a.host,a.port),a.db,a.store) as server:
         if a.demo: server.seed_demo()
         print(f"I, Oracle development server listening on {a.host}:{a.port}",flush=True)
         print(f"Admin panel: http://127.0.0.1:{server.server_port}/admin",flush=True)
-        if server.mobile_admin_key:
-            print("Mobile admin key (keep private): "+server.mobile_admin_key,flush=True)
-        server.serve_forever()
+        if a.mobile_admin:
+            # Forward only this dedicated listener, never the desktop admin.
+            with OracleServer(("127.0.0.1",9061),a.db,a.store,mobile_admin=True) as mobile:
+                thread=threading.Thread(target=mobile.serve_forever,daemon=True)
+                thread.start()
+                print("Mobile admin key (keep private): "+mobile.mobile_admin_key,flush=True)
+                try:
+                    server.serve_forever()
+                finally:
+                    mobile.shutdown()
+                    thread.join()
+        else:
+            server.serve_forever()
 
 if __name__=="__main__":
     main()

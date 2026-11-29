@@ -491,7 +491,7 @@ public final class OracleActivity extends Activity {
         key.setInputType(android.text.InputType.TYPE_CLASS_TEXT|android.text.InputType.TYPE_TEXT_VARIATION_PASSWORD);
         key.setHint("Mobile admin key");
         new android.app.AlertDialog.Builder(this).setTitle("Server administration")
-            .setMessage("Requires the local server's mobile admin key and ADB reverse on port 9060.")
+            .setMessage("Requires the local server's mobile admin key and ADB reverse on port 9061.")
             .setView(key).setNegativeButton("Cancel",null)
             .setPositiveButton("Open",(dialog,which)->{
                 String value=key.getText().toString().trim();
@@ -500,7 +500,7 @@ public final class OracleActivity extends Activity {
     }
 
     private void showAdminDashboard(String key){
-        final String url="http://127.0.0.1:9060/mobile-admin";
+        final String url="http://127.0.0.1:9061/mobile-admin";
         android.webkit.WebView page=new android.webkit.WebView(this);
         android.webkit.WebSettings settings=page.getSettings();
         settings.setJavaScriptEnabled(false);
@@ -511,7 +511,7 @@ public final class OracleActivity extends Activity {
         page.setWebViewClient(new android.webkit.WebViewClient(){
             private boolean allowed(android.net.Uri target){
                 return "http".equals(target.getScheme())&&"127.0.0.1".equals(target.getHost())&&
-                    target.getPort()==9060&&"/mobile-admin".equals(target.getPath());
+                    target.getPort()==9061&&"/mobile-admin".equals(target.getPath());
             }
             @Override public boolean shouldOverrideUrlLoading(android.webkit.WebView view,android.webkit.WebResourceRequest request){
                 return !allowed(request.getUrl());

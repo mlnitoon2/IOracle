@@ -27,10 +27,10 @@ python server.py --mobile-admin
 Connect your Android device over authorized USB debugging and run:
 
 ```cmd
-adb reverse tcp:9060 tcp:9060
+adb reverse tcp:9061 tcp:9061
 ```
 
-Enter the mobile admin key printed by the server into the game. The key changes on every server restart; it is not stored by the client. The dashboard uses a session cookie and the existing CSRF validation. It accepts requests only from localhost and cannot be reached directly over LAN. Use the default 9060 port, keep the key private, and enable USB debugging only for trusted devices. Close the admin dashboard to clear the mobile cookie. To disable access, restart the server without the flag and remove the forwarding with `adb reverse --remove tcp:9060`. The normal PC admin panel and gameplay endpoints are unchanged.
+Enter the mobile admin key printed by the server into the game. The key changes on every server restart; it is not stored by the client. The dashboard uses a session cookie and the existing CSRF validation. It accepts requests only from localhost and cannot be reached directly over LAN. The dedicated mobile listener uses port 9061 and does not serve the desktop admin or gameplay routes. Keep the key private, and enable USB debugging only for trusted devices. Close the admin dashboard to clear the mobile cookie. To disable access, restart the server without the flag and remove the forwarding with `adb reverse --remove tcp:9061`. The normal PC admin panel and gameplay endpoints are unchanged.
 
 For Android testing, create an active question, connect to the server and press Continue on the welcome screen. The first real questioner should sprout and display a question mark. Tap the questioner to predict. A fresh database with no active questions cannot produce a questioner; publish a question and refresh. Refresh questions after publishing, select an answer, submit a prediction, then resolve the question in the admin panel and select My predictions on the device. The Android database uses the original four table definitions. The original-asset question and wager panels are connected; the world, population replay and some menus remain testing adapters.
 

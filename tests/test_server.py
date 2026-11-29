@@ -52,6 +52,12 @@ class ServerTest(unittest.TestCase):
                         self.assertEqual(bad.exception.code,403)
                         if not enabled:
                             continue
+                        with self.assertRaises(HTTPError) as desktop:
+                            opener.open(url.replace("/mobile-admin","/admin"),timeout=5)
+                        self.assertEqual(desktop.exception.code,404)
+                        with self.assertRaises(HTTPError) as game:
+                            opener.open(url.replace("/mobile-admin","/activequestions.php"),timeout=5)
+                        self.assertEqual(game.exception.code,404)
                         with post(action="login",key=server.mobile_admin_key) as reply:
                             page=reply.read().decode()
                         self.assertIn('action="/mobile-admin"',page)

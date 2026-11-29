@@ -119,3 +119,5 @@ The packaged scripts/tutorial.lua and menus/tutorial1.xml contain the recovered 
 
 ## Pass 30 — local server administration
 The original editor menu references unrecovered setEditor/setEditorLock bindings and missing button artwork. Pass 30 deliberately does not invent those functions. It adds a separate development admin access entry under Settings, reusing the existing server dashboard through an Android WebView and explicit ADB localhost forwarding. The new /mobile-admin route is disabled unless the server is started with --mobile-admin, requires a randomly generated per-process key, a session cookie and existing CSRF token, and rejects non-local hosts. Original game protocol unchanged. This is not evidence of historical admin functionality and is not counted as reconstruction accuracy.
+
+Mobile administration runs on a dedicated localhost listener on port 9061, with no desktop admin or gameplay routes exposed by that listener. Forward only 9061 over ADB.
