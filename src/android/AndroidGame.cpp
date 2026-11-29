@@ -206,9 +206,13 @@ extern "C" JNIEXPORT jint JNICALL Java_com_bigbluebubble_ioracle_OracleActivity_
     JNIEnv* env, jclass, jboolean ok, jstring xml) {
     std::lock_guard<std::mutex> lock(networkMutex);
     preload.gotLogin(ok, fromJava(env, xml));
-    if (preload.state() == game::PreloadingContext::State::Ready && preload.serverTime() >= 0 &&
-        preload.serverTime() <= std::numeric_limits<int>::max())
+    if(preload.state()==game::PreloadingContext::State::Ready){
+        if(preload.serverTime()<=0 || preload.serverTime()>std::numeric_limits<int>::max()){
+            __android_log_print(ANDROID_LOG_WARN,"IOracle","Invalid server login timestamp");
+            return 0;
+        }
         gameWorld.toolBox().calibrateTime(static_cast<int>(preload.serverTime()));
+    }
     using State = game::PreloadingContext::State;
     return preload.state() == State::Ready ? 1 : preload.state() == State::UpdateRequired ? 2 : 0;
 }
@@ -793,5 +797,5 @@ extern "C" JNIEXPORT void JNICALL Java_com_bigbluebubble_ioracle_OracleActivity_
 }
 extern "C" JNIEXPORT jboolean JNICALL
 Java_com_bigbluebubble_ioracle_OracleActivity_nativeFirstQuestionVisible(JNIEnv*, jclass) {
-    return world && world->firstQuestionVisible() ? JNI_TRUE : JNI_FALSE;
+    return world && !selectedQuestion && world->firstQuestionVisible() ? JNI_TRUE : JNI_FALSE;
 }
