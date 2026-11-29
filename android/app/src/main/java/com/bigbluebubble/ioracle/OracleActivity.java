@@ -50,6 +50,7 @@ public final class OracleActivity extends Activity {
     private static native void nativeRubyBalance(long amount);
     private static native boolean nativeShowPanel(String title,String[] labels,int[] ids,String art);
     private int shopPage,questionPage,resultPage,selectedCell;
+    private int selectedPlant=-1;
     private String[][] listedQuestions;
     private String[] displayedResults;
     private String resultTitle;
@@ -410,6 +411,15 @@ public final class OracleActivity extends Activity {
         else if(action==106)showAux(2,null);
         else if(action==107)submitQuestion();
         else if(action==120){shopPage++;showPlantPage();}
+        else if(action==134 && selectedPlant>=0 && shopRows!=null){
+            for(String[] row:shopRows)if(Integer.parseInt(row[0])==selectedPlant){
+                int price=Integer.parseInt(row[1]);
+                if(rubies<price){notifyUser("Not enough rubies.");showPlantPage();return;}
+                plantToPlace=selectedPlant;plantPrice=price;selectedPlant=-1;
+                notifyUser("Tap an empty grass tile to place your plant.");return;
+            }
+        }
+        else if(action==135){selectedPlant=-1;showPlantPage();}
         else if(action==121 && plantToPlace>=0){int type=plantToPlace;plantToPlace=-1;plantAction(type,selectedCell/32,selectedCell%32);}
         else if(action==122){notifyUser("Tap an empty grass tile.");}
         else if(action==123){plantToPlace=-1;}
@@ -423,10 +433,10 @@ public final class OracleActivity extends Activity {
         }
         else if(action>=200 && action<212 && shopRows!=null){
             for(String[] row:shopRows)if(Integer.parseInt(row[0])==action-200){
-                int price=Integer.parseInt(row[1]);
-                if(rubies<price){notifyUser("Not enough rubies.");showPlantPage();return;}
-                plantToPlace=action-200;plantPrice=price;
-                notifyUser("Tap an empty grass tile to place your plant.");return;
+                selectedPlant=action-200;
+                panel("Plant "+(selectedPlant+1)+"\nPrice: "+row[1]+" rubies\nCapacity: +"+row[2]+"\nGenerates "+row[3]+" rubies every "+row[4]+"s\nLove: "+row[5],
+                    new String[]{"Place plant","Back to store"},new int[]{134,135});
+                return;
             }
         }
     }
@@ -437,18 +447,23 @@ public final class OracleActivity extends Activity {
         showPlantPage();
     }
     private void showPlantPage(){
-        int pages=(shopRows.length+2)/3;
+        int pages=(shopRows.length+8)/9;
         shopPage%=pages;
         java.util.ArrayList<String> labels=new java.util.ArrayList<>();
         java.util.ArrayList<Integer> ids=new java.util.ArrayList<>();
-        for(int i=shopPage*3;i<Math.min(shopRows.length,shopPage*3+3);++i){
+        for(int i=shopPage*9;i<Math.min(shopRows.length,shopPage*9+9);++i){
             String[] row=shopRows[i];
-            labels.add("Plant "+(Integer.parseInt(row[0])+1)+" — "+row[1]+" rubies");
+            labels.add(row[1]);
             ids.add(200+Integer.parseInt(row[0]));
         }
         if(pages>1){labels.add("Next page");ids.add(120);}
         int[] codes=new int[ids.size()];for(int i=0;i<codes.length;++i)codes[i]=ids.get(i);
-        panel("Store · "+rubies+" rubies ("+(shopPage+1)+"/"+pages+")",labels.toArray(new String[0]),codes);
+        selectedQuestion=null;
+        String title="STORE ("+(shopPage+1)+"/"+pages+")";
+        String[] names=labels.toArray(new String[0]);
+        surface.queueEvent(()->{
+            if(!nativeShowPanel(title,names,codes,"store"))notifyUser("Unable to open store.");
+        });
     }
     private void plantAction(int type,int x,int y){
         if(connecting || !plantSaveReady)return;

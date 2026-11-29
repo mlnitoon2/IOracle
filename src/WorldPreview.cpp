@@ -545,7 +545,8 @@ namespace game {
         if (!menuImage_ || menuQuestion_ != question->id || menuAnswer_ != answer) {
             // Adapt the recovered question.xml / template_question_archive
             // layout to the existing portable runtime. Full Lua is not yet bound.
-            if (question->answers.empty() || question->answers.size() > 4)
+            const bool storePanel=answer<0&&question->id<0&&panelArt_=="store";
+            if (question->answers.empty() || question->answers.size() > (storePanel?10:4))
                 throw std::runtime_error("Unsupported question answer count");
             std::ostringstream xml;
             xml << "<menu name='" << (answer < 0 ? "question" : "wager") << "'>";
@@ -566,7 +567,30 @@ namespace game {
                            "params='component, "
                            "element'>select</event></touchComponent>";
             };
-            if (answer < 0 && question->id < 0 && !panelArt_.empty()) {
+            if(storePanel){
+                xml<<"<boxComponent name='storeOuter' boxName='boxes/textbox_blue.xml' absoluteX='60' absoluteY='112' width='520' height='698' priority='25'/>"
+                   <<"<boxComponent name='storeInner' boxName='boxes/textbox_grey.xml' absoluteX='100' absoluteY='227' width='440' height='510' priority='24'/>"
+                   <<"<textComponent name='contents' font='title_berlin' alignment='1' size='0.85' autoScale='1' verticalCenter='1' absoluteX='100' absoluteY='138' width='440' height='84' priority='0'/>";
+                int slot=0;
+                for(size_t i=0;i<question->answers.size();++i){
+                    const auto& entry=question->answers[i];
+                    const auto name="answer"+std::to_string(i);
+                    if(entry.id==120){
+                        panel(name,752,56,"boxes/textbox_purple_oneline.xml",true);
+                        continue;
+                    }
+                    if(entry.id<200||entry.id>=212)throw std::runtime_error("Invalid plant item");
+                    int x=129+(slot%3)*130,y=242+(slot/3)*160;
+                    int plant=entry.id-199;
+                    xml<<"<spriteSheetComponent name='"<<name<<"_plant' sheetName='sprite_sheets/button_plants.xml' spriteName='button_plant"<<(plant<10?"0":"")<<plant
+                       <<"' absoluteX='"<<x<<"' absoluteY='"<<y<<"' width='122' height='152' priority='10'/>"
+                       <<"<spriteSheetComponent name='"<<name<<"_ruby' sheetName='sprite_sheets/buttons.xml' spriteName='rubies' absoluteX='"<<x+14<<"' absoluteY='"<<y+118<<"' width='23' height='25' priority='0'/>"
+                       <<"<textComponent name='"<<name<<"' font='iOracle_font' alignment='1' size='0.75' autoScale='1' verticalCenter='1' absoluteX='"<<x+38<<"' absoluteY='"<<y+114<<"' width='80' height='33' priority='0'/>"
+                       <<"<touchComponent name='"<<name<<"_touch' absoluteX='"<<x<<"' absoluteY='"<<y<<"' width='122' height='152' priority='-10'><event name='onTouchDown'>press</event><event name='onTouchRelease'>release</event><event name='onTouchUp'>select</event></touchComponent>";
+                    ++slot;
+                }
+                panel("back",830,100,"boxes/textbox_blue.xml",true);
+            } else if (answer < 0 && question->id < 0 && !panelArt_.empty()) {
                 const bool title = panelArt_ == "gfx/menus/title";
                 panel("contents", 60, 170, "boxes/textbox_green.xml", false);
                 const int height = title ? 207 : 530, width = title ? 560 : 501;
@@ -624,7 +648,7 @@ namespace game {
                 .set("text",
                      answer < 0 ? question->text : std::string("What would you like to wager?"));
             runtime->node(runtime->find(1, "back"))
-                .set("text", std::string(panelArt_.empty() ? "Back" : "Skip"));
+                .set("text", std::string(panelArt_.empty() || storePanel ? "Back" : "Skip"));
             if (answer < 0) {
                 for (size_t i = 0; i < question->answers.size(); ++i)
                     runtime->node(runtime->find(1, "answer" + std::to_string(i)))

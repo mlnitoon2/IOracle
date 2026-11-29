@@ -677,7 +677,8 @@ extern "C" JNIEXPORT jboolean JNICALL Java_com_bigbluebubble_ioracle_OracleActiv
         return JNI_FALSE;
     try {
         const auto count = env->GetArrayLength(ids);
-        if (count < 1 || count > 4 || env->GetArrayLength(labels) != count)
+        const auto requestedArt=fromJava(env,art);
+        if (count < 1 || count > (requestedArt=="store"?10:4) || env->GetArrayLength(labels) != count)
             return JNI_FALSE;
         std::vector<jint> values(count);
         env->GetIntArrayRegion(ids, 0, count, values.data());
@@ -693,7 +694,7 @@ extern "C" JNIEXPORT jboolean JNICALL Java_com_bigbluebubble_ioracle_OracleActiv
             return JNI_FALSE;
         auto artwork = fromJava(env, art);
         if (artwork != "gfx/menus/title" && artwork != "gfx/menus/help_screen_01" &&
-            artwork != "gfx/menus/help_screen_03")
+            artwork != "gfx/menus/help_screen_03" && artwork!="store")
             artwork.clear();
         world->setPanelArt(std::move(artwork));
         world->frame(&panel);
