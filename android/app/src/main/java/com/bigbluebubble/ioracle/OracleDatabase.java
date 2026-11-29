@@ -35,11 +35,12 @@ final class OracleDatabase extends SQLiteOpenHelper {
             db.setTransactionSuccessful();
         }finally{db.endTransaction();}
     }
-    void predict(int question,int answer,int survey) {
+    void predict(int question,int answer,int survey,int wager) {
+        if(wager<1 || wager>5)throw new IllegalArgumentException("Invalid wager");
         ContentValues p=new ContentValues();
         p.put("QuestionID",question);p.put("AnswerID",answer);p.put("Survey",survey);
-        p.put("DateAnswered",System.currentTimeMillis()/1000L);p.put("Wager",0);
-        getWritableDatabase().insertWithOnConflict("Predictions",null,p,SQLiteDatabase.CONFLICT_REPLACE);
+        p.put("DateAnswered",System.currentTimeMillis()/1000L);p.put("Wager",wager);
+        getWritableDatabase().insertWithOnConflict("Predictions",null,p,SQLiteDatabase.CONFLICT_IGNORE);
     }
     Integer prediction(int question) {
         try(Cursor c=getReadableDatabase().rawQuery("SELECT AnswerID FROM Predictions WHERE QuestionID=? AND Survey=0",new String[]{String.valueOf(question)})){
@@ -68,9 +69,9 @@ final class OracleDatabase extends SQLiteOpenHelper {
     }
     String[] results() {
         ArrayList<String> rows=new ArrayList<>();
-        String sql="SELECT Q.Question,P.AnswerID,K.AnswerID,A.Answer,B.Answer FROM Predictions P JOIN Questions Q ON Q.QuestionID=P.QuestionID LEFT JOIN AnswerKey K ON K.QuestionID=P.QuestionID LEFT JOIN Answers A ON A.QuestionID=P.QuestionID AND A.AnswerID=P.AnswerID LEFT JOIN Answers B ON B.QuestionID=P.QuestionID AND B.AnswerID=K.AnswerID WHERE P.Survey=0 ORDER BY P.DateAnswered DESC";
+        String sql="SELECT Q.Question,P.AnswerID,K.AnswerID,A.Answer,B.Answer,P.Wager FROM Predictions P JOIN Questions Q ON Q.QuestionID=P.QuestionID LEFT JOIN AnswerKey K ON K.QuestionID=P.QuestionID LEFT JOIN Answers A ON A.QuestionID=P.QuestionID AND A.AnswerID=P.AnswerID LEFT JOIN Answers B ON B.QuestionID=P.QuestionID AND B.AnswerID=K.AnswerID WHERE P.Survey=0 ORDER BY P.DateAnswered DESC";
         try(Cursor c=getReadableDatabase().rawQuery(sql,null)){
-            while(c.moveToNext())rows.add(c.getString(0)+"\nYou chose: "+c.getString(3)+" — "+(c.isNull(2)?"Pending":(c.getInt(1)==c.getInt(2)?"Correct":"Incorrect")+" · Answer: "+c.getString(4)));
+            while(c.moveToNext())rows.add(c.getString(0)+"\nYou chose: "+c.getString(3)+" — "+(c.isNull(2)?"Pending":(c.getInt(1)==c.getInt(2)?"Correct":"Incorrect")+" · Answer: "+c.getString(4))+"\nWager: "+c.getInt(5)+" followers");
         }
         return rows.toArray(new String[0]);
     }

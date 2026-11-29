@@ -54,7 +54,7 @@ namespace game {
         if (std::isfinite(seconds) && seconds > 0)
             time_ = std::fmod(time_ + seconds, 16.f);
     }
-    const Image& WorldPreview::frame(const Question* question) {
+    const Image& WorldPreview::frame(const Question* question, int answer) {
         frame_ = terrain_;
         plants_.submit(graphics_, "plant01", 138, 145, .5f, 1);
         const bool right = time_ < 8;
@@ -74,13 +74,13 @@ namespace game {
             menuQuestion_ = -1;
             return frame_;
         }
-        if (!menuImage_ || menuQuestion_ != question->id) {
+        if (!menuImage_ || menuQuestion_ != question->id || menuAnswer_ != answer) {
             // Adapt the recovered question.xml / template_question_archive
             // layout to the existing portable runtime. Full Lua is not yet bound.
             if (question->answers.empty() || question->answers.size() > 4)
                 throw std::runtime_error("Unsupported question answer count");
             std::ostringstream xml;
-            xml << "<menu name='question'>";
+            xml << "<menu name='" << (answer<0?"question":"wager") << "'>";
             auto panel = [&](const std::string& name, int y, int height, const char* box,
                              bool touch) {
                 xml << "<boxComponent name='" << name << "_box' boxName='" << box
@@ -98,6 +98,7 @@ namespace game {
                            "params='component, "
                            "element'>select</event></touchComponent>";
             };
+            if(answer<0) {
             panel("contents", 70, 180, "boxes/textbox_green.xml", false);
             xml << "<spriteComponent name='speechhook' "
                    "spriteName='gfx/box/textbox_green/speechhook' absoluteX='338' absoluteY='226' "
@@ -106,20 +107,53 @@ namespace game {
                 panel("answer" + std::to_string(i), 308 + int(i) * 126, 116,
                       "boxes/textbox_purple_oneline.xml", true);
             panel("back", 830, 100, "boxes/textbox_blue.xml", true);
+
+            } else {
+                // Original wager.xml/template_gamblebutton.xml assets and default level.
+                gambleLevel_=1;
+                panel("contents",70,180,"boxes/textbox_green.xml",false);
+                panel("wageredAmount",294,110,"boxes/textbox_green.xml",false);
+                for(int i=1;i<=5;++i) {
+                    const int x=40+(i-1)*112;
+                    xml << "<spriteSheetComponent name='gamble_" << i
+                        << "' sheetName='sprite_sheets/buttons.xml' spriteName='"
+                        << (i==1?"level1_stand_down":"wager_empty")
+                        << "' absoluteX='" << x << "' absoluteY='438' width='104' height='124' priority='0'/>"
+                        << "<touchComponent name='gamble_" << i << "_touch' absoluteX='" << x
+                        << "' absoluteY='428' width='104' height='144' priority='-10'>"
+                        << "<event name='onTouchDown'>select</event><event name='onTouchUp'>select</event></touchComponent>";
+                }
+                xml << "<spriteSheetComponent name='accept_button' sheetName='sprite_sheets/buttons.xml' spriteName='button_idle' absoluteX='250' absoluteY='650' width='140' height='140' priority='10'/>"
+                    << "<spriteSheetComponent name='check' sheetName='sprite_sheets/buttons.xml' spriteName='confirm' absoluteX='275' absoluteY='675' width='90' height='90' priority='0'/>"
+                    << "<touchComponent name='accept_touch' absoluteX='250' absoluteY='650' width='140' height='140' priority='-10'><event name='onTouchUp'>accept</event></touchComponent>";
+                panel("back",830,100,"boxes/textbox_blue.xml",true);
+            }
             xml << "</menu>";
             auto runtime = std::make_unique<sys::menu_redux::MenuRuntime>(root_);
             runtime->resize(640, 960);
             runtime->load(sys::res::parseXML(xml.str()));
-            runtime->node(runtime->find(1, "contents")).set("text", question->text);
+            runtime->node(runtime->find(1, "contents")).set("text", answer<0?question->text:std::string("What would you like to wager?"));
             runtime->node(runtime->find(1, "back")).set("text", std::string("Back"));
-            for (size_t i = 0; i < question->answers.size(); ++i)
-                runtime->node(runtime->find(1, "answer" + std::to_string(i)))
-                    .set("text", question->answers[i].text);
+            if(answer<0) {
+                for (size_t i = 0; i < question->answers.size(); ++i)
+                    runtime->node(runtime->find(1, "answer" + std::to_string(i))).set("text", question->answers[i].text);
+            } else runtime->node(runtime->find(1,"wageredAmount")).set("text",std::string("1 follower"));
             std::vector<int> ids;
             for (const auto& a : question->answers)
                 ids.push_back(a.id);
             runtime->nativeEvent = [this, ids](auto& m, unsigned id, const std::string& event) {
                 const auto& name = m.node(id).name;
+                if(name.rfind("gamble_",0)==0 && (event=="onTouchDown" || event=="onTouchUp")) {
+                    gambleLevel_=name[7]-'0';
+                    for(int i=1;i<=5;++i)
+                        m.node(m.find(1,"gamble_"+std::to_string(i))).set("spriteName",std::string(i<=gambleLevel_?"level1_stand_down":"wager_empty"));
+                    m.node(m.find(1,"wageredAmount")).set("text",std::to_string(gambleLevel_)+(gambleLevel_==1?" follower":" followers"));
+                    return true;
+                }
+                if(name=="accept_touch" && event=="onTouchUp") {
+                    menuAction_=-10-gambleLevel_;
+                    return true;
+                }
                 if (event == "onTouchDown" || event == "onTouchRelease") {
                     if (name.rfind("answer", 0) == 0 && name.size() > 6) {
                         auto box = m.find(1, name.substr(0, name.size() - 6) + "_box");
@@ -150,6 +184,7 @@ namespace game {
             menu_ = std::move(runtime);
             menuImage_ = std::move(image);
             menuQuestion_ = question->id;
+            menuAnswer_=answer;
         }
         GfxSprite overlay;
         overlay.init(menuImage_);

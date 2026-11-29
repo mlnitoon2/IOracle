@@ -4,9 +4,9 @@ An unofficial reconstruction of Big Blue Bubble's I, Oracle, based on the surviv
 
 ## Current progress
 
-![Estimated reimplementation](https://img.shields.io/badge/reimplemented-21%25-blue)
+![Estimated reimplementation](https://img.shields.io/badge/reimplemented-23%25-blue)
 
-**Estimated game reconstruction: 21%.** Provisional estimate, not measured coverage. Pass 9 fixes original bitmap font loading, connects question expiry to the world queue, and extends original-asset question button behavior. Android publication now requires the original asset rendering probe. Full Lua menus, follower simulation, wagers and rewards remain incomplete.
+**Estimated game reconstruction: 23%.** Provisional estimate, not measured coverage. Pass 10 reconstructs original local wager/prediction queries and adds an original-asset wager selection screen. Predictions persist the local wager without altering the original network protocol. Full follower settlement, population limits, Lua execution and rewards remain incomplete.
 
 `LOCALSERVER` defaults to ON: `http://192.168.1.207:9060/`. Run `python server/server.py` on your LAN host. [Server instructions](server/README.md).
 

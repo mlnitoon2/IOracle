@@ -26,9 +26,10 @@ public final class OracleActivity extends Activity {
     private static native String[] nativePredictionRequest(int question,int answer,String device,int survey);
     private static native String[] nativeAnswersRequest(int[] questions);
     private static native String[][] nativeAnswerRows(byte[] xml);
-    private static native boolean nativeShowQuestion(int id);
+    private static native boolean nativeShowQuestion(int id,int answer);
     private static native int nativeMenuTouch(float x,float y,int phase);
     private String[] selectedQuestion;
+    private int selectedAnswer=-1;
     private OracleDatabase database;
     private boolean connected;
     private String deviceId;
@@ -119,15 +120,19 @@ public final class OracleActivity extends Activity {
                         if(isFinishing()||isDestroyed())return;
                         if(result==-3){selectedQuestion=null;showGameMenu();}
                         else if(result==-2)selectedQuestion=null;
-                        else if(result>=0 && selectedQuestion!=null){
+                        else if(result<=-11 && result>=-15 && selectedQuestion!=null && selectedAnswer>=0){
+                            predict(Integer.parseInt(selectedQuestion[0]),selectedAnswer,-10-result);
+                        }else if(result>=0 && selectedQuestion!=null){
                             String[] row=selectedQuestion;
-                            for(int i=5;i+1<row.length;i+=2)if(Integer.parseInt(row[i])==result){
-                                String choice=row[i+1];
-                                new android.app.AlertDialog.Builder(this).setTitle("Confirm prediction")
-                                    .setMessage(choice).setNegativeButton("Cancel",null)
-                                    .setPositiveButton("Predict",(d,w)->predict(Integer.parseInt(row[0]),result)).show();
-                                break;
-                            }
+                            int qid=Integer.parseInt(row[0]);
+                            selectedAnswer=result;
+                            surface.queueEvent(()->{
+                                if(!nativeShowQuestion(qid,result))runOnUiThread(()->{
+                                    if(isFinishing()||isDestroyed())return;
+                                    new android.app.AlertDialog.Builder(this).setTitle("What would you like to wager?")
+                                        .setItems(new String[]{"1 follower","2 followers","3 followers","4 followers","5 followers"},(d,i)->predict(qid,result,i+1)).show();
+                                });
+                            });
                         }
                     });
                 });
@@ -165,14 +170,14 @@ public final class OracleActivity extends Activity {
         }
         selectedQuestion=row;
         surface.queueEvent(()->{
-            boolean opened=nativeShowQuestion(qid);
+            boolean opened=nativeShowQuestion(qid,-1);
             if(!opened)runOnUiThread(()->{
                 selectedQuestion=null;
                 if(isFinishing()||isDestroyed())return;
                 new android.app.AlertDialog.Builder(this).setTitle(row[1]).setItems(choices,(d,i)->{
                     int aid=Integer.parseInt(row[5+i*2]);
-                    new android.app.AlertDialog.Builder(this).setTitle("Confirm prediction").setMessage(choices[i])
-                        .setNegativeButton("Cancel",null).setPositiveButton("Predict",(confirm,which)->predict(qid,aid)).show();
+                    new android.app.AlertDialog.Builder(this).setTitle("What would you like to wager?")
+                        .setItems(new String[]{"1 follower","2 followers","3 followers","4 followers","5 followers"},(confirm,which)->predict(qid,aid,which+1)).show();
                 }).show();
             });
         });
@@ -180,7 +185,7 @@ public final class OracleActivity extends Activity {
     private void notifyUser(String message) {
         runOnUiThread(()->{if(!isFinishing()&&!isDestroyed())android.widget.Toast.makeText(this,message,android.widget.Toast.LENGTH_LONG).show();});
     }
-    private void predict(int qid,int aid) {
+    private void predict(int qid,int aid,int wager) {
         if(connecting)return;
         connecting=true;
         new Thread(()->{
@@ -189,10 +194,10 @@ public final class OracleActivity extends Activity {
                 if(req==null)throw new IOException("Question expired; refresh questions");
                 HttpTransport.Response response=HttpTransport.request(req[0],req[1],1024*1024);
                 if(response.status!=200)throw new IOException("Prediction HTTP "+response.status);
-                database.predict(qid,aid,0);
-                surface.queueEvent(()->nativeShowQuestion(0));
+                database.predict(qid,aid,0,wager);
+                surface.queueEvent(()->nativeShowQuestion(0,-1));
                 runOnUiThread(()->selectedQuestion=null);
-                notifyUser("Prediction submitted");
+                notifyUser("Prediction submitted — "+wager+" follower wager");
             }catch(Exception e){notifyUser("Prediction failed: "+e.getMessage());}
             finally{runOnUiThread(()->connecting=false);}
         },"OraclePrediction").start();

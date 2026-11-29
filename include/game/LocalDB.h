@@ -15,8 +15,20 @@ namespace game {
                              ActiveQuestionList& active);
         void insertAnswers(const std::vector<AnswerKey>& answers);
         std::vector<int> unansweredQuestions();
+        // Original lua_sys query names, with explicit portable database ownership.
+        int questionWager(int question);
+        void setWager(int wager);
+        void setActiveQuestion(int question);
+        int activeQuestionID() const;
+        bool questionHasAnswer(int question);
+        bool haveCorrectPrediction(int question);
+        int playerPrediction(int question);
+        int correctAnswer(int question);
+        void postPrediction(int question,int answer,int survey,std::int64_t time);
+
 
       private:
         sqlite3* db_ = nullptr;
+        int activeQuestion_ = -1;
     };
 } // namespace game

@@ -11,7 +11,7 @@ namespace game {
       public:
         void load(const std::filesystem::path& root);
         void tick(float seconds);
-        const sys::gfx::Image& frame(const Question* question = nullptr);
+        const sys::gfx::Image& frame(const Question* question = nullptr, int answer = -1);
         int touch(float x, float y, int phase);
 
       private:
@@ -30,6 +30,6 @@ namespace game {
         std::filesystem::path root_;
         std::unique_ptr<sys::menu_redux::MenuRuntime> menu_;
         std::shared_ptr<sys::gfx::Image> menuImage_;
-        int menuQuestion_ = -1, menuAction_ = -1;
+        int menuQuestion_ = -1, menuAction_ = -1, menuAnswer_ = -1, gambleLevel_ = 1;
     };
 } // namespace game

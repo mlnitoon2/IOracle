@@ -111,6 +111,12 @@ int main(int argc, char** argv) {
         if (world.touch(320, 735, 1) != 4)
             return 15;
         world.frame();
+        world.frame(&question,1);
+        world.touch(540,490,0);world.touch(540,490,1);
+        world.touch(320,720,0);
+        if(world.touch(320,720,1)!=-15)return 16;
+        world.frame();
+        std::cout << "Original wager assets and native wager selection passed\n";
         std::cout << "Original bitmap-font question panel and native hit testing passed\n";
         return 0;
     } catch (const std::exception& e) {
