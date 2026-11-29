@@ -55,7 +55,7 @@ namespace game {
         std::vector<std::pair<int, int>> activeQuestioners_;
         float questionSpawnElapsed_ = 0;
         bool historyLoaded_ = false;
-        std::int64_t nextBirth_=0;
+        std::int64_t nextBirth_ = 0;
         std::vector<std::array<int, 4>> predictionHistory_;
     };
 } // namespace game

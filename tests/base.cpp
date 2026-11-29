@@ -431,29 +431,45 @@ int main() {
         return 101;
     // A persisted civilization survives history transitions and restart.
     nameWorld.objects().refreshRelationships();
-    auto snapshot=nameWorld.savePopulation();
+    auto snapshot = nameWorld.savePopulation();
     game::GameWorldContext persisted;
     persisted.loadPopulation(snapshot);
-    if(persisted.objects().population()!=4 || persisted.savePopulation()!=snapshot)return 102;
-    auto* oldPerson=persisted.objects().people().front().get();
-    persisted.objects().addFollower(static_cast<CATEGORIES>(4),1,1234,"New Child","",0);
-    persisted.restorePredictions({{5000,2,2,1},{5001,3,1,0}});
-    if(persisted.objects().population()!=6 || persisted.objects().people().front().get()!=oldPerson)return 103;
-    persisted.restorePredictions({{5000,2,2,1},{5001,3,1,1}});
-    if(persisted.objects().population()!=7)return 104;
-    auto updated=persisted.savePopulation();
-    try{persisted.loadPopulation(updated+"junk");return 105;}catch(const std::invalid_argument&){}
-    if(persisted.savePopulation()!=updated)return 106;
-    std::int64_t fakeNow=1000000;
-    persisted.toolBox()=game::tools::ToolBox([&]{return fakeNow;});
-    persisted.objects().plantLove=1;persisted.objects().loveFactorDenom=1;persisted.objects().percentSpawnCap=1;
+    if (persisted.objects().population() != 4 || persisted.savePopulation() != snapshot)
+        return 102;
+    auto* oldPerson = persisted.objects().people().front().get();
+    persisted.objects().addFollower(static_cast<CATEGORIES>(4), 1, 1234, "New Child", "", 0);
+    persisted.restorePredictions({{5000, 2, 2, 1}, {5001, 3, 1, 0}});
+    if (persisted.objects().population() != 6 ||
+        persisted.objects().people().front().get() != oldPerson)
+        return 103;
+    persisted.restorePredictions({{5000, 2, 2, 1}, {5001, 3, 1, 1}});
+    if (persisted.objects().population() != 7)
+        return 104;
+    auto updated = persisted.savePopulation();
+    try {
+        persisted.loadPopulation(updated + "junk");
+        return 105;
+    } catch (const std::invalid_argument&) {
+    }
+    if (persisted.savePopulation() != updated)
+        return 106;
+    std::int64_t fakeNow = 1000000;
+    persisted.toolBox() = game::tools::ToolBox([&] { return fakeNow; });
+    persisted.objects().plantLove = 1;
+    persisted.objects().loveFactorDenom = 1;
+    persisted.objects().percentSpawnCap = 1;
     persisted.startSpawning();
-    if(!persisted.reproduceIfDue()||persisted.nextBirth()!=fakeNow+86400)return 107;
-    if(persisted.reproduceIfDue())return 108;
-    fakeNow+=86400;
-    if(!persisted.reproduceIfDue()||persisted.objects().population()!=14)return 109;
-    auto afterBirth=persisted.savePopulation();
-    game::GameWorldContext birthReload;birthReload.loadPopulation(afterBirth);
-    if(birthReload.objects().population()!=14||birthReload.nextBirth()!=fakeNow+86400)return 110;
+    if (!persisted.reproduceIfDue() || persisted.nextBirth() != fakeNow + 86400)
+        return 107;
+    if (persisted.reproduceIfDue())
+        return 108;
+    fakeNow += 86400;
+    if (!persisted.reproduceIfDue() || persisted.objects().population() != 14)
+        return 109;
+    auto afterBirth = persisted.savePopulation();
+    game::GameWorldContext birthReload;
+    birthReload.loadPopulation(afterBirth);
+    if (birthReload.objects().population() != 14 || birthReload.nextBirth() != fakeNow + 86400)
+        return 110;
     return 0;
 }
