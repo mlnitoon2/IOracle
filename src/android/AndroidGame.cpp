@@ -89,7 +89,8 @@ Java_com_bigbluebubble_ioracle_OracleActivity_nativeStart(JNIEnv* env, jclass, j
     std::string path(raw);
     env->ReleaseStringUTFChars(root, raw);
     try {
-        __android_log_print(ANDROID_LOG_INFO, "IOracle", "Startup: loading original splash and menus");
+        __android_log_print(ANDROID_LOG_INFO, "IOracle",
+                            "Startup: loading original splash and menus");
         auto game = std::make_unique<iOracleStartup>();
         sys::File::setSaveDir((std::filesystem::path(path).parent_path() / "save").string());
         game->load(path);
@@ -101,7 +102,8 @@ Java_com_bigbluebubble_ioracle_OracleActivity_nativeStart(JNIEnv* env, jclass, j
             __android_log_print(ANDROID_LOG_INFO, "IOracle", "Store groups: %zu",
                                 catalog.itemGroup.size());
         }
-        __android_log_print(ANDROID_LOG_INFO, "IOracle", "Startup: loading world atlas and animation resources");
+        __android_log_print(ANDROID_LOG_INFO, "IOracle",
+                            "Startup: loading world atlas and animation resources");
         auto preview = std::make_unique<game::WorldPreview>();
         preview->load(path);
         world = std::move(preview);
@@ -253,16 +255,19 @@ extern "C" JNIEXPORT jint JNICALL Java_com_bigbluebubble_ioracle_OracleActivity_
     JNIEnv* env, jclass, jboolean ok, jstring xml) {
     std::lock_guard<std::mutex> lock(networkMutex);
     try {
-    preload.gotLogin(ok, fromJava(env, xml));
-    if (preload.state() == game::PreloadingContext::State::Ready) {
-        if (preload.serverTime() <= 0 || preload.serverTime() > std::numeric_limits<int>::max()) {
-            __android_log_print(ANDROID_LOG_WARN, "IOracle", "Invalid server login timestamp");
-            return 0;
+        preload.gotLogin(ok, fromJava(env, xml));
+        if (preload.state() == game::PreloadingContext::State::Ready) {
+            if (preload.serverTime() <= 0 ||
+                preload.serverTime() > std::numeric_limits<int>::max()) {
+                __android_log_print(ANDROID_LOG_WARN, "IOracle", "Invalid server login timestamp");
+                return 0;
+            }
+            gameWorld.toolBox().calibrateTime(static_cast<int>(preload.serverTime()));
         }
-        gameWorld.toolBox().calibrateTime(static_cast<int>(preload.serverTime()));
-    }
-    using State = game::PreloadingContext::State;
-    return preload.state() == State::Ready ? 1 : preload.state() == State::UpdateRequired ? 2 : 0;
+        using State = game::PreloadingContext::State;
+        return preload.state() == State::Ready            ? 1
+               : preload.state() == State::UpdateRequired ? 2
+                                                          : 0;
     } catch (const std::exception& e) {
         __android_log_print(ANDROID_LOG_ERROR, "IOracle", "Login reply: %s", e.what());
         return 0;
@@ -870,25 +875,26 @@ Java_com_bigbluebubble_ioracle_OracleActivity_nativeBeginWorld(JNIEnv*, jclass, 
     if (preload.state() != game::PreloadingContext::State::Ready)
         return -1;
     try {
-    std::vector<std::pair<int, int>> active;
-    const auto now = gameWorld.toolBox().getServerTime();
-    for (const auto& q : downloadedQuestions) {
-        if (q.expires > now && !predictedIDs.count(q.id))
-            active.emplace_back(q.id, q.category);
-        if (active.size() == 12)
-            break;
-    }
-    gameWorld.syncQuestioners(active);
-    if (gate == 1)
-        gameWorld.stopSpawning();
-    else {
-        gameWorld.startSpawning(gate == 2);
-        gameWorld.tick(0);
-    }
-    worldReady.store(true);
-    __android_log_print(ANDROID_LOG_INFO, "IOracle", "World entry: eligible=%zu waiting=%d gate=%d",
-                        active.size(), gameWorld.questionWaiting(), gate);
-    return static_cast<jint>(active.size());
+        std::vector<std::pair<int, int>> active;
+        const auto now = gameWorld.toolBox().getServerTime();
+        for (const auto& q : downloadedQuestions) {
+            if (q.expires > now && !predictedIDs.count(q.id))
+                active.emplace_back(q.id, q.category);
+            if (active.size() == 12)
+                break;
+        }
+        gameWorld.syncQuestioners(active);
+        if (gate == 1)
+            gameWorld.stopSpawning();
+        else {
+            gameWorld.startSpawning(gate == 2);
+            gameWorld.tick(0);
+        }
+        worldReady.store(true);
+        __android_log_print(ANDROID_LOG_INFO, "IOracle",
+                            "World entry: eligible=%zu waiting=%d gate=%d", active.size(),
+                            gameWorld.questionWaiting(), gate);
+        return static_cast<jint>(active.size());
     } catch (const std::exception& e) {
         __android_log_print(ANDROID_LOG_ERROR, "IOracle", "World entry: %s", e.what());
         return -1;
