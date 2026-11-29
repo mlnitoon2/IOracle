@@ -69,26 +69,41 @@ int main(int argc, char** argv) {
         originalLua.syncFollowers({});
         if (originalLua.liveFollowerCount() != 0)
             return 155;
-        game::objects::PersonObject::Visual q1,q2,q3;
-        q1.runtimeID=2001;q1.question=51;q1.category=2;q1.state=1;q1.animationAge=0;
-        q2=q1;q2.runtimeID=2002;q2.question=52;q2.category=5;q2.state=2;
-        q3=q1;q3.runtimeID=2003;q3.question=53;
-        originalLua.syncQuestions({q1,q2,q3});
-        if(originalLua.liveQuestionCount()!=3 || originalLua.questionPose(2001)!=1 ||
-           originalLua.questionPose(2002)!=3)return 159;
-        q1.animationAge=60;
-        originalLua.syncQuestions({q1,q2});
-        if(originalLua.liveQuestionCount()!=2 || originalLua.questionPose(2001)!=2)return 160;
-        q1.state=2;q2.state=4;
-        originalLua.syncQuestions({q1,q2});
-        if(originalLua.questionPose(2001)!=3 || originalLua.questionPose(2002)!=4)return 161;
-        q1.state=4;
-        originalLua.syncQuestions({q1,q2});
-        if(originalLua.questionPose(2001)!=4)return 162;
-        if(originalLua.settleQuestion(2001,4,true)!=7 ||
-           originalLua.settleQuestion(2002,5,false)!=4 ||
-           originalLua.liveQuestionCount()!=0)return 163;
-        std::cout<<"Original live questioner lifecycle and settlements passed\n";
+        game::objects::PersonObject::Visual q1, q2, q3;
+        q1.runtimeID = 2001;
+        q1.question = 51;
+        q1.category = 2;
+        q1.state = 1;
+        q1.animationAge = 0;
+        q2 = q1;
+        q2.runtimeID = 2002;
+        q2.question = 52;
+        q2.category = 5;
+        q2.state = 2;
+        q3 = q1;
+        q3.runtimeID = 2003;
+        q3.question = 53;
+        originalLua.syncQuestions({q1, q2, q3});
+        if (originalLua.liveQuestionCount() != 3 || originalLua.questionPose(2001) != 1 ||
+            originalLua.questionPose(2002) != 3)
+            return 159;
+        q1.animationAge = 60;
+        originalLua.syncQuestions({q1, q2});
+        if (originalLua.liveQuestionCount() != 2 || originalLua.questionPose(2001) != 2)
+            return 160;
+        q1.state = 2;
+        q2.state = 4;
+        originalLua.syncQuestions({q1, q2});
+        if (originalLua.questionPose(2001) != 3 || originalLua.questionPose(2002) != 4)
+            return 161;
+        q1.state = 4;
+        originalLua.syncQuestions({q1, q2});
+        if (originalLua.questionPose(2001) != 4)
+            return 162;
+        if (originalLua.settleQuestion(2001, 4, true) != 7 ||
+            originalLua.settleQuestion(2002, 5, false) != 4 || originalLua.liveQuestionCount() != 0)
+            return 163;
+        std::cout << "Original live questioner lifecycle and settlements passed\n";
         std::cout << "Original live follower coroutine lifecycle passed\n";
         std::cout << "Original follower story/couplestory coroutines passed\n";
         std::cout << "Original Lua editor commands: " << recoveredEditor

@@ -363,7 +363,10 @@ function _ioracleLiveDrop(id) live[id]=nil end
         std::map<int, std::string> editor;
         bool entityScriptsReady = false;
         std::map<std::uint64_t, bool> liveFollowers;
-        struct QuestionState { int qid, category, state; bool grown; };
+        struct QuestionState {
+            int qid, category, state;
+            bool grown;
+        };
         std::map<std::uint64_t, QuestionState> liveQuestions;
         std::array<float, 3> sproutDuration{0, 0, 0};
         std::vector<std::pair<std::string, std::string>> navigation;
@@ -422,10 +425,11 @@ function _ioracleLiveDrop(id) live[id]=nil end
                 // Hydra intentionally disables runtime bytecode loading.
                 lua.run("function _ioracleNewFollower()\nlocal follower\n" +
                         readScript(root / "scripts/follower.lua") + "\nreturn follower\nend");
-                lua.run("function _ioracleNewQuestioner()\nlocal questioner\n"+
-                        readScript(root/"scripts/questioner.lua")+"\nreturn questioner\nend");
-                lua.run("function _ioracleNewKill()\nlocal killFollower\n"+
-                        readScript(root/"scripts/killFollower.lua")+"\nreturn killFollower\nend");
+                lua.run("function _ioracleNewQuestioner()\nlocal questioner\n" +
+                        readScript(root / "scripts/questioner.lua") + "\nreturn questioner\nend");
+                lua.run("function _ioracleNewKill()\nlocal killFollower\n" +
+                        readScript(root / "scripts/killFollower.lua") +
+                        "\nreturn killFollower\nend");
                 lua.run(entityBridge);
                 const std::array<const char*, 3> lists{"animlist.xml", "player_02_animlist.xml",
                                                        "player_03_animlist.xml"};
@@ -547,57 +551,74 @@ function _ioracleLiveDrop(id) live[id]=nil end
         }
         void syncQuestions(const std::vector<objects::PersonObject::Visual>& followers) {
 #ifdef HYDRA_HAS_LUA
-            if(!entityScriptsReady)return;
+            if (!entityScriptsReady)
+                return;
             std::set<std::uint64_t> seen;
-            for(const auto& p:followers) {
-                if(!p.runtimeID || p.question<0 || (p.state!=1 && p.state!=2 && p.state!=4))continue;
+            for (const auto& p : followers) {
+                if (!p.runtimeID || p.question < 0 ||
+                    (p.state != 1 && p.state != 2 && p.state != 4))
+                    continue;
                 seen.insert(p.runtimeID);
-                bool grown=p.state!=1 || p.animationAge>=sproutDuration[0];
-                auto id=std::to_string(p.runtimeID);
-                auto it=liveQuestions.find(p.runtimeID);
-                if(it==liveQuestions.end()) {
-                    lua.run("_ioracleCreateQuestion("+id+","+std::to_string(p.question)+","+
-                        std::to_string(p.category)+","+std::to_string(p.state)+(grown?",true)":",false)"));
-                    liveQuestions.emplace(p.runtimeID,QuestionState{p.question,p.category,p.state,grown});
-                } else if(it->second.state!=p.state || it->second.grown!=grown) {
-                    lua.run("_ioracleQuestionUpdate("+id+","+std::to_string(p.state)+(grown?",true)":",false)"));
-                    it->second.state=p.state;it->second.grown=grown;
+                bool grown = p.state != 1 || p.animationAge >= sproutDuration[0];
+                auto id = std::to_string(p.runtimeID);
+                auto it = liveQuestions.find(p.runtimeID);
+                if (it == liveQuestions.end()) {
+                    lua.run("_ioracleCreateQuestion(" + id + "," + std::to_string(p.question) +
+                            "," + std::to_string(p.category) + "," + std::to_string(p.state) +
+                            (grown ? ",true)" : ",false)"));
+                    liveQuestions.emplace(p.runtimeID,
+                                          QuestionState{p.question, p.category, p.state, grown});
+                } else if (it->second.state != p.state || it->second.grown != grown) {
+                    lua.run("_ioracleQuestionUpdate(" + id + "," + std::to_string(p.state) +
+                            (grown ? ",true)" : ",false)"));
+                    it->second.state = p.state;
+                    it->second.grown = grown;
                 }
             }
-            for(auto it=liveQuestions.begin();it!=liveQuestions.end();) {
-                if(seen.count(it->first)){++it;continue;}
-                lua.run("_ioracleQuestionDrop("+std::to_string(it->first)+(it->second.state==1?",true)":",false)"));
-                it=liveQuestions.erase(it);
+            for (auto it = liveQuestions.begin(); it != liveQuestions.end();) {
+                if (seen.count(it->first)) {
+                    ++it;
+                    continue;
+                }
+                lua.run("_ioracleQuestionDrop(" + std::to_string(it->first) +
+                        (it->second.state == 1 ? ",true)" : ",false)"));
+                it = liveQuestions.erase(it);
             }
 #else
             (void)followers;
 #endif
         }
-        std::optional<int> settleQuestion(std::uint64_t id,int wager,bool correct) {
+        std::optional<int> settleQuestion(std::uint64_t id, int wager, bool correct) {
 #ifdef HYDRA_HAS_LUA
-            auto it=liveQuestions.find(id);
-            if(it==liveQuestions.end() || wager<1 || wager>5)return std::nullopt;
+            auto it = liveQuestions.find(id);
+            if (it == liveQuestions.end() || wager < 1 || wager > 5)
+                return std::nullopt;
             try {
-                lua.run("_ioracleWagerCount=_ioracleQuestionSettle("+std::to_string(id)+","+
-                        std::to_string(wager)+(correct?",true)":",false)"));
+                lua.run("_ioracleWagerCount=_ioracleQuestionSettle(" + std::to_string(id) + "," +
+                        std::to_string(wager) + (correct ? ",true)" : ",false)"));
                 liveQuestions.erase(it);
-                auto value=lua.evaluate("_ioracleWagerCount",menu.root());
-                if(std::isfinite(value)&&value>=0&&value<=9&&std::floor(value)==value)return int(value);
-            } catch(...) {
+                auto value = lua.evaluate("_ioracleWagerCount", menu.root());
+                if (std::isfinite(value) && value >= 0 && value <= 9 && std::floor(value) == value)
+                    return int(value);
+            } catch (...) {
                 liveQuestions.erase(id);
-                lua.run("_ioracleQuestionDrop("+std::to_string(id)+",false)");
+                lua.run("_ioracleQuestionDrop(" + std::to_string(id) + ",false)");
                 throw;
             }
 #else
-            (void)id;(void)wager;(void)correct;
+            (void)id;
+            (void)wager;
+            (void)correct;
 #endif
             return std::nullopt;
         }
         std::optional<int> questionPose(std::uint64_t id) {
 #ifdef HYDRA_HAS_LUA
-            if(liveQuestions.count(id)) {
-                auto pose=lua.evaluate("_ioracleQuestionPose("+std::to_string(id)+")",menu.root());
-                if(pose>=1&&pose<=4)return int(pose);
+            if (liveQuestions.count(id)) {
+                auto pose =
+                    lua.evaluate("_ioracleQuestionPose(" + std::to_string(id) + ")", menu.root());
+                if (pose >= 1 && pose <= 4)
+                    return int(pose);
             }
 #else
             (void)id;
@@ -658,10 +679,16 @@ function _ioracleLiveDrop(id) live[id]=nil end
     std::optional<bool> OriginalLua::liveFollowerStory(std::uint64_t id, bool coupled) {
         return impl_->liveFollowerStory(id, coupled);
     }
-    void OriginalLua::syncQuestions(const std::vector<objects::PersonObject::Visual>& followers) {impl_->syncQuestions(followers);}
-    std::optional<int> OriginalLua::settleQuestion(std::uint64_t id,int wager,bool correct) {return impl_->settleQuestion(id,wager,correct);}
-    std::optional<int> OriginalLua::questionPose(std::uint64_t id) {return impl_->questionPose(id);}
-    size_t OriginalLua::liveQuestionCount() const {return impl_->liveQuestions.size();}
+    void OriginalLua::syncQuestions(const std::vector<objects::PersonObject::Visual>& followers) {
+        impl_->syncQuestions(followers);
+    }
+    std::optional<int> OriginalLua::settleQuestion(std::uint64_t id, int wager, bool correct) {
+        return impl_->settleQuestion(id, wager, correct);
+    }
+    std::optional<int> OriginalLua::questionPose(std::uint64_t id) {
+        return impl_->questionPose(id);
+    }
+    size_t OriginalLua::liveQuestionCount() const { return impl_->liveQuestions.size(); }
     size_t OriginalLua::liveFollowerCount() const { return impl_->liveFollowers.size(); }
     size_t OriginalLua::compiledScripts() const { return impl_->compiled; }
     const std::vector<std::string>& OriginalLua::diagnostics() const { return impl_->errors; }

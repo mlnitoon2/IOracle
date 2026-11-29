@@ -101,11 +101,12 @@ Java_com_bigbluebubble_ioracle_OracleActivity_nativeStart(JNIEnv* env, jclass, j
             std::lock_guard<std::mutex> lock(networkMutex);
             originalLua.reset();
             liveLuaEnabled = true;
-            gameWorld.setLiveWagerRule([](std::uint64_t id,int wager, bool correct) {
+            gameWorld.setLiveWagerRule([](std::uint64_t id, int wager, bool correct) {
                 if (originalLua) {
                     try {
-                        if(liveLuaEnabled)
-                            if(auto value=originalLua->settleQuestion(id,wager,correct))return *value;
+                        if (liveLuaEnabled)
+                            if (auto value = originalLua->settleQuestion(id, wager, correct))
+                                return *value;
                         if (auto value = originalLua->wagerCount(wager, correct))
                             return *value;
                     } catch (const std::exception& e) {
