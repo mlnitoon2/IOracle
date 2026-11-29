@@ -6,7 +6,8 @@ namespace game::objects {
                              PersistentData& data, tools::ToolBox& clock, int footprint)
         : data_(data), clock_(clock), animation_(animation), x_(x), y_(y), type_(type), id_(id),
           footprint_(footprint), ruby_(x, y, type, data) {
-        if (footprint != 1 && footprint != 2) throw std::invalid_argument("Invalid plant footprint");
+        if (footprint != 1 && footprint != 2)
+            throw std::invalid_argument("Invalid plant footprint");
         nextRubySpawn_ = clock_.getLocalTime() + data_.getPlantStoreInfo(type_).rt;
     }
     void PlantObject::setColor(unsigned char r, unsigned char g, unsigned char b, unsigned char a) {

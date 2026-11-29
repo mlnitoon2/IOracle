@@ -92,9 +92,9 @@ namespace game {
             return;
         std::set<std::pair<int, int>> occupied;
         for (const auto& p : plants)
-            for(int dx=0;dx<p.footprint;++dx)
-                for(int dy=0;dy<p.footprint;++dy)
-                    occupied.emplace(p.x+dx,p.y+dy);
+            for (int dx = 0; dx < p.footprint; ++dx)
+                for (int dy = 0; dy < p.footprint; ++dy)
+                    occupied.emplace(p.x + dx, p.y + dy);
         bool changed = land != land_ || occupied != occupied_ || paths != paths_;
         worldPlants_ = plants;
         if (!changed)
@@ -349,12 +349,14 @@ namespace game {
         return false;
     }
     bool WorldPreview::placementValid() const {
-        if(placementType_<0)return false;
-        for(int dx=0;dx<2;++dx)
-            for(int dy=0;dy<2;++dy){
-                std::pair<int,int> cell{placementCell_.first+dx,placementCell_.second+dy};
-                if(cell==std::pair<int,int>{0,0} || !land_.count(cell) ||
-                   occupied_.count(cell) || paths_.count(cell))return false;
+        if (placementType_ < 0)
+            return false;
+        for (int dx = 0; dx < 2; ++dx)
+            for (int dy = 0; dy < 2; ++dy) {
+                std::pair<int, int> cell{placementCell_.first + dx, placementCell_.second + dy};
+                if (cell == std::pair<int, int>{0, 0} || !land_.count(cell) ||
+                    occupied_.count(cell) || paths_.count(cell))
+                    return false;
             }
         return true;
     }
@@ -443,17 +445,17 @@ namespace game {
             float y = landY_ + ((col + row) * 16 + 16) * landScale_;
             auto grid = placementValid() ? gridBlack_ : gridRed_;
             if (grid)
-                for(int dx=0;dx<2;++dx)
-                    for(int dy=0;dy<2;++dy){
+                for (int dx = 0; dx < 2; ++dx)
+                    for (int dy = 0; dy < 2; ++dy) {
                         GfxSprite cursor;
                         cursor.init(grid);
-                        cursor.SetPos(viewX_+(x+(dx-dy-1)*32*landScale_)*viewScale_,
-                                      viewY_+(y+(dx+dy-1)*16*landScale_)*viewScale_);
-                        cursor.SetScale(landScale_*viewScale_,landScale_*viewScale_);
+                        cursor.SetPos(viewX_ + (x + (dx - dy - 1) * 32 * landScale_) * viewScale_,
+                                      viewY_ + (y + (dx + dy - 1) * 16 * landScale_) * viewScale_);
+                        cursor.SetScale(landScale_ * viewScale_, landScale_ * viewScale_);
                         cursor.SetPriority(1.99f);
                         graphics_.submit(cursor);
                     }
-            y += 16*landScale_;
+            y += 16 * landScale_;
             const auto name = "plant" + std::string(placementType_ + 1 < 10 ? "0" : "") +
                               std::to_string(placementType_ + 1);
             if (const auto* cell = plants_.sheet.findSpriteByName(name)) {
@@ -1224,7 +1226,7 @@ namespace game {
                         continue;
                     float scale = .38f * landScale_;
                     float px = landX_ + ((p.x - p.y) * 32 + 32) * landScale_;
-                    float py = landY_ + (p.x+p.y+p.footprint)*16*landScale_;
+                    float py = landY_ + (p.x + p.y + p.footprint) * 16 * landScale_;
                     if (std::abs(wx - px) <= std::max(8.f, cell->w * scale * .5f) &&
                         wy >= py - cell->oh * scale && wy <= py + 5 * landScale_)
                         return -6000 - static_cast<int>(i - 1);

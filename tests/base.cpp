@@ -589,21 +589,22 @@ int main() {
     queued.objects().tick(0);
     if (queued.objects().population() + queued.objects().pendingCount() != 3)
         return 137;
-    if(saved.front().footprint!=2 || garden.objects().plantPlaceable(3,3) ||
-       garden.objects().editTerrain(2,3,3) || garden.objects().editTerrain(3,3,2))
+    if (saved.front().footprint != 2 || garden.objects().plantPlaceable(3, 3) ||
+        garden.objects().editTerrain(2, 3, 3) || garden.objects().editTerrain(3, 3, 2))
         return 140;
-    auto oldPlant=saved.front();
-    oldPlant.footprint=1;
+    auto oldPlant = saved.front();
+    oldPlant.footprint = 1;
     game::GameWorldContext legacyFootprint;
-    legacyFootprint.restorePlants({oldPlant},15);
-    if(legacyFootprint.objects().plants().front()->state().footprint!=1)
+    legacyFootprint.restorePlants({oldPlant}, 15);
+    if (legacyFootprint.objects().plants().front()->state().footprint != 1)
         return 141;
-    auto overlapping=saved.front();
-    overlapping.x=3;
+    auto overlapping = saved.front();
+    overlapping.x = 3;
     try {
         game::GameWorldContext invalidFootprint;
-        invalidFootprint.restorePlants({saved.front(),overlapping},15,gardenTerrain);
+        invalidFootprint.restorePlants({saved.front(), overlapping}, 15, gardenTerrain);
         return 142;
-    } catch(const std::invalid_argument&) {}
+    } catch (const std::invalid_argument&) {
+    }
     return 0;
 }
