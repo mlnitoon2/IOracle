@@ -1,6 +1,7 @@
 #pragma once
 #include <filesystem>
 #include <memory>
+#include <optional>
 #include <string>
 #include <vector>
 
@@ -14,6 +15,8 @@ namespace game {
         OriginalLua& operator=(const OriginalLua&) = delete;
         bool tutorialStart();
         bool tutorialStop();
+        std::optional<int> editorCommand(int mode);
+        std::optional<int> wagerCount(int wager, bool correct);
         size_t compiledScripts() const;
         const std::vector<std::string>& diagnostics() const;
 

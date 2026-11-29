@@ -21,6 +21,20 @@ int main(int argc, char** argv) {
         if (!originalLua.tutorialStart() || !originalLua.tutorialStop() ||
             originalLua.compiledScripts() == 0)
             return 123;
+        int recoveredEditor=0,recoveredWagers=0;
+        for(int mode:{-1,0,1,2,3})
+            if(auto command=originalLua.editorCommand(mode)){
+                if(*command!=mode)return 138;
+                ++recoveredEditor;
+            }
+        for(int wager=1;wager<=5;++wager)
+            for(bool correct:{false,true})
+                if(auto count=originalLua.wagerCount(wager,correct)){
+                    if(*count!=(correct?2*wager-1:wager-1))return 139;
+                    ++recoveredWagers;
+                }
+        std::cout<<"Original Lua editor commands: "<<recoveredEditor<<"/5; wager evaluations: "
+                 <<recoveredWagers<<"/10\n";
         std::cout << originalLua.compiledScripts()
                   << " original Lua scripts compiled; tutorial start/stop callbacks passed\n";
 #endif
