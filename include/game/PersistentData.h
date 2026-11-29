@@ -1,5 +1,6 @@
 #pragma once
 #include <vector>
+#include <string>
 
 namespace game::objects {
     class PersonObject;
@@ -8,6 +9,14 @@ namespace game::objects {
 // Original class is in the global namespace. Portable partial layout, not ARM ABI.
 class PersistentData {
   public:
+    struct FollowerState {
+        int state=0, questionID=0, category=0, denomination=0, timestamp=0, field1dc=0;
+        std::string name, partnerName;
+    };
+    void clearFollowers();
+    unsigned numFollowers();
+    FollowerState followerData(unsigned index);
+    void pushFollower(FollowerState state);
     void unload();
     void setSelectedEntity(game::objects::PersonObject* entity);
     int questionSize();
@@ -18,6 +27,7 @@ class PersistentData {
 
   private:
     game::objects::PersonObject* selectedEntity_ = nullptr;
+    std::vector<FollowerState> followers_;
     std::vector<int> questions_;
     std::vector<int> surveyQuestions_;
 };

@@ -1,5 +1,6 @@
 #pragma once
 #include <string>
+namespace game { class GameWorldContext; }
 namespace game::objects {
     // Values 1 and 4 are confirmed by GameWorldContext's counting methods.
     enum FOLLOWER_STATES : int { QUESTION_WAITING = 1, EXCLAMATION_WAITING = 4 };
@@ -8,6 +9,7 @@ namespace game::objects {
     enum ENTITY_MOVEMENT_STATES : int {};
     class PersonObject {
         friend class ObjectContainer;
+        friend class game::GameWorldContext;
 
       public:
         PersonObject() = default;
@@ -35,7 +37,7 @@ namespace game::objects {
         PersonObject* soulMate_ = nullptr;
         std::string name_, partnerName_;
         int x_ = 0, y_ = 0, questionID_ = -1, category_ = 0, denomSize_ = 1, mergeCount_ = 0,
-            birthTime_ = 0;
+            birthTime_ = 0, field1dc_ = 0;
         bool markedForDelete_ = false, questionMark_ = false, exclamationMark_ = false;
         bool relationshipDirty_ = false, touchEnabled_ = false;
     };

@@ -8,6 +8,7 @@ namespace game {
     class GameWorldContext {
       public:
         void stopSpawning();
+        void saveState();
         void checkForNewQuestions();
         bool outOfStuffToDo();
         PersistentData& persistentData() { return data_; }
