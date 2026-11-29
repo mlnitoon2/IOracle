@@ -73,7 +73,8 @@ namespace game {
             data_.pushFollower(std::move(state));
         }
     }
-    void GameWorldContext::restorePredictions(const std::vector<std::array<int, 4>>& rows) {
+    void GameWorldContext::restorePredictions(const std::vector<std::array<int, 4>>& rows,
+                                                bool animateNewRewards) {
         // Replay immutable local predictions in answer activation order.
         // This is a migration/testing adapter until original disk saves work.
         std::set<int> seen;
@@ -117,8 +118,11 @@ namespace game {
             questioner->setExclamationMarkVisible(false);
             if (outcome == 1) {
                 objects_.addPeople(qid, category, 2 * wager - 1);
-                for (int i = 0; i < 2 * wager - 1; ++i)
-                    objects_.tick(.26f);
+                // Historical database-only migrations settle immediately.
+                // Live results retain the original quarter-second spawn queue.
+                if (!animateNewRewards || !historyLoaded_)
+                    for (int i = 0; i < 2 * wager - 1; ++i)
+                        objects_.tick(.26f);
             } else if (outcome == -1) {
                 objects_.removePeople(category, wager - 1);
                 objects_.removePerson(questioner);
@@ -138,7 +142,7 @@ namespace game {
         if (!historyLoaded_)
             return {};
         std::ostringstream out;
-        out << "IORACLE_POPULATION_2 " << nextBirth_ << ' ' << predictionHistory_.size() << '\n';
+        out << "IORACLE_POPULATION_3 " << nextBirth_ << ' ' << predictionHistory_.size() << '\n';
         for (const auto& row : predictionHistory_)
             out << row[0] << ' ' << row[1] << ' ' << row[2] << ' ' << row[3] << '\n';
         std::vector<const objects::PersonObject*> people;
@@ -157,6 +161,10 @@ namespace game {
                 << (mate == indices.end() ? -1 : mate->second) << ' ' << std::quoted(p->name_)
                 << ' ' << std::quoted(p->partnerName_) << ' ' << p->anniversary_ << '\n';
         }
+        out << objects_.pending_.size() << '\n';
+        for (const auto& p : objects_.pending_)
+            out << int(p.category) << ' ' << p.x << ' ' << p.y << ' ' << p.nameSeed << ' '
+                << p.birth << '\n';
         return out.str();
     }
     void GameWorldContext::loadPopulation(const std::string& snapshot) {
@@ -167,7 +175,8 @@ namespace game {
         std::int64_t deadline;
         size_t count;
         if (!(in >> magic >> deadline >> count) ||
-            (magic != "IORACLE_POPULATION_1" && magic != "IORACLE_POPULATION_2") || deadline < 0 ||
+            (magic != "IORACLE_POPULATION_1" && magic != "IORACLE_POPULATION_2" &&
+             magic != "IORACLE_POPULATION_3") || deadline < 0 ||
             count > 100000)
             throw std::invalid_argument("Invalid population save header");
         std::vector<std::array<int, 4>> history;
@@ -202,7 +211,7 @@ namespace game {
                        byID.at(qid)[3] != (state == 2 ? 0 : 2) || !waiting.insert(qid).second))
                 throw std::invalid_argument("Invalid saved follower prediction");
             std::int64_t anniversary = 0;
-            if (magic == "IORACLE_POPULATION_2" && (!(in >> anniversary) || anniversary < 0))
+            if (magic != "IORACLE_POPULATION_1" && (!(in >> anniversary) || anniversary < 0))
                 throw std::invalid_argument("Invalid anniversary");
             auto* p = next.addFollower(static_cast<objects::CATEGORIES>(category), denom, birth,
                                        name, partner, relation);
@@ -216,6 +225,20 @@ namespace game {
             p->py_ = float(y);
             p->placed_ = bool(placed);
             mates.push_back(mate);
+        }
+        if (magic == "IORACLE_POPULATION_3") {
+            size_t queued;
+            if (!(in >> queued) || queued > 100000)
+                throw std::invalid_argument("Invalid queued follower count");
+            for (size_t i = 0; i < queued; ++i) {
+                int category, x, y, birth;
+                std::uint64_t seed;
+                if (!(in >> category >> x >> y >> seed >> birth) || category < 0 || category > 5 ||
+                    x < 0 || x >= 32 || y < 0 || y >= 32 || seed > UINT32_MAX || birth < 0)
+                    throw std::invalid_argument("Invalid queued follower");
+                next.pending_.push_back({static_cast<objects::CATEGORIES>(category), x, y,
+                                         static_cast<std::uint32_t>(seed), birth});
+            }
         }
         in >> std::ws;
         if (!in.eof())
@@ -235,7 +258,8 @@ namespace game {
             }
         data_.setSelectedEntity(nullptr);
         objects_.people_ = std::move(next.people_);
-        objects_.pending_.clear();
+        objects_.pending_ = std::move(next.pending_);
+        objects_.spawnElapsed_ = 0;
         predictionHistory_ = std::move(history);
         historyLoaded_ = true;
         nextBirth_ = deadline;
@@ -293,7 +317,7 @@ namespace game {
             if (p.rubyVisible)
                 plant->ruby().enable(true);
             if (terrain.empty())
-                next.expandWorld();
+                next.expandWorld(true);
         }
         if (!terrain.empty() && !next.restoreTerrain(terrain))
             throw std::invalid_argument("Saved terrain overlaps a plant");
@@ -353,7 +377,8 @@ namespace game {
         for (auto [qid, category] : activeQuestioners_) {
             if (objects_.findPersonByQID(qid))
                 continue;
-            if (questionWaiting() >= 12 || objects_.population() >= objects_.maxNumPeople(data_))
+            if (questionWaiting() >= 12 || objects_.population() +
+                static_cast<std::int64_t>(objects_.pendingCount()) >= objects_.maxNumPeople(data_))
                 break;
             auto* p = objects_.addQuestionPerson(qid, objects::QUESTION_WAITING);
             p->birthTime_ =

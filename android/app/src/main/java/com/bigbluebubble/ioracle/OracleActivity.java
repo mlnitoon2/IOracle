@@ -671,15 +671,15 @@ public final class OracleActivity extends Activity {
         final long balance=rubies;
         surface.queueEvent(()->{
             android.content.SharedPreferences prefs=getSharedPreferences("oracle",MODE_PRIVATE);
-            String terrainBefore=prefs.getString("terrain_v1","");
+            String terrainBefore=nativeTerrainState();
             long[] before=nativePlantAction(-2,0,0,balance);
-            long[] after=before==null?null:nativePlantAction(type,x,y,balance);
+            long[] after=before==null||terrainBefore==null?null:nativePlantAction(type,x,y,balance);
             String message="Plant unavailable or insufficient rubies.";
             if(after!=null){
                 StringBuilder saved=new StringBuilder();
                 for(int i=1;i<after.length;i++){if(i>1)saved.append(',');saved.append(after[i]);}
                 android.content.SharedPreferences.Editor save=prefs.edit().putString("plants_v1",saved.toString()).putLong("rubies",after[0]);
-                String terrainAfter=terrainBefore.isEmpty()?"":nativeTerrainState();
+                String terrainAfter=nativeTerrainState();
                 if(terrainAfter!=null && save.putString("terrain_v1",terrainAfter).commit()){
                     rubies=after[0];if(type<0)playSound("ztink");message=type<0?"Collected "+(after[0]-balance)+" rubies":"Plant purchased.";
                 }else{

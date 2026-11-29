@@ -267,7 +267,7 @@ int main() {
     garden.saveState();
     auto saved = garden.persistentData().plants;
     game::GameWorldContext loaded;
-    loaded.restorePlants(saved, 15);
+    loaded.restorePlants(saved, 15, garden.objects().saveTerrain());
     if (loaded.objects().land() != garden.objects().land() ||
         loaded.objects().plants().size() != 1 || loaded.persistentData().rubies() != 15)
         return 60;
@@ -558,5 +558,35 @@ int main() {
         gardenEditorReload.objects().editTerrain(2, 2, 2) ||
         gardenEditorReload.objects().editTerrain(3, 2, 2))
         return 127;
+    // New plant purchases use a weighted frontier, while old saves
+    // still reconstruct the nearest-first layout.
+    game::GameWorldContext legacyGarden;
+    legacyGarden.restorePlants(saved,15);
+    if (legacyGarden.objects().land().size()!=37 ||
+        !legacyGarden.objects().land().count({2,2}))
+        return 131;
+    game::GameWorldContext queued;
+    queued.restorePredictions({{6000,1,3,2}});
+    queued.restorePredictions({{6000,1,3,1}},true);
+    if (queued.objects().population()!=1 || queued.objects().pendingCount()!=5)
+        return 132;
+    auto pendingSnapshot=queued.savePopulation();
+    game::GameWorldContext pendingReload;
+    pendingReload.loadPopulation(pendingSnapshot);
+    if (pendingReload.savePopulation()!=pendingSnapshot)
+        return 133;
+    pendingReload.restorePredictions({{6000,1,3,1}},true);
+    pendingReload.tick(.25f);
+    if (pendingReload.objects().population()!=1) return 134;
+    pendingReload.tick(.01f);
+    if (pendingReload.objects().population()!=2 || pendingReload.objects().pendingCount()!=4)
+        return 135;
+    for (int i=0;i<4;++i) pendingReload.tick(.26f);
+    if (pendingReload.objects().population()!=6 || pendingReload.objects().pendingCount()!=0)
+        return 136;
+    queued.objects().removePeople(category,3);
+    queued.objects().tick(0);
+    if (queued.objects().population()+queued.objects().pendingCount()!=3)
+        return 137;
     return 0;
 }

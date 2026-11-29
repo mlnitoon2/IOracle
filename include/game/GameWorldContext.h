@@ -24,7 +24,8 @@ namespace game {
         void readHighScore(const std::string& xml, std::vector<std::pair<std::string, int>>& scores,
                            int& position);
         // Portable reconstruction from existing prediction rows, not an original export.
-        void restorePredictions(const std::vector<std::array<int, 4>>& rows);
+        void restorePredictions(const std::vector<std::array<int, 4>>& rows,
+                                bool animateNewRewards = false);
         // Portable save envelope until original binary serializer is recovered.
         std::string savePopulation() const;
         void loadPopulation(const std::string& snapshot);

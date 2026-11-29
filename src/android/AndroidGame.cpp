@@ -572,7 +572,7 @@ Java_com_bigbluebubble_ioracle_OracleActivity_nativeRestorePopulation(JNIEnv* en
                 gameWorld.loadPopulation(snapshot);
             }
         }
-        gameWorld.restorePredictions(records);
+        gameWorld.restorePredictions(records, true);
         populationLoaded = true;
         trySavePopulation();
         predictedIDs.clear();

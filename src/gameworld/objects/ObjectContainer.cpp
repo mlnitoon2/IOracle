@@ -129,19 +129,22 @@ namespace game::objects {
                 if (land_.count({x + dx, y + dy}))
                     edges_.emplace_back(x, y);
     }
-    void ObjectContainer::expandWorld() {
+    void ObjectContainer::expandWorld(bool legacy) {
         const size_t target = 25 + 12 * plants_.size();
         recalculateEdges();
         while (land_.size() < target && !edges_.empty()) {
-            // Retain the prior deterministic selection so existing saves,
-            // which persist plants rather than terrain, replay identically.
-            auto best = std::min_element(edges_.begin(), edges_.end(), [](auto a, auto b) {
-                auto dist = [](auto p) {
-                    return (p.first - 2) * (p.first - 2) + (p.second - 2) * (p.second - 2);
-                };
-                return dist(a) < dist(b);
-            });
-            land_.insert(*best);
+            // The original randomEdge samples the weighted frontier. Keep
+            // nearest-first only for migration of old plant-only saves.
+            auto chosen = edges_[static_cast<size_t>(std::rand()) % edges_.size()];
+            if (legacy) {
+                chosen = *std::min_element(edges_.begin(), edges_.end(), [](auto a, auto b) {
+                    auto dist = [](auto p) {
+                        return (p.first - 2) * (p.first - 2) + (p.second - 2) * (p.second - 2);
+                    };
+                    return dist(a) < dist(b);
+                });
+            }
+            land_.insert(chosen);
             recalculateEdges();
         }
     }
@@ -225,6 +228,8 @@ namespace game::objects {
             }
         if (count < 0)
             throw std::invalid_argument("Invalid removal count");
+        // Rewards queued by a previous result are already earned. Consume
+        // them before splitting a larger denomination if no loose units remain.
         // Original searches 1000,100,10,1 in descending order, excluding
         // questioners, marked entities and nonzero relationship status.
         for (int denom : {1000, 100, 10, 1}) {
@@ -237,6 +242,13 @@ namespace game::objects {
                     removePerson(person.get());
                     count -= denom;
                 }
+            }
+        }
+        for (size_t i = pending_.size(); count && i > 0;) {
+            --i;
+            if (pending_[i].category == category) {
+                pending_.erase(pending_.begin() + static_cast<std::ptrdiff_t>(i));
+                --count;
             }
         }
         // Original has a second denomination-breakup pass. Preserve the
@@ -280,6 +292,7 @@ namespace game::objects {
                 child->setCategory(static_cast<int>(next.category));
                 child->name_ = tools::ToolBox::getRandomName(next.nameSeed);
                 child->birthTime_ = next.birth;
+                child->newbornAge_ = 0;
                 pending_.pop_back();
             }
         }
@@ -584,7 +597,8 @@ namespace game::objects {
         double factor = std::min(double(plantLove) / loveFactorDenom, double(percentSpawnCap));
         int count = static_cast<int>(std::min(10000.0, factor * people_.size()));
         count = static_cast<int>(std::min<std::int64_t>(
-            count, std::max<std::int64_t>(0, std::int64_t(capacity) - population())));
+            count, std::max<std::int64_t>(0, std::int64_t(capacity) - population() -
+                                               static_cast<std::int64_t>(pending_.size()))));
         for (int i = 0; i < count; ++i) {
             auto* child = addFollower(static_cast<CATEGORIES>(std::rand() % 6), 1,
                                       static_cast<int>(std::time(nullptr)), "", "", 0);

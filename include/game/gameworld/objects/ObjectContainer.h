@@ -34,7 +34,7 @@ namespace game::objects {
                               bool temporary, PersistentData& data, tools::ToolBox& clock);
         bool acceptTempObject(int price, PersistentData& data);
         void cancelTempObject();
-        void expandWorld();
+        void expandWorld(bool legacy = false);
         void recalculateEdges();
         const auto& edges() const { return edges_; }
         const auto& land() const { return land_; }
@@ -62,6 +62,7 @@ namespace game::objects {
         std::int64_t population() const;
         std::int64_t population(CATEGORIES category) const;
         const auto& people() const { return people_; }
+        size_t pendingCount() const { return pending_.size(); }
 
       private:
         struct NewPPLStruct {
