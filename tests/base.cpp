@@ -291,15 +291,21 @@ int main() {
     questionWorld.tick(.25f);
     if (questionWorld.questionWaiting() != 0 || !questionWorld.objects().findPersonByQID(901))
         return 67;
-    game::EyeInSky camera(320,480,0);
-    if(camera.zoom()!=.75f||camera.position().x!=160)return 68;
-    camera.moveCam(30,-15,0,true);
-    if(camera.position().x!=200||camera.position().y!=220)return 69;
+    game::EyeInSky camera(320, 480, 0);
+    if (camera.zoom() != .75f || camera.position().x != 160)
+        return 68;
+    camera.moveCam(30, -15, 0, true);
+    if (camera.position().x != 200 || camera.position().y != 220)
+        return 69;
     camera.zoomCamDeltaPerc(5);
-    if(camera.zoom()!=1.f)return 70;
+    if (camera.zoom() != 1.f)
+        return 70;
     camera.zoomCamDeltaPerc(.01f);
-    if(camera.zoom()!=.5f)return 71;
-    camera.centerCam({160,240});camera.tick(1);
-    if(camera.position().x!=160||camera.position().y!=240)return 72;
+    if (camera.zoom() != .5f)
+        return 71;
+    camera.centerCam({160, 240});
+    camera.tick(1);
+    if (camera.position().x != 160 || camera.position().y != 240)
+        return 72;
     return 0;
 }

@@ -43,10 +43,10 @@ namespace game {
         std::set<std::pair<int, int>> land_, occupied_;
         std::vector<PersistentData::PlantState> worldPlants_;
         float landScale_ = 1, landX_ = 128, landY_ = 135;
-        float baseLandScale_=1,baseLandX_=128,baseLandY_=135;
-        EyeInSky camera_{320,480,0};
-        float touchX_=0,touchY_=0,lastTouchX_=0,lastTouchY_=0;
-        bool dragging_=false,worldTouch_=false;
+        float baseLandScale_ = 1, baseLandX_ = 128, baseLandY_ = 135;
+        EyeInSky camera_{320, 480, 0};
+        float touchX_ = 0, touchY_ = 0, lastTouchX_ = 0, lastTouchY_ = 0;
+        bool dragging_ = false, worldTouch_ = false;
         std::shared_ptr<sys::gfx::Image> clouds_;
         sys::gfx::Image backdrop_;
         bool terrainDirty_ = true;

@@ -694,6 +694,7 @@ extern "C" JNIEXPORT jboolean JNICALL Java_com_bigbluebubble_ioracle_OracleActiv
 }
 
 extern "C" JNIEXPORT void JNICALL
-Java_com_bigbluebubble_ioracle_OracleActivity_nativeCameraZoom(JNIEnv*,jclass,jfloat factor) {
-    if(world && worldReady.load())world->zoom(factor);
+Java_com_bigbluebubble_ioracle_OracleActivity_nativeCameraZoom(JNIEnv*, jclass, jfloat factor) {
+    if (world && worldReady.load())
+        world->zoom(factor);
 }
