@@ -32,6 +32,7 @@ public final class OracleActivity extends Activity {
     private static native boolean nativeShowQuestion(int id,int answer);
     private static native int nativeQuestionCost();
     private static native int nativeLifelinePrice(int id);
+    private static native String[][] nativePlantStats(int index);
     private static native boolean nativeShowHintQuestion(int id,boolean survey,String[] labels);
     private static native boolean nativeShowSurveyChart(String title,String[] labels,int[] percents);
     private String[] lifelineQuestion;
@@ -317,6 +318,7 @@ public final class OracleActivity extends Activity {
                             if(rows!=null)for(String[] row:rows)if(Integer.parseInt(row[0])==picked){showQuestion(row);break;}
                         }else if(result==-4 && plantToPlace<0)showPlants();
                         else if(result==-5 && plantToPlace<0)showQuestions();
+                        else if(result<=-6000 && result>=-6063 && plantToPlace<0)showPlantStats(-6000-result);
                         else if(result<=-3000 && result>=-3063){if(plantToPlace<0)plantAction(-1,-3000-result,0);}
                         else if(result==-7 && plantToPlace>=0){
                             plantToPlace=-1;surface.queueEvent(()->nativeSetPlacement(-1));
@@ -522,6 +524,22 @@ public final class OracleActivity extends Activity {
                 return;
             }
         }
+    }
+    private String duration(long seconds){
+        if(seconds>=86400)return (seconds/86400)+"d "+((seconds%86400)/3600)+"h";
+        if(seconds>=3600)return (seconds/3600)+"h "+((seconds%3600)/60)+"m";
+        if(seconds>=60)return (seconds/60)+"m "+(seconds%60)+"s";
+        return seconds+"s";
+    }
+    private void showPlantStats(int index){
+        if(connecting)return;
+        String[][] rows=nativePlantStats(index);
+        if(rows==null||rows.length!=1)return;
+        String[] row=rows[0];
+        panel("Next Ruby Spawn: "+("1".equals(row[6])?"Ready":duration(Long.parseLong(row[1])))+
+            "\nRegen: +"+row[2]+" rubies / "+duration(Long.parseLong(row[3]))+
+            "\nPopulation Cap: +"+row[4]+" people\nLove Factor: +"+row[5]+" love",
+            new String[]{"Continue"},new int[]{136});
     }
     private void showPlants(){
         if(connecting||!plantSaveReady)return;
